@@ -34,12 +34,10 @@ the agents it briefs work as they always do.
 - Before each new item, check `date` against the deadline. Start no new item
   after it. Wrap up what is in flight (commit, push the branch, stop what you
   started), and stop any agent still running 30 minutes past the deadline.
-- Keep going until the deadline or until nothing is ready.
 
 **Why:** in a trial without a terminal, a turn that ended with a builder in
-the background cut the builder off mid-task. Waiting on foreground agents keeps
-the turn alive without polling, and the caps keep a stuck item or a late agent
-from eating the hours.
+the background cut it off mid-task. Foreground agents keep the turn alive
+without polling; the caps stop a stuck item or a late agent eating the hours.
 
 ## The stop list: always the developer's
 
@@ -48,13 +46,15 @@ Never done in this mode, whatever the goal says:
 - deleting anything this run did not make (a branch, a file, a repository,
   data), force-pushing, or rewriting pushed history;
 - publishing or making anything public: a release, a package, a deploy, a
-  repository's visibility;
+  repository's visibility. For a deploy, or anything on the developer's
+  account, prepare the deploy runbook, the try-it checklist and a local run
+  (`done.md`), so their part takes minutes;
 - spending money, or any paid call the developer did not approve;
 - reading secrets or `.env` files;
 - merging a pull request whose CI is not green on that pull request. A local
   gate the run ran itself never counts, nor does a check that was skipped or
   never ran; with CI off, or a change CI skips by design, park the pull
-  request (ops gives a docs-only change a check that passes). When the unit of
+  request (ops gives a docs-only change a passing check). When the unit of
   work is done, mark the pull request ready (`git.md`), then wait once for CI
   with a blocking call (`gh pr checks <n> --watch`), never by polling;
 - closing or passing a slice gate, approving the phase plan, or accepting a
@@ -84,10 +84,10 @@ parts with the word budgets the skill gives:
 - **Parked:** each item and what it waits on;
 - **Next:** what comes next.
 
-Count the words before sending; detail goes in the pull requests, not the
-report. Then the continue phrase: `/autonomous continue 2h`, or "continue for 2h".
-Continuing keeps the goal from the state file and writes a new start, deadline
-and `start_commit`.
+Count the words before sending; detail goes in the pull requests. Then the
+continue phrase: `/autonomous continue 2h`, or "continue for 2h". Continuing
+keeps the goal from the state file and writes a new start, deadline and
+`start_commit`.
 
 **Why:** one report is what gets read on return, on a phone, and a call
 nobody can find is a call nobody can undo. In a real run the mode built a

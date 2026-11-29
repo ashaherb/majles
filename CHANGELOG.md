@@ -3,6 +3,17 @@
 Each entry says what changes in your project when you sync to that version.
 Run `majles sync` to preview it, and `majles sync --apply` to write it.
 
+## Unreleased
+
+- **The architect leads on design, at your pace.** Its first Phase 0 decision is the
+  deployment model (where it runs, how it ships, its monthly cost, its backups). A design
+  you give is its starting point, argued with in writing where it is wrong and never
+  silently replaced; with none, it decides one and explains it in plain words. `**Pace.**`
+  in `CLAUDE.md` sets Phase 0's depth: a week (the default) or a month. Phase 0 names the
+  riskiest unknown and the one thing that must not break, and the tester proves that
+  test fails on a planted bug before slice 1 counts. Changes `architect.md`, `tester.md`,
+  `critic.md` and `.claude/rules/agents.md`.
+
 ## 0.1.0: the launch release, 14 November 2026
 
 The first public release. (On PyPI, 0.0.1 is only a placeholder that reserves the name.)

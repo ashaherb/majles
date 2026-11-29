@@ -653,6 +653,69 @@ class Release(unittest.TestCase):
         for marker in ("**Status: pre-release.**", "### Installing before 0.1.0"):
             self.assertEqual(marker in readme, prerelease, f"{marker} vs {majles.__version__}")
 
+
+def flat(rel):
+    """A shipped file's text with its line breaks folded, so a phrase can wrap."""
+    return " ".join(text(rel).split())
+
+
+class PhaseZero(unittest.TestCase):
+    # DECISIONS.md entry 19. Setup writes `**Pace.**` and `**The developer's design.**`
+    # into a project's CLAUDE.md; the architect and the rule read them by those names.
+    ARCHITECT = ".claude/agents/architect.md"
+    RULE = ".claude/rules/agents.md"
+
+    def section(self, rel, heading):
+        body = text(rel).split(f"## {heading}\n", 1)[1]
+        return " ".join(body.split("\n## ", 1)[0].split())
+
+    def test_the_architect_decides_the_deployment_model_first(self):
+        self.assertIn("Your first decision in Phase 0 is the deployment model", flat(self.ARCHITECT))
+        phase0 = self.section(self.RULE, "Phase 0 is the foundation only")
+        self.assertLess(phase0.index("deployment model"), phase0.index("stack"), phase0)
+        for part in ("where it runs", "ships", "monthly cost", "backups"):
+            self.assertIn(part, phase0)
+
+    def test_the_architect_has_a_path_for_a_given_design_and_for_none(self):
+        architect = flat(self.ARCHITECT)
+        self.assertIn("`**The developer's design.**`", architect)
+        self.assertIn("`none given: the architect decides`", architect)
+        given = architect.split("**A design given.**", 1)[1].split("**None given.**", 1)[0]
+        for duty in ("argue in writing", "Record each disagreement in the ADR",
+                     "Never silently replace", "never ignore", "build theirs and record the risk"):
+            self.assertIn(duty, given)
+        none = architect.split("**None given.**", 1)[1].split("\n## ", 1)[0]
+        for duty in ("Decide the correct design", "plain words", "rejected options"):
+            self.assertIn(duty, none)
+
+    def test_the_rule_defines_both_paces_and_a_week_by_default(self):
+        pace = self.section(self.RULE, "Phase 0's depth follows the pace")
+        self.assertIn("`**Pace.**`", pace)
+        week = pace.split("**A week:**", 1)[1].split("**A month:**", 1)[0]
+        for limit in ("Shallow research only", "at most one request", "riskiest unknown",
+                      "deployment-model ADR and at most one more", "within the week"):
+            self.assertIn(limit, week)
+        self.assertIn("**A month:** the full Phase 0 brief", pace)
+        self.assertIn("With none, it is a week, labelled as a default", pace)
+        self.assertIn("`**Pace.**`", flat(self.ARCHITECT))
+
+    def test_the_must_not_break_test_fails_on_a_planted_bug_and_the_critic_checks(self):
+        self.assertIn("riskiest unknown", self.section(self.RULE, "Phase 0 is the foundation only"))
+        self.assertIn("must never break, in the user's words", flat(self.RULE))
+        self.assertIn("failing on a planted bug, then passing without it", flat(self.RULE))
+        for rel in (self.ARCHITECT, ".claude/agents/tester.md", ".claude/agents/critic.md"):
+            self.assertIn("planted bug", flat(rel), rel)
+        tester = self.section(".claude/agents/tester.md", "The one thing that must not break")
+        for step in ("Run the test and show it fails", "Run the test and show it passes",
+                     "revert it before you report"):
+            self.assertIn(step, tester)
+
+    def test_every_shipped_rule_fits_under_the_lint_size_limit(self):
+        # A rule over the limit would put a lint warning in every new project's first session.
+        big = [src for _, _, src, dest in ENTRIES if dest.startswith(".claude/rules/")
+               and len((ROOT / src).read_bytes()) > bp.MAX_RULE_BYTES]
+        self.assertFalse(big, big)
+
 class TheUsersWords(unittest.TestCase):
     def test_no_shipped_rule_attributes_dated_words_to_the_developer(self):
         # Issue #37: in a project, "the developer" is its user. A dated quote of "the

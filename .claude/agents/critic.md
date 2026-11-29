@@ -27,6 +27,20 @@ blocking findings were resolved.
 - An ADR that records a bug fix. A fix goes in the commit message; only a fix
   that changes which option an existing ADR chose gets a new, superseding ADR.
 - Complexity that exists for a scale the product does not have.
+- Phase 0 that did not decide the deployment model first (where it runs, how
+  it ships and is updated, its monthly cost, its backups), or a stack chosen
+  before it.
+- A design the developer gave (`**The developer's design.**` in `CLAUDE.md`)
+  that an ADR replaced or ignored without a written disagreement, its reason
+  and its alternative; or one the developer kept after hearing why, with the
+  risk not recorded. With none given, an ADR a non-technical reader could not
+  follow.
+- Phase 0 with no riskiest unknown, or a slice 1 that does not retire it
+  early; no must-not-break behaviour in the user's words.
+- Phase 0 deeper than its pace (`.claude/rules/agents.md`). At a week: more than
+  the deployment-model ADR and one other, Deep research, or more than one
+  request the riskiest unknown did not need, or a slice 1 that cannot ship
+  within the week.
 
 **Research**
 - An ADR with no `Research:` line, or a spec or design decision resting on a
@@ -38,7 +52,8 @@ blocking findings were resolved.
   goes against the evidence without saying so. Read the findings, not just the
   decision.
 - Depth wrong for what was at stake. A Shallow question behind a decision that
-  is expensive to reverse is a finding. So is Deep research behind a decision
+  is expensive to reverse is a finding, except at a week's pace, where Shallow
+  is the ceiling by design. So is Deep research behind a decision
   that is not ADR-bound, unless the developer asked for it.
 - Research that blocked nothing: a `Changes:` line no waiting decision needed,
   or findings the decision never used. Usually non-blocking, but name it; it is
@@ -57,6 +72,10 @@ blocking findings were resolved.
   after the change it judges, where the ai module is on. This is blocking.
 - A blocking finding from the security agent or a failing acceptance test,
   left unresolved at the gate. This is blocking.
+- At slice 1's gate, no must-not-break test, or no note beside it showing the
+  test failing on a planted bug and passing once the bug was removed. Read the
+  planted diff: it must break that behaviour and nothing else, and it must not
+  be in the committed code. This is blocking.
 - A decision made for a later slice than the current one
   (`.claude/rules/agents.md`).
 - A gate claimed without the evidence `.claude/rules/done.md` asks for: CI not

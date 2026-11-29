@@ -335,3 +335,36 @@ create`.
 **Still open:** whether Phase 0 needs a lighter path for a developer who asked for
 defaults. Opening it cost about $7 in the same run; the README and setup's last step now
 say so, and agent behaviour is unchanged.
+
+## 19. The architect leads on design, starting with the deployment model, at the developer's pace
+
+Problem. In a real run, Phase 0 compared hosting three times against cost limits nobody
+had set, before the developer said the product runs only on their own machine. The
+architect had no rule for a design the developer gives: it could replace it silently or
+follow it into a defect. Every project got the full Phase 0, Deep research and two ADRs,
+even for an idea that only needed trying (entry 17's open question). And the bug that
+mattered most, in the data model, was found only by the critic at the slice gate.
+
+Choice. The architect's first Phase 0 decision is the deployment model, its own ADR:
+where it runs, who runs it, how it ships and updates, its monthly cost, its backups.
+The stack and the data model follow from it. It reads `**The developer's design.**`
+from `CLAUDE.md`: a design given is the starting point and one ADR option, argued with
+in writing where it is wrong, never silently replaced or ignored, and built as given if
+the developer insists, with the risk recorded; with none given, the architect decides
+the correct design and explains it in plain words. `**Pace.**` sets Phase 0's depth in
+`.claude/rules/agents.md`: a week (the default when none is given) means Shallow
+research, at most one request unless the riskiest unknown needs more, the
+deployment-model ADR and at most one more, and a slice 1 that ships within the week; a
+month is the full Phase 0 brief. Phase 0 also names the riskiest unknown, which slice 1
+retires early, and the one behaviour that must never break, in the user's words. The
+tester writes that test first and shows it failing on a planted bug, then passing,
+before slice 1's build counts; the critic checks the note it leaves. A pace inferred
+from the idea's size was rejected: the developer picks the commitment, and setup asks.
+
+**Consequence:** the planted bug is the tester's one edit to application code, never
+committed. `agents.md` was tightened to stay under the 5 KB rule limit, and a test now
+holds every shipped rule under it. The Phase 0 brief in `template/CLAUDE.md` still
+describes the month; the rule says the pace wins where they differ.
+
+**Still open:** a week's Phase 0 brief written out in `template/CLAUDE.md`, and
+`Riskiest unknown:` and `Must not break:` lines in its slice template.

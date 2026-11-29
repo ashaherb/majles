@@ -348,14 +348,19 @@ Choice. A shared rule, `.claude/rules/autonomy.md`, and a project skill,
 `.claude/skills/autonomous/SKILL.md`, so `/autonomous 4h <goal>` starts it. It writes a
 git-ignored state file (`.majles/autonomy.json`: deadline, goal, start commit), takes
 work from the board, decides by default and logs each call where the developer sees it,
-keeps the turn alive while background work runs, and ends with one report and a continue
-phrase. A stop list stays the developer's: deleting what the run did not make,
-force-pushing, publishing, spending money, reading secrets, merging without the gate, and
-anything the project's rules reserve. The command is a skill rather than a
+runs agents in the foreground so the turn waits for them without polling, and ends with
+one report and a continue phrase. An item is parked after its check fails twice, CI is
+re-run at most twice per item, nothing new starts after the deadline, and an agent still
+running 30 minutes past it is stopped (the critic's caps on review). A stop list stays
+the developer's: deleting what the run did not make, force-pushing, publishing, spending
+money, reading secrets, merging unless CI on the pull request is green (a local gate the
+run ran itself never counts, and with CI off nothing is merged), closing a slice gate,
+approving the phase plan, accepting an ADR that limits the user, every trigger in
+`asking.md`, and anything the project's rules reserve. The command is a skill rather than a
 `.claude/commands/` file because Claude Code's skills page says commands were merged into
 skills and recommends skills for new work; the skill sets `disable-model-invocation` so
-only the developer starts it. A scheduled nudge (`/goal`, `/loop`) is optional and only
-mentioned; the mode must work without it.
+only the developer starts it. `/goal` and `/loop` are mentioned in the user docs as
+optional and untried; the mode does not depend on them.
 
 **Consequence:** the rule loads into every session and agent, so it stays short and the
 procedure lives in the skill. The template's `.gitignore` ignores `.majles/`; projects

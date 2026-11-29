@@ -8,7 +8,8 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it.
 - **Autonomous mode.** Type `/autonomous 4h <goal>` (or say "be autonomous for 4 hours")
   and Claude works from the board on its own until the deadline, decides instead of asking
   and logs every call, never touches the stop list (deleting, publishing, spending,
-  secrets, merging without the gate), and ends with one report and a continue phrase.
+  secrets, merging without green CI, gates and anything else that needs your yes), and
+  ends with one report and a continue phrase.
   Sync adds `.claude/rules/autonomy.md` and `.claude/skills/autonomous/SKILL.md`; the first
   run adds `.majles/` to your `.gitignore` if it is missing.
 

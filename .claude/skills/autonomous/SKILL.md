@@ -2,7 +2,6 @@
 description: Work on your own for a set time, deciding by default and logging every call, then report. Started by the developer only.
 argument-hint: "<duration, e.g. 4h> [goal] | continue <duration>"
 disable-model-invocation: true
-disallowed-tools: AskUserQuestion
 ---
 
 Start autonomous mode, as `.claude/rules/autonomy.md` defines it. Read that rule
@@ -16,8 +15,6 @@ The developer typed: $ARGUMENTS
    board.
 2. A continue keeps the goal in `.majles/autonomy.json`. If there is no state
    file, say so in one line and stop.
-3. Write the state file and give the start message the rule describes, then
-   add one line: "Optional: to keep this session taking turns if one ends
-   early, type `/goal the autonomous-mode end report has been posted`."
+3. Write the state file and give the start message the rule describes.
 4. Work as the rule says, until the deadline or until nothing is ready, and end
    with its report and the continue phrase.

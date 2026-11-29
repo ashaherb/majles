@@ -16,21 +16,28 @@ the agents it briefs work as they always do.
 ## During
 
 - Take the next work from the board (`bd ready`), or from **Next:** in
-  `CLAUDE.md` where there is no board. Run independent lanes in parallel, each
-  agent on its own branch, and read only their reports (`tokens.md`).
+  `CLAUDE.md` where there is no board. Skip issues labelled `developer` and
+  anything assigned to the developer.
+- Run agents in the foreground. Several agent calls in one message run in
+  parallel, each on its own branch, and the turn waits for all of them. No
+  polling loops. Read only their reports (`tokens.md`).
 - Decide by default instead of asking. Every call is written where the
   developer sees it: a limit as a registered assumption (`assumptions.md`), a
   choice in the record `decisions.md` names for it. A question only the
   developer can answer parks that item, not the session.
-- Before each new item, check `date` against the deadline. Past it, stop at a
-  coherent point: commit, push the branch, stop what you started.
-- Keep going until the deadline or until nothing is ready. Never end a turn
-  while an agent or a background command is still running: wait for it.
+- Park an item after the same check fails twice. Never re-trigger CI more than
+  twice for one item: Actions minutes are an allowance.
+- Before each new item, check `date` against the deadline. Start no new item
+  after it. Wrap up what is in flight (commit, push the branch, stop what you
+  started), and stop any agent still running 30 minutes past the deadline.
+- Keep going until the deadline or until nothing is ready.
 
 **Why:** a session asked not to reply until the work was done kept working
 unattended for 14 minutes and finished it. In a trial without a terminal, the
 main turn ended with a builder still running in the background, and the
-builder was cut off mid-task.
+builder was cut off mid-task. Waiting on foreground agents keeps the turn alive
+without spending calls on polling, and the caps keep a stuck item or a late
+agent from eating the hours.
 
 ## The stop list: always the developer's
 
@@ -42,11 +49,18 @@ Never done in this mode, whatever the goal says:
   repository's visibility;
 - spending money, or any paid call the developer did not approve;
 - reading secrets or `.env` files;
-- merging to `main` without the project's gate passing;
+- merging a pull request whose CI is not green on that pull request. A local
+  gate the run ran itself never counts; where the project has CI off, the run
+  merges nothing and parks the pull request;
+- closing or passing a slice gate, approving the phase plan, or accepting an
+  ADR that limits what the user gets;
+- every trigger in `asking.md`: narrowing what the developer asked for at the
+  cost of a capability, a new service, a dependency or money;
 - anything the project's rules or `constraints.md` say needs the developer's yes.
 
 When the next step needs one, park the item with a note saying what it waits
-on (a comment on its card, or in the report), and move to the next.
+on (a comment on its card, or in the report), and move to the next. Never
+decide it in the mode.
 
 **Why:** nobody is there to say no. Each of these is costly or impossible to
 take back, so a wrong guess cannot be fixed by reading the report.

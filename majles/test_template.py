@@ -667,16 +667,31 @@ class AutonomousMode(unittest.TestCase):
     def test_the_rule_keeps_its_stop_list(self):
         rule = text(self.RULE)
         self.assertIn("## The stop list", rule)
-        stop = rule.split("## The stop list", 1)[1].split("\n## ", 1)[0]
+        stop = " ".join(rule.split("## The stop list", 1)[1].split("\n## ", 1)[0].split())
         for item in ("deleting", "force-pushing", "public", "money", "paid call",
-                     "secrets", "merging to `main` without the project's gate",
-                     "developer's yes", "park the item"):
+                     "secrets", "CI is not green on that pull request",
+                     "A local gate the run ran itself never counts", "CI off",
+                     "slice gate", "approving the phase plan",
+                     "ADR that limits what the user gets", "`asking.md`", "a capability",
+                     "a new service", "a dependency", "developer's yes", "park the item"):
             self.assertIn(item, stop, item)
+
+    def test_the_rule_caps_retries_and_the_overrun(self):
+        during = " ".join(text(self.RULE).split("## During", 1)[1].split("\n## ", 1)[0].split())
+        for part in ("same check fails twice", "re-trigger CI more than twice",
+                     "Start no new item after it", "30 minutes past the deadline",
+                     "in the foreground", "No polling loops"):
+            self.assertIn(part, during, part)
+
+    def test_work_for_the_developer_is_skipped(self):
+        during = " ".join(text(self.RULE).split("## During", 1)[1].split("\n## ", 1)[0].split())
+        self.assertIn("Skip issues labelled `developer`", during)
+        self.assertIn("assigned to the developer", during)
 
     def test_the_rule_names_the_deadline_the_state_file_and_the_report(self):
         rule = text(self.RULE)
         for part in (self.STATE, "deadline", "start_commit", "under 300 words",
-                     "/autonomous continue", "Never end a turn"):
+                     "/autonomous continue", "the turn waits for all of them"):
             self.assertIn(part, rule, part)
 
     def test_only_the_developer_starts_the_skill(self):

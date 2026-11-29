@@ -13,7 +13,7 @@ Follow it in order. The last step deletes this file.
   `CLAUDE.majles.md`. The old `CLAUDE.md` is the interview's first source.
   Add the lines adopt listed as missing from `.gitignore` and `README.md`,
   where they apply.
-- Step 4 is shorter: the repo already exists.
+- Step 4 is shorter when the repo already exists.
 - Step 6's commit goes on a branch and a pull request, never straight to `main`.
 
 ## 1. Interview
@@ -455,6 +455,15 @@ the queue up to `.beads/backup` by itself (`.claude/rules/beads.md`).
 
 ## 5. Decision log
 
+**A project that already publishes a decision log page** (its old `CLAUDE.md`,
+its `README.md` or its decision records give the link): reuse that link.
+Write it into `DECISION_LOG_URL` and publish no new page for the log, so the
+developer never gets two pages with the same title. Update that page in place
+only if it shows what `tools/render_decisions.py` renders; a page for the
+project's own log stays as it is. Tell the developer which link was kept. The
+same holds for an existing status page and `STATUS_PAGE_URL`. Publish only
+the pages the project does not have yet.
+
 The two pages are published as claude.ai Artifacts when this session can
 publish them: it needs a claude.ai sign-in and a tool for publishing Artifacts.
 Check that before rendering. If it cannot, or publishing fails, do not stop:
@@ -477,9 +486,10 @@ With Artifacts, render the page into the scratchpad:
 python3 tools/render_decisions.py <scratchpad>/<slug>-decisions.html
 ```
 
-Publish it as a **new** Artifact, and write its URL into `DECISION_LOG_URL` in
-`CLAUDE.md`. Then render the status page and publish it as a second new
-Artifact, writing its URL into `STATUS_PAGE_URL`:
+Unless the project already has the page (above), publish it as a **new**
+Artifact, and write its URL into `DECISION_LOG_URL` in `CLAUDE.md`. Then render
+the status page and publish it as a second new Artifact, unless one exists,
+writing its URL into `STATUS_PAGE_URL`:
 
 ```bash
 python3 tools/render_status.py <scratchpad>/<slug>-status.html --decisions-url <DECISION_LOG_URL>

@@ -32,7 +32,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v majles >/dev/null 2>&1 && majles check \"$CLAUDE_PROJECT_DIR\" 2>/dev/null; exit 0",
+            "command": "if command -v majles >/dev/null 2>&1; then majles check \"$CLAUDE_PROJECT_DIR\" 2>/dev/null; elif python3 -c \"import majles\" >/dev/null 2>&1; then python3 -m majles check \"$CLAUDE_PROJECT_DIR\" 2>/dev/null; else echo '{\"systemMessage\": \"Majles update notices are off: the majles command was not found. To turn them on, install it: pipx install majles\"}'; fi; exit 0",
             "timeout": 10
           }
         ]

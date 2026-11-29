@@ -88,7 +88,18 @@ RENAMED = {  # old dest -> new dest
 # Modules Majles no longer ships, with the shared files each one installed. Sync keeps
 # those files as the project's own (detached) and turns the module off; it never deletes them.
 RETIRED = {"studio": (".claude/agents/studio.md", ".claude/rules/studio.md")}
-HOOK_COMMAND = 'command -v majles >/dev/null 2>&1 && majles check "$CLAUDE_PROJECT_DIR" 2>/dev/null; exit 0'
+SETTINGS = ".claude/settings.json"
+HOOK_MARK = "majles check"  # a SessionStart hook containing this is Majles's
+# The SessionStart hook in .claude/settings.json (a test keeps the two equal). It runs the
+# `majles` command, else `python3 -m majles` (majles on PYTHONPATH only, as from a clone),
+# else says in one line why update notices are off. It always exits 0: a hook must never
+# break a session.
+HOOK_NOT_FOUND = ("Majles update notices are off: the majles command was not found. "
+                  "To turn them on, install it: pipx install majles")
+HOOK_COMMAND = (
+    'if command -v majles >/dev/null 2>&1; then majles check "$CLAUDE_PROJECT_DIR" 2>/dev/null; '
+    'elif python3 -c "import majles" >/dev/null 2>&1; then python3 -m majles check "$CLAUDE_PROJECT_DIR" 2>/dev/null; '
+    "else echo '" + json.dumps({"systemMessage": HOOK_NOT_FOUND}) + "'; fi; exit 0")
 DEFAULT_MODULES = ["core", "ui", "beads"]
 SELF = "majles"
 # Where adopt writes the template CLAUDE.md when the project already has its own. Setup
@@ -99,11 +110,13 @@ COMPARED = {
     ".gitignore": lambda line: line and not line.startswith("#"),  # every pattern
     "README.md": lambda line: line.startswith("## ") and "{{" not in line,  # the sections
 }
+LACKS_NOUN = {".gitignore": "lines", "README.md": "sections"}  # what adopt calls the lines it lists
+LACKS_SHOWN = 5  # adopt lists this many lacking lines per file; --diff lists them all
 ROOT_ENV = "MAJLES_ROOT"
 # A project's folder name: it becomes the repo name and a path people paste into a shell.
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 LEGACY_ROOT_ENV = "MAJLIS_ROOT"  # still read when the new one is not set
-# The refs a lock may record (DECISIONS.md, entry 23). A commit is what `head` wrote: a hex
+# The refs a lock may record (DECISIONS.md, entry 25). A commit is what `head` wrote: a hex
 # object id. A version is a release number. Nothing else reaches git, and nothing that
 # starts with "-", so a tampered lock cannot pass git an option. Both patterns are linear
 # (no nested quantifiers), and the length is capped before matching, so a long value in a
@@ -250,7 +263,7 @@ def default_source():
 
 def recorded(lock):
     """(kind, ref) of what the project last synced to: a version, or a commit. A ref of any
-    other shape is refused here, before it can reach git (DECISIONS.md, entry 23)."""
+    other shape is refused here, before it can reach git (DECISIONS.md, entry 25)."""
     if "version" in lock:
         kind, ref, shape = "version", lock["version"], VERSION_REF
     else:
@@ -321,7 +334,7 @@ def inside(root, rel, where="the project"):
     unsafe: empty, absolute, with a `.`, `..` or empty part, into `.git` (any case, as written
     or once resolved), through a symlink loop or a file, onto a folder, or resolving, symlinks
     followed, outside `root`. Checked before any read, write or unlink, so a tampered lock
-    cannot touch files elsewhere, and a sync never fails halfway through (DECISIONS.md, entry 23)."""
+    cannot touch files elsewhere, and a sync never fails halfway through (DECISIONS.md, entry 25)."""
     def refuse(why):
         return MajlesError(f"refused the path {rel!r} from {LOCK} or the manifest: {why}. "
                            f"Nothing was changed. Fix or remove that entry.")
@@ -425,6 +438,12 @@ def cmd_new(bp, target, root=None):
     if "/" not in target and not project.is_absolute():
         project = (root or projects_root()) / target
     project = project.resolve()
+    outer = enclosing_project(project)
+    if outer is not None:
+        raise MajlesError(
+            f"{shown(project)} would be inside {shown(outer)}, which is already a Majles project. "
+            "A project inside another one ends up in that project's git repo. Run this from "
+            "the folder that holds your projects, or add --root <that folder>.")
     if project.exists() and any(project.iterdir()):
         raise MajlesError(f"{project} already exists and is not empty")
     source = as_source(bp)
@@ -445,6 +464,14 @@ def cmd_new(bp, target, root=None):
     print(f"Created {shown(project)} from Majles @{source.label(ref)}.")
     print(f"Next: cd {shell_path(project)} && claude, then say \"set up this project\".")
     return 0
+
+
+def enclosing_project(path):
+    """The nearest folder above `path` that is a Majles project (it has a lock file), or None."""
+    for folder in path.parents:
+        if has_lock(folder):
+            return folder
+    return None
 
 
 def cmd_enable(bp, module, project):
@@ -515,8 +542,10 @@ def cmd_adopt(bp, project, modules, apply, show_diff):
     replaced where it differs. The dry run lists each replacement, so anything
     project-specific in those files can be moved to a project-owned file first.
     Once files are never overwritten; a missing one is added as a template. A kept
-    CLAUDE.md gets the template beside it, for setup to merge, and a kept .gitignore
-    or README.md is listed with the template lines it lacks."""
+    CLAUDE.md gets the template beside it, for setup to merge; a kept .gitignore
+    or README.md is listed with the template lines it lacks; a kept settings.json
+    gets the session-start hook added, its own entries untouched. The output ends
+    with what is missing and what to do next."""
     if has_lock(project):
         raise MajlesError(f"{project} already has {lock_path(project).name}; use sync")
     if "core" not in modules:
@@ -530,7 +559,7 @@ def cmd_adopt(bp, project, modules, apply, show_diff):
     lock = {"modules": modules, "files": {}, "once": [], "detached": []}
     set_ref(source, lock, ref)
     print(f"{project.name}: adopting Majles @{source.label(ref)} with modules {', '.join(modules)}")
-    plan = []
+    plan, missing = [], []  # missing: (file, how many template lines it lacks, what they are)
     for module, kind, src, dest in entries:
         if module not in modules:
             continue
@@ -543,10 +572,21 @@ def cmd_adopt(bp, project, modules, apply, show_diff):
                 print(f"  keep    {dest}  (project-owned; the template goes beside it as "
                       f"{CLAUDE_BESIDE}, and setup merges the two)")
                 plan.append(("add", CLAUDE_BESIDE, data))
+            elif dest == SETTINGS:
+                plan += adopt_settings(p.read_bytes(), data)
             else:
-                print(f"  keep    {dest}  (project-owned)")
-                for line in lacking(dest, p.read_bytes(), data):
+                lines = lacking(dest, p.read_bytes(), data)
+                if not lines:
+                    print(f"  keep    {dest}  (project-owned)")
+                    continue
+                noun = LACKS_NOUN[dest]
+                print(f"  keep    {dest}  (project-owned; it lacks {len(lines)} of the template's {noun})")
+                shown_lines = lines if show_diff else lines[:LACKS_SHOWN]
+                for line in shown_lines:
                     print(f"          lacks: {line}")
+                if len(lines) > len(shown_lines):
+                    print(f"          and {len(lines) - len(shown_lines)} more (add --diff to list them all)")
+                missing.append((dest, len(lines), noun))
             continue
         lock["files"][dest] = digest(data)
         if not p.exists():
@@ -555,6 +595,14 @@ def cmd_adopt(bp, project, modules, apply, show_diff):
             plan.append(("update", dest, data))
     for action, dest, data in plan:
         describe(project, action, dest, data, show_diff)
+    repo = in_git_repo(project)
+    if missing:
+        print("  Missing from your own files: "
+              + ", ".join(f"{n} {noun} in {dest}" for dest, n, noun in missing) + ".")
+        print("  Setup adds the ones that apply, so you need not add them by hand.")
+    if not repo:
+        print("  This folder is not a git repo yet. Setup creates one (step 4 of SETUP.md), "
+              "or run `git init -b main` here first.")
     if not apply:
         print("  (dry run: nothing written. Move anything project-specific out of the files\n"
               "   marked 'update' first, since they are replaced. Then add --apply.)")
@@ -563,10 +611,71 @@ def cmd_adopt(bp, project, modules, apply, show_diff):
         write(project, dest, data)
     lock["once"].sort()
     save_lock(project, lock)
-    print(f"  adopted. Review with `git diff`, then: "
-          f"git add -A && git commit -m \"adopt majles @{source.label(ref)}\"")
+    if repo:
+        print(f"  adopted. Review with `git diff`, then: "
+              f"git add -A && git commit -m \"adopt majles @{source.label(ref)}\"")
+    else:
+        print("  adopted.")
     print("  Next: in Claude, say \"set up this project from SETUP.md\".")
     return 0
+
+
+def in_git_repo(path):
+    """Whether `path` is inside a git work tree. False when git is not installed."""
+    try:
+        r = subprocess.run(["git", "-C", str(path), "rev-parse", "--is-inside-work-tree"], capture_output=True)
+    except OSError:
+        return False
+    return r.returncode == 0 and r.stdout.strip() == b"true"
+
+
+def adopt_settings(ours, template):
+    """What adopt does with a project's own .claude/settings.json: keep it, and add the
+    template's session-start hook if it lacks one. Prints what happens; returns the plan
+    entries (none, or one "merge" that writes the merged file)."""
+    try:
+        merged = merge_session_hook(ours, template)
+    except ValueError as e:
+        snippet = json.dumps({"hooks": {"SessionStart": session_hooks(json.loads(template))}}, indent=2)
+        print(f"  keep    {SETTINGS}  (project-owned; {e}, so the session-start hook that brings "
+              "update notices was not added. Add this to it by hand:)")
+        print("\n".join("          " + line for line in snippet.splitlines()))
+        return []
+    if merged is None:
+        print(f"  keep    {SETTINGS}  (project-owned)")
+        return []
+    print(f"  merge   {SETTINGS}  (adds the session-start hook that brings update notices; "
+          "your own settings stay)")
+    return [("merge", SETTINGS, merged)]
+
+
+def session_hooks(settings):
+    """The SessionStart hook groups in parsed settings. ValueError if they are not shaped
+    the way Claude Code reads them, so nothing is merged into a file we do not understand."""
+    if not isinstance(settings, dict):
+        raise ValueError("it is not a JSON object")
+    hooks = settings.get("hooks", {})
+    groups = hooks.get("SessionStart", []) if isinstance(hooks, dict) else None
+    if not isinstance(groups, list) or not all(
+            isinstance(g, dict) and isinstance(g.get("hooks", []), list)
+            and all(isinstance(h, dict) for h in g.get("hooks", [])) for g in groups):
+        raise ValueError("its hooks are not in the usual shape")
+    return groups
+
+
+def merge_session_hook(ours, template):
+    """The project's settings.json (bytes) with the template's SessionStart hook added and
+    every other entry kept, or None when it already runs `majles check`. ValueError when the
+    file cannot be merged safely: not valid JSON, or hooks in a shape we do not know."""
+    try:
+        settings = json.loads(ours.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ValueError("it is not valid JSON") from None
+    groups, wanted = session_hooks(settings), session_hooks(json.loads(template))
+    if not wanted or any(HOOK_MARK in str(h.get("command", "")) for g in groups for h in g.get("hooks", [])):
+        return None
+    settings.setdefault("hooks", {}).setdefault("SessionStart", []).extend(wanted)
+    return (json.dumps(settings, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
 
 def lacking(dest, ours, template):
@@ -1601,33 +1710,63 @@ def cmd_research_find(words, root=None, today=None):
     return 0
 
 
-def main(argv=None):
+PROJECT_HELP = "the project folder (default: the current folder)"
+
+
+def build_parser():
+    """The command line: every command and flag, each with one line of help."""
     ap = argparse.ArgumentParser(prog="majles", description=__doc__.split("\n\n")[0])
     ap.add_argument("--version", action="version", version=f"majles {__version__}")
     ap.add_argument("--root", help="the directory that holds your projects "
                     f"(default: ${ROOT_ENV}, else the current directory)")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("new"); p.add_argument("slug")
-    p = sub.add_parser("adopt"); p.add_argument("project", nargs="?")
-    p.add_argument("--modules", default=",".join(DEFAULT_MODULES))
-    p.add_argument("--apply", action="store_true"); p.add_argument("--diff", action="store_true")
-    for name in ("enable", "disable"):
-        p = sub.add_parser(name); p.add_argument("module"); p.add_argument("project", nargs="?")
-    p = sub.add_parser("sync"); p.add_argument("project", nargs="?")
-    p.add_argument("--apply", action="store_true"); p.add_argument("--diff", action="store_true")
-    p.add_argument("--all", action="store_true"); p.add_argument("--take", action="append", default=[])
-    p = sub.add_parser("check"); p.add_argument("project", nargs="?")
-    p = sub.add_parser("board"); p.add_argument("project", nargs="?")
-    p.add_argument("--off", action="store_true")
-    p = sub.add_parser("detach"); p.add_argument("path"); p.add_argument("project", nargs="?")
-    p = sub.add_parser("lint"); p.add_argument("project", nargs="?")
+    sub = ap.add_subparsers(dest="cmd", required=True, title="commands", metavar="<command>")
+
+    def command(name, text, project=True):
+        p = sub.add_parser(name, help=text, description=text)
+        if project:
+            p.add_argument("project", nargs="?", help=PROJECT_HELP)
+        return p
+
+    def apply_and_diff(p):
+        p.add_argument("--apply", action="store_true", help="write the changes (without it, only show them)")
+        p.add_argument("--diff", action="store_true", help="also show each change line by line")
+
+    p = command("new", "create a new project from the template", project=False)
+    p.add_argument("slug", help="the project's name, such as my-idea, or a path ending in it")
+    p = command("adopt", "bring an existing project under Majles")
+    p.add_argument("--modules", default=",".join(DEFAULT_MODULES),
+                   help=f"the modules to turn on, separated by commas (default: {','.join(DEFAULT_MODULES)})")
+    apply_and_diff(p)
+    for name, text in (("enable", "turn a module on"), ("disable", "turn a module off")):
+        p = command(name, text, project=False)
+        p.add_argument("module", help="the module's name: ui, i18n, content, ai, legal or beads")
+        p.add_argument("project", nargs="?", help=PROJECT_HELP)
+    p = command("sync", "bring a project's shared files up to date with the template")
+    apply_and_diff(p)
+    p.add_argument("--all", action="store_true", help="sync every project in the folder that holds your projects")
+    p.add_argument("--take", action="append", default=[], metavar="PATH",
+                   help="replace this file with the template's version even if it was edited here "
+                        "(repeat for more files)")
+    command("check", "say if the project has updates or lint findings; the session-start hook runs this")
+    p = command("board", "check what the work board needs, say what is missing, and turn it on")
+    p.add_argument("--off", action="store_true", help="record that this project goes without the board on purpose")
+    p = command("detach", "make a shared file this project's own, so sync leaves it alone", project=False)
+    p.add_argument("path", help="the shared file, such as .claude/rules/git.md")
+    p.add_argument("project", nargs="?", help=PROJECT_HELP)
+    p = command("lint", "check the project's rules, research, decisions and limits")
     p.add_argument("--strict", action="store_true", help="fail on a limit or marker with no source")
-    p = sub.add_parser("assumptions"); p.add_argument("project", nargs="?")
-    p = sub.add_parser("placeholders"); p.add_argument("project", nargs="?")
-    p = sub.add_parser("research-find"); p.add_argument("words", nargs="+")
-    p = sub.add_parser("migrate"); p.add_argument("project", nargs="?")
+    command("assumptions", "list the limits the team assumed, by status, with their age")
+    command("placeholders", "list the placeholders still to fill in the files the project owns")
+    p = command("research-find", "find earlier research in every project", project=False)
+    p.add_argument("words", nargs="+", help="words that must all appear in the research")
+    command("migrate", "move a project made before the rename onto Majles")
     for p in sub.choices.values():  # --root is accepted after the command too
         p.add_argument("--root", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+    return ap
+
+
+def main(argv=None):
+    ap = build_parser()
     a = ap.parse_args(argv)
     root = projects_root(a.root)
     try:

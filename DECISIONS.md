@@ -516,7 +516,54 @@ retarget line, and run the CI scope step against a scratch repository.
 **Still open:** whether the autonomous mode's main session needs its own call cap, as
 `tokens.md` gives agents (the run took 45 tool turns and $11.27 for 37 minutes).
 
-## 23. Sync refuses a lock that reaches outside the project or hands git an option
+## 23. Adopt merges the session-start hook into a project's own settings, and nothing else
+
+Problem. `.claude/settings.json` is a file the project owns, so `adopt` kept a project's
+own copy untouched, and the session-start hook never arrived: an adopted project got no
+update, lint or assumption notice, and nothing said so.
+
+Choice. `adopt` parses the project's `settings.json` and, when no `SessionStart` hook runs
+`majles check`, appends the template's hook group and writes the file back, keeping every
+other key and hook as it was. It merges nothing else: the template's deny list and
+fallback model are not forced on a project that chose its own. When the file is not valid
+JSON, or its hooks are not lists of objects, adopt leaves it alone and prints the hook to
+add by hand. Rewriting the file normalises its indentation to two spaces; with `git diff`
+before the commit, that was judged better than a text splice that could break JSON.
+`sync` still never touches the file, so an existing project's hook changes only by hand.
+The same change makes the hook fall back to `python3 -m majles` and say in one line when
+majles is not found, instead of staying silent.
+
+**Consequence:** `adopt` is the one command that edits a project-owned file in place, and
+only this one entry in it. Tests cover the merge, a file that already has the hook, and
+four shapes it refuses.
+
+## 24. Each Phase 0 ADR is accepted only with the developer's yes
+
+Problem. Phase 0 closed once the developer had "argued with at least two decisions". On a
+real project the developer had challenged the architect all through Phase 0, so counting
+two arguments at the end measured nothing and held up work already argued. It also let
+the other ADRs through without anyone saying yes to them. Separately, the README promised
+a team that "asks you first", while `asking.md` tells agents to make the call, state it
+as a default, and ask only the calls that are the developer's (issue #13).
+
+Choice. A yes on each ADR (issue #7). Each Phase 0 ADR is written `proposed` and moves to
+`accepted` only with the developer's explicit yes, given after reading its rejected
+options in plain words (`talking.md`). No feature code is written until every ADR the
+phase rests on is accepted and the critic has reviewed. `agents.md`, the Phase 0 brief in
+`template/CLAUDE.md`, the architect, the critic, `docs/adr/README.md` and the README say
+so; the autonomy stop list parks accepting a Phase 0 ADR for that yes. The README now
+matches `asking.md`: a team that decides in writing, asks only the calls that are yours,
+and shows every default it chose. Rejected: keeping the count and adding the yes, which
+keeps a test that measured nothing; a yes on the whole plan at once, which lets one ADR
+through unread.
+
+**Consequence:** Phase 0 ends with one yes per ADR, so a week-paced project asks for two
+and a month-paced one for three; the main session records each in `docs/direction.md`.
+`agents.md` is at about 5.0 KB, at the limit, so a later line there needs a cut. A test
+fails if "argue with at least two" comes back in any shipped or repo file but this log and
+the changelog.
+
+## 25. Sync refuses a lock that reaches outside the project or hands git an option
 
 Problem. `.majles.json` is a file in the project's repo, so a pull request can change it,
 and sync trusted it. A `files` entry of `../victim.txt` with a matching hash made

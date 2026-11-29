@@ -13,7 +13,7 @@ Follow it in order. The last step deletes this file.
   `CLAUDE.majles.md`. The old `CLAUDE.md` is the interview's first source.
   Add the lines adopt listed as missing from `.gitignore` and `README.md`,
   where they apply.
-- Step 4 is shorter: the repo already exists.
+- Step 4 is shorter when the repo already exists.
 - Step 6's commit goes on a branch and a pull request, never straight to `main`.
 
 ## 1. Interview

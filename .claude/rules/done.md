@@ -32,6 +32,33 @@ Then it writes, in a few honest lines, how it felt to use, and fixes or reports
 what that person would trip over. A screen that works but would not make them
 come back is not done.
 
+## A slice is done when the developer has tried it
+
+At the end of each slice the tester writes a **try-it checklist**: three to
+six steps for the developer on the real thing (their phone, their browser),
+each with what they should see, in plain words (`talking.md`). The main
+session sends it to them as it is. The slice is done only when the developer
+has tried it, or has said to park the try; a parked try stays open on the
+slice's card, or under **Next:** in `CLAUDE.md`.
+
+## Slice 1 is shipped when it is live and checked
+
+Slice 1 is not shipped while it runs only on the developer's machine. Before
+its gate, ops writes the **deploy runbook**, `ops/deploy.md`, from the
+deployment-model ADR: the developer's own steps first (an account, a token, an
+approval), then the session's, then how to undo a bad deploy and what it costs
+a month. For a local-only product, the runbook is how to run it on their
+machine and open it from a phone on the same network.
+
+After the first deploy, the tester runs the **live check**: the address
+answers, and the must-not-break behaviour works there. The evidence goes in
+`live-check.md` in the tester's folder. Only then is slice 1 shipped, and its
+`Ships when:` line in `CLAUDE.md` met.
+
+The deploy, and anything on the developer's account, stays theirs
+(`agents.md`, `autonomy.md`). The runbook, the checklist and a passing local
+run are ready first, so their part takes minutes.
+
 ## A change to what a user sees
 
 The agent that made it runs the end-to-end tests for that screen and looks at
@@ -46,4 +73,6 @@ It stops every server, watcher and background command it started, and says so.
 while the real one refused nearly every request; 1,885 tests passed while the
 screens were visibly broken; its developer found the defects one screen at a
 time, as the first person to use the product; and a dev server an agent left
-running stopped the next test run from starting.
+running stopped the next test run from starting. In a real run, slice 1's code was
+finished and the hosting account, the deploy and the phone checks were parked
+with no runbook to finish them, so nothing reached the developer's phone.

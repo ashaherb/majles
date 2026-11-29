@@ -3,7 +3,7 @@
 Each entry says what changes in your project when you sync to that version.
 Run `majles sync` to preview it, and `majles sync --apply` to write it.
 
-## Unreleased
+## 0.2.0: a shorter setup, a pace, and an autonomous mode, 29 November 2026
 
 - **Fixes from a real run.** Autonomous mode now splits its goal into pull requests of
   under about 1,000 added lines before it starts, and ends with a four-part report (done,

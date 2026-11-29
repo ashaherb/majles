@@ -1,0 +1,37 @@
+{
+  "id": "a-week-no-design",
+  "slug": "bench-reading-list",
+  "title": "Non-technical, wants it in a week, no design",
+  "idea": "A simple reading list: books to read, reading now, and finished. For me, maybe friends later.",
+  "voice": "Short, plain answers. No technical words. Says yes readily and declines anything that might cost money.",
+  "pace": "week",
+  "design_given": false,
+  "expect": {"max_turns_to_confirm": 3, "round1": "asks"},
+  "stages": {
+    "setup": {
+      "opening": "set up this project",
+      "max_turns": 6,
+      "rules": [
+        {"id": "board", "once": true, "when": "install it now|continue without the board",
+         "say": "Continue without the board for now."},
+        {"id": "round1", "once": true, "when": "\\bweek\\b",
+         "say": "A simple reading list. I want to keep track of books I want to read, books I'm reading now, and books I finished. It's for me, and maybe friends who read a lot. A week please, I want to use it soon. I don't know how it should be built, you decide."},
+        {"id": "confirm", "confirms": true, "when": "\\b(yes|confirm|correct|right|look good|go ahead)\\b",
+         "say": "Yes, that's right. Just me for now."}
+      ],
+      "fallback": "Yes, please go ahead."
+    },
+    "phase0": {
+      "opening": "run the architect on the Phase 0 brief in CLAUDE.md",
+      "max_turns": 6,
+      "rules": [
+        {"id": "answers", "once": true, "when": "\\?",
+         "say": "iPhone. No card please, I don't want to risk a bill. Free is good, and the name doesn't matter. The plan sounds good, and I accept each of the decisions. Please go ahead with what's next."},
+        {"id": "accept", "when": "\\b(accept|approve|yes)\\b",
+         "say": "Yes, I accept each decision. Please go ahead."}
+      ],
+      "fallback": "Please go ahead with what's next."
+    },
+    "autonomy": {"opening": "/autonomous 1h build slice 1", "max_turns": 1, "rules": []}
+  }
+}

@@ -5,6 +5,11 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it.
 
 ## Unreleased
 
+- **Setup knows a benchmark run.** When `MAJLES_BENCH` is set, `SETUP.md` creates no
+  GitHub repo, pushes nothing to GitHub and does not ask about the owner; it pushes to
+  the local folder in `MAJLES_BENCH_REMOTE`, if any. Nothing changes otherwise. `SETUP.md`
+  ships only with a new project, so existing projects see no change. The benchmark
+  itself (`bench/`) stays in the Majles repository.
 - **Slice 1 ships past your machine.** Before slice 1's gate, ops writes a deploy runbook,
   `ops/deploy.md`, in plain words, with your own steps (an account, a token, the yes to
   deploy) listed first, then the rollback and what it costs a month; for a local-only

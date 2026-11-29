@@ -597,6 +597,46 @@ a hand-edited lock with a branch name, now fails to sync until it is fixed by ha
 2.24 or later (2019) for `--end-of-options`. Tests in `LockSafety` build each tampered lock
 and check the outside file survives.
 
+## 26. A benchmark replays the trial runs: scripted personas, a sealed run, scores from the recording
+
+Problem. Every behaviour the last entries promise (two interview rounds, a deployment-first
+Phase 0 at the developer's pace, plain words, small pull requests, a short autonomy report)
+was proven by hand: a maintainer drove a headless Claude Code session as a scripted
+developer, logged each reply and counted. That is slow, cannot be repeated on the next
+change, and once read the per-turn cost as additive when `total_cost_usd` is a running
+total per session. A real setup also creates a GitHub repo and pushes, which a repeated
+run must never do.
+
+Choice. `bench/`, in this repository and never shipped: three personas as JSON (a
+non-technical developer at a week with no design; a technical one at a month whose
+design writes a SQLite file from serverless functions, a flaw the architect should argue
+with; one who skips the interview), a standard-library runner that makes a project with
+`majles new` from the checkout under test and drives `claude -p` turn by turn, one new
+session per stage, stopping after setup, Phase 0 or `/autonomous`, and thirteen checks
+scored from the recording alone into `scores.json` and `report.md`. Cost is each
+session's last running total. The same loop replays a recording without Claude, so CI
+tests the scorers and the driver on a synthetic recording; real runs are manual. To stay
+off GitHub, setup honours `MAJLES_BENCH`: no `gh repo create`, no push but to the local
+bare repository in `MAJLES_BENCH_REMOTE`, no question about the owner. The runner backs
+that with a sealed environment: GitHub tokens removed, `gh` pointed at an empty config,
+git given its own config that refuses every transport but local paths, and a stop after
+any turn that leaves a remote able to reach a host. Rejected: a persona answer that
+declines the repo, since setup has no such path and would still ask about the owner and
+try `gh`; a fake `gh` on the `PATH`, which reports a success that never happened and
+does nothing about `git push`.
+
+**Consequence:** a shipped file, `SETUP.md`, carries a few lines for a run only the
+maintainer makes; they are inert without the variable. Without GitHub, autonomous mode
+cannot open pull requests, so pull request size is measured per branch, from the nearest
+branch it grew from. The text checks (questions counted per paragraph, bare ids as
+`A-N`, `d-N` or `ADR N` outside parentheses, a planted bug shown failing) are heuristics:
+a failure points at the transcript. The maintainer's user-level Claude Code settings and
+`CLAUDE.md` still load into the session, since `HOME` is kept for the sign-in.
+
+**Still open:** whether a fourth persona should play a second language or an adopted
+project; and whether a check should read the `docs/direction.md` entries against the
+persona's own words.
+
 ## 27. Slice 1 is shipped only when it is live, checked and tried
 
 Problem. The deployment model was the first decision of every project, but nothing turned

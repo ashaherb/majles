@@ -34,7 +34,12 @@ ADRs), it does not apply to this repo.
   ```bash
   python3 -m unittest discover -s majles -p 'test_*.py'
   python3 -m unittest tools/test_render_decisions.py tools/test_render_status.py
+  python3 -m unittest discover -s bench -p 'test_*.py'
   ```
+
+- `bench/` drives a scripted developer through a fresh project in headless Claude Code
+  and scores it (`bench/README.md`). A real run spends Claude usage: run one only when
+  asked, never in CI.
 
 - A change that reaches projects gets a line in `CHANGELOG.md` saying what
   changes in a user's project after `sync`.

@@ -30,7 +30,7 @@ REPO_LEVEL = {"README.md", "CLAUDE.md", "DECISIONS.md", "LICENSE", "CHANGELOG.md
               "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", "pyproject.toml",
               "setup.py", ".github/FUNDING.yml", ".github/ISSUE_TEMPLATE/config.yml"}
 NOT_SHIPPED = {"MAINTAINING.md"} | REPO_LEVEL  # plus everything under majles/
-NOT_SHIPPED_DIRS = (".github", "build", "dist", "majles.egg-info")  # git-ignored build output after .github
+NOT_SHIPPED_DIRS = (".github", "bench", "build", "dist", "majles.egg-info")  # bench/: the maintainer's benchmark; then build output
 # Domain words that only a particular product would bring into a shared file. Neutral
 # examples, not any real product's; private names are checked by digest below.
 PRODUCT_WORDS = re.compile(r"\b(catalog|invoices?|recipes?|playlists?|arabic)\b", re.I)
@@ -422,6 +422,16 @@ class SetupGuide(unittest.TestCase):
         self.assertIn("python3 tools/render_decisions.py docs/status/decisions.html", log)
         self.assertIn("--decisions-url decisions.html", log)
         self.assertIn("docs/status/*.html", text(".gitignore").splitlines())
+
+    def test_a_benchmark_run_creates_no_github_repo_and_pushes_nowhere_but_its_folder(self):
+        # DECISIONS.md entry 26: bench/ sets MAJLES_BENCH and MAJLES_BENCH_REMOTE.
+        facts = " ".join(self.section("1. Interview").split())
+        self.assertIn("When the environment variable `MAJLES_BENCH` is set", facts)
+        self.assertIn("Create no GitHub repo, push nothing to GitHub, and do not ask about the owner.", facts)
+        repo = " ".join(self.section("4. Repo").split())
+        self.assertIn("do 1, skip 2 and 3, and add `$MAJLES_BENCH_REMOTE` as `origin`", repo)
+        finish = " ".join(self.section("6. Finish").split())
+        self.assertIn("In a benchmark run, the push goes to the local `origin` from step 4", finish)
 
 
 class Neutrality(unittest.TestCase):

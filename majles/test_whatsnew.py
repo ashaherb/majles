@@ -140,7 +140,7 @@ class Sync(Base):
     def test_the_session_notice_counts_the_new_versions(self):
         self.release_v2()
         msg = json.loads(quiet(bp.cmd_check, self.bp, self.project)[1])["systemMessage"]
-        self.assertIn("1 new version since 0.1.0, 1 shared file changed", msg)
+        self.assertIn("1 new version since 0.1.0, and 1 shared file changed.", msg)
         self.assertIn("`majles sync` shows what's new for you.", msg)
 
 

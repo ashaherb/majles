@@ -29,7 +29,7 @@ the bold first sentence of each entry since your project's version, and lists ev
   `Ships when:` line; `template/CLAUDE.md` is your project's own, so sync does not add
   it. Changes `.claude/rules/done.md`, `git.md`, `autonomy.md`, the ops, tester and
   builder agents, and `ops/README.md`.
-  Your step: add a `Ships when:` line to each slice in your `CLAUDE.md` phase plan: where
+  Your step: Add a `Ships when:` line to each slice in your `CLAUDE.md` phase plan: where
   you try the slice at the end (an address, a store build, or your own network). For slice
   1, add that ops's deploy runbook is followed, the tester's live check passes there, and
   you have tried the try-it checklist or parked it.
@@ -59,7 +59,7 @@ the bold first sentence of each entry since your project's version, and lists ev
   check`, and when majles is nowhere it says in one line that update notices are off.
   New and adopted projects get it. `.claude/settings.json` is your project's own file,
   so sync does not change a hook that is already there.
-  Your step: if your `.claude/settings.json` already has a `SessionStart` hook that runs
+  Your step: If your `.claude/settings.json` already has a `SessionStart` hook that runs
   `majles check`, replace its command with the one in a new project's
   `.claude/settings.json`.
 - **A yes on each Phase 0 decision.** Phase 0 no longer closes when you have "argued
@@ -73,7 +73,7 @@ the bold first sentence of each entry since your project's version, and lists ev
   where decisions about running the project (a launch date, which repo holds what) go: one
   log the project names in `constraints.md`. `ownership.md` says a project lists its own
   folders and their owners in a rule file it owns, such as `constraints.md`.
-  Your step: if your project keeps a log of decisions about running it, or has folders of
+  Your step: If your project keeps a log of decisions about running it, or has folders of
   its own, name them and their owners in `.claude/rules/constraints.md`.
 - **Setup keeps an existing decision log page.** An adopted project that already publishes
   a decision log or status page keeps its link, and setup publishes no second page with
@@ -97,7 +97,7 @@ the bold first sentence of each entry since your project's version, and lists ev
   machine, and the critic checks it. `git.md` retargets stacked pull requests before their
   base branch is deleted. Changes `autonomy.md`, the `/autonomous` skill, `git.md`,
   `architect.md`, `critic.md`, `ops.md` and `ops/README.md`.
-  Your step: if your `.github/workflows/ci.yml` has a `paths-ignore` for docs, remove it,
+  Your step: If your `.github/workflows/ci.yml` has a `paths-ignore` for docs, remove it,
   so a docs-only pull request gets a check and can merge.
 - **Setup interviews in two rounds, not five.** `SETUP.md` (in a project not yet set up)
   shows what it understood of the idea and the product, and asks at most four
@@ -108,7 +108,7 @@ the bold first sentence of each entry since your project's version, and lists ev
   developer's design.**, for the architect to read. A project already set up is not
   changed: both files are the project's own, and a project without a **Pace.** line is
   read as a week.
-  Your step: for the fuller build, add the line `**Pace.** a month` to your `CLAUDE.md`,
+  Your step: For the fuller build, add the line `**Pace.** a month` to your `CLAUDE.md`,
   after **Constraints.** Without it, the pace is a week.
 - **The architect leads on design, at your pace.** Its first Phase 0 decision is the
   deployment model (where it runs, how it ships, its monthly cost, its backups). A design

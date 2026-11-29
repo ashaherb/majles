@@ -882,9 +882,12 @@ def update_notice(bp, project):
         return None
     n, news = len(changed), whatsnew.news(source, lock)
     releases = news.releases if news else 0
-    versions = f"{releases} new version{'s' if releases != 1 else ''} since {news.since}, " if releases else ""
-    return (f"Majles update available: {versions}{n} shared file{'s' if n != 1 else ''} changed "
-            f"since this project last synced. `{SELF} sync` shows what's new for you.")
+    files = f"{n} shared file{'s' if n != 1 else ''} changed"
+    if releases:
+        files = f"{releases} new version{'s' if releases != 1 else ''} since {news.since}, and {files}"
+    else:
+        files += " since this project last synced"
+    return f"Majles update available: {files}. `{SELF} sync` shows what's new for you."
 
 
 def lint_notice(project):

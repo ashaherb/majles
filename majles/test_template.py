@@ -825,6 +825,69 @@ class PhaseZero(unittest.TestCase):
                and len((ROOT / src).read_bytes()) > bp.MAX_RULE_BYTES]
         self.assertFalse(big, big)
 
+
+class AutonomousMode(unittest.TestCase):
+    # DECISIONS.md entry 20: "/autonomous 4h <goal>" runs on its own until a deadline.
+    RULE = ".claude/rules/autonomy.md"
+    SKILL = ".claude/skills/autonomous/SKILL.md"
+    STATE = ".majles/autonomy.json"
+
+    def test_the_rule_and_the_skill_ship_in_core_and_sync(self):
+        shipped = {(m, kind, d) for m, kind, _, d in ENTRIES}
+        for dest in (self.RULE, self.SKILL):
+            self.assertIn(("core", "shared", dest), shipped)
+
+    def test_the_rule_keeps_its_stop_list(self):
+        rule = text(self.RULE)
+        self.assertIn("## The stop list", rule)
+        stop = " ".join(rule.split("## The stop list", 1)[1].split("\n## ", 1)[0].split())
+        for item in ("deleting", "force-pushing", "public", "money", "paid call",
+                     "secrets", "CI is not green on that pull request",
+                     "A local gate the run ran itself never counts", "CI off",
+                     "slice gate", "approving the phase plan",
+                     "ADR that limits what the user gets", "`asking.md`", "two readings",
+                     "a capability", "a new service, dependency or money",
+                     "something is not useful", "mark the pull request ready",
+                     "`gh pr checks <n> --watch`", "never by polling", "developer's yes", "park the item"):
+            self.assertIn(item, stop, item)
+
+    def test_the_rule_caps_retries_and_the_overrun(self):
+        during = " ".join(text(self.RULE).split("## During", 1)[1].split("\n## ", 1)[0].split())
+        for part in ("same check fails twice", "re-trigger CI more than twice",
+                     "Start no new item after it", "30 minutes past the deadline",
+                     "in the foreground", "No polling loops"):
+            self.assertIn(part, during, part)
+
+    def test_work_for_the_developer_is_skipped(self):
+        during = " ".join(text(self.RULE).split("## During", 1)[1].split("\n## ", 1)[0].split())
+        self.assertIn("Skip issues labelled `developer`", during)
+        self.assertIn("assigned to the developer", during)
+
+    def test_the_rule_names_the_deadline_the_state_file_and_the_report(self):
+        rule = text(self.RULE)
+        for part in (self.STATE, "deadline", "start_commit", "under 300 words",
+                     "/autonomous continue", "the turn waits for all of them"):
+            self.assertIn(part, rule, part)
+
+    def test_only_the_developer_starts_the_skill(self):
+        skill = text(self.SKILL)
+        self.assertTrue(skill.startswith("---\n"), "frontmatter must open the file")
+        front = skill.split("---\n", 2)[1]
+        self.assertIn("disable-model-invocation: true", front)
+        self.assertIn("description:", front)
+        self.assertIn("$ARGUMENTS", skill)
+        self.assertIn(self.RULE, skill)
+
+    def test_git_ignores_the_state_file(self):
+        root = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        subprocess.run(["git", "init", "-q", str(root)], check=True, env=env)
+        shutil.copy(ROOT / ".gitignore", root / ".gitignore")
+        found = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", self.STATE], env=env)
+        self.assertEqual(found.returncode, 0, f"{self.STATE} is not git-ignored")
+
+
 class TheUsersWords(unittest.TestCase):
     def test_no_shipped_rule_attributes_dated_words_to_the_developer(self):
         # Issue #37: in a project, "the developer" is its user. A dated quote of "the

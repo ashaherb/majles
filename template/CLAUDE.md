@@ -208,6 +208,7 @@ every agent automatically, and each rule is short and carries its reason:
 - `agents.md`: phase order, models, and how agents load.
 - `constraints.md`: this project's standing constraints.
 - `working-style.md`: disagree out loud, and give the tradeoff.
+- `autonomy.md`: on your own for N hours, with `/autonomous 4h <goal>`.
 - `git.md`: branches and pull requests; nothing is pushed to `main`.
 - `git-account.md`: this project's remote, commit identity and `gh` account.
 - `majles.md`: which files come from the Majles template, and how they update.

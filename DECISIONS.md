@@ -406,3 +406,38 @@ its slice template gains `Riskiest unknown:`, `Must not break:` and `Left for la
 **Consequence:** the planted bug is the tester's one edit to application code, never
 committed. Hosting leaves the stack ADR at both paces. `agents.md` was tightened to stay
 under the 5 KB rule limit, and a test now holds every shipped rule under it.
+
+## 20. "Autonomous for N hours" is a named mode, with a deadline and a stop list
+
+Problem. Developers already hand a session a block of time in chat ("be autonomous for 4
+hours"), but nothing defined what that means: no clock, no rule for deciding without
+asking, nothing that said what stays theirs, and no report at the end. In a trial without
+a terminal, a turn that ended with a builder in the background cut the builder off; a
+session asked not to reply until done worked unattended for 14 minutes and finished.
+
+Choice. A shared rule, `.claude/rules/autonomy.md`, and a project skill,
+`.claude/skills/autonomous/SKILL.md`, so `/autonomous 4h <goal>` starts it. It writes a
+git-ignored state file (`.majles/autonomy.json`: deadline, goal, start commit), takes
+work from the board, decides by default and logs each call where the developer sees it,
+runs agents in the foreground so the turn waits for them without polling, and ends with
+one report and a continue phrase. An item is parked after its check fails twice, CI is
+re-run at most twice per item, nothing new starts after the deadline, and an agent still
+running 30 minutes past it is stopped (the critic's caps on review). A stop list stays
+the developer's: deleting what the run did not make, force-pushing, publishing, spending
+money, reading secrets, merging unless CI on the pull request is green (a local gate the
+run ran itself never counts, and with CI off nothing is merged), closing a slice gate,
+approving the phase plan, accepting an ADR that limits the user, every trigger in
+`asking.md`, and anything the project's rules reserve. The command is a skill rather than a
+`.claude/commands/` file because Claude Code's skills page says commands were merged into
+skills and recommends skills for new work; the skill sets `disable-model-invocation` so
+only the developer starts it. `/goal` and `/loop` are mentioned in the user docs as
+optional and untried; the mode does not depend on them.
+
+**Consequence:** the rule loads into every session and agent, so it stays short and the
+procedure lives in the skill. The template's `.gitignore` ignores `.majles/`; projects
+own their `.gitignore`, so the rule has the first run add the line where it is missing.
+A test keeps the files in the manifest, the stop list in the rule and the ignore line.
+
+**Still open:** whether a hook should enforce the deadline and the stop list, instead of
+the rule alone; and whether `/goal` or a Stop hook should be wired by default once tried
+in a real run.

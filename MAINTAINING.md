@@ -187,6 +187,56 @@ The setup procedure ships with every project as `SETUP.md` (its source is
 `template/SETUP.md`), so a project made from the installed package has it too. The
 template `CLAUDE.md` points a new session at it, and setup deletes it when done.
 
+## Autonomous mode
+
+When you want Claude to work on its own for a few hours, type this in the project's
+Claude Code session:
+
+```
+/autonomous 4h finish the sign-in slice
+```
+
+The goal is optional; without one, Claude takes whatever the board says is ready. You
+can also say it in words: "be autonomous for 4 hours". The mode is defined in
+`.claude/rules/autonomy.md`, and `/autonomous` is a project skill,
+`.claude/skills/autonomous/SKILL.md`.
+
+What it does. Claude writes the deadline, the goal and the commit it started from to
+`.majles/autonomy.json` (git ignores it), and says once what it will and will not do.
+Then it takes the next ready work from the board, skipping anything labelled or assigned
+to you, runs independent pieces as parallel agents and waits for them, and decides
+instead of asking you. Every call it makes is written where you will see it: a limit as
+an assumption in `docs/assumptions.md`, a choice in the decision record the rules name
+for it. An item whose check fails twice is parked, and CI is re-run at most twice per
+item. It starts nothing new after the deadline, and stops any agent still running 30
+minutes past it.
+
+What it never does. Delete anything it did not make in the run, force-push, publish or
+make anything public, spend money or make a paid call you did not approve, or read
+secrets. It merges a pull request only when CI on that pull request is green, never on
+a local gate it ran itself, and with CI off it merges nothing. It marks the pull request
+ready when the work is done, then waits once for CI (`gh pr checks <n> --watch`). It never closes a slice
+gate, approves the phase plan, accepts an ADR that limits what the user gets, settles
+anything `asking.md` says to ask you about (an instruction with two readings, a narrowing
+that costs a capability, a service, a dependency or money, or a "this is not useful"), or
+does anything else your rules say needs your yes. When the next step needs one of these,
+it parks that item with a note and moves on.
+
+At the end you get one short report: what got done, with links; what it decided for you
+to confirm or lift; what is parked and what each item waits on; and what is next. To keep
+going, type `/autonomous continue 2h`, or say "continue for 2h".
+
+To leave it truly unattended, run the session in a permission mode that does not stop to
+ask before each tool call (Claude Code's auto mode, or the permissions you are happy to
+allow). In manual mode a permission prompt waits for you. Claude Code's `/loop` (a prompt
+on an interval while the session is open and idle) and `/goal` (more turns until a
+condition holds) may help keep a session going; both are optional, untried with this
+mode, and the mode does not depend on them.
+
+A project made before this mode gets the rule and the skill at its next `majles sync`.
+Its `.gitignore` belongs to the project, so the first run adds `.majles/` to it if the
+line is missing.
+
 ## What is in here
 
 ```
@@ -210,8 +260,9 @@ CHANGELOG.md              what changes in a project at each release
                           security, ops, researcher
 .claude/rules/            decisions, done, asking, assumptions, tokens,
                           code-organization, ownership, research, agents,
-                          working-style, git, majles (shared); constraints,
-                          git-account (template)
+                          working-style, git, majles, autonomy (shared);
+                          constraints, git-account (template)
+.claude/skills/           autonomous: the `/autonomous` command (shared)
 .claude/settings.json     template: the fallback model, the read-deny for secret
                           files, and the update-notice hook
 docs/                     adr, specs, reviews, security, research and status, each

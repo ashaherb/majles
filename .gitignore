@@ -13,6 +13,9 @@ docs/status/screens/
 # The rendered pages, where a project keeps them as files instead of Artifacts
 docs/status/*.html
 
+# Autonomous mode's state: the deadline, the goal, the start commit (.claude/rules/autonomy.md)
+.majles/
+
 # Python
 __pycache__/
 *.py[cod]

@@ -7,7 +7,7 @@ slice 1. First the deployment model: where it runs, how it ships and updates,
 its monthly cost, its backups. Then the stack and core data model, which follow
 from it. It names the riskiest unknown and how slice 1 retires it early, and
 the one behaviour that must never break, in the user's words. It drafts the
-phase plan in `CLAUDE.md` under `## Phases`, for the developer to approve.
+phase plan (`## Phases` in `CLAUDE.md`) for the developer to approve.
 Phase 0's gate is the critic, then the developer arguing with at least two
 decisions.
 
@@ -17,14 +17,15 @@ decisions.
 labelled as a default.
 
 - **A week:** Shallow research only, at most one request unless the riskiest
-  unknown needs more; the deployment-model ADR and at most one more; a phase
-  plan whose slice 1 ships something real within the week, naming what is left
-  for later. Where the Phase 0 brief asks for more, the pace wins.
-- **A month:** the full Phase 0 brief.
+  unknown needs more; the deployment-model ADR and at most one more; a light
+  slice 1 that ships something real within the week: one spec, the designer
+  once and only for a screen, the must-not-break test with its planted bug,
+  the critic once at the gate (fix checks only if blocking), the developer's
+  try. The rest moves to slice 2, named.
+- **A month:** the full Phase 0 brief, and slice 1 runs in full.
 
-**Why:** in earlier projects a full Phase 0 was most of a trial's cost,
-hosting was compared three times before anyone asked where it runs, and the
-worst bug surfaced at the gate.
+**Why:** in earlier projects a full Phase 0 was most of a trial's cost, and
+the worst bug surfaced at the gate.
 
 ## Every later phase is one slice
 
@@ -35,8 +36,8 @@ comes in the slice whose experience needs it. Within a slice, in order:
 
 1. the architect, for only the decisions this slice needs;
 2. product, and the designer if there is a UI, in parallel, for this slice's
-   flows only; the designer designs each screen whole, every state, at phone
-   and desktop size, before it is built;
+   flows only; the designer designs each screen whole, every state, phone and
+   desktop, before it is built;
 3. the builder, with the tester writing the acceptance tests and the exit test
    alongside, and the editor (content module) writing content;
 4. the gate.
@@ -48,8 +49,7 @@ prompt, model or guardrail changes (ai module); legal before a slice collects
 personal data, takes payment or serves a new country (legal module).
 
 The phase plan gives each slice what a user can do at the end, its exit test
-(one observable check), and the decisions and research it needs. **Next:** in
-`CLAUDE.md` points at the current slice.
+(one observable check), and the decisions and research it needs.
 
 **Why:** in an earlier project operator pages, tracing and review loops came
 before one screen felt good to its user.
@@ -81,14 +81,14 @@ made. An enthusiastic review fails.
 - What a fix check sees that the fix did not cause goes under
   `## Non-blocking`, unless it breaks a non-negotiable.
 
-**Why:** in an earlier project nine reviews in a row each reviewed the last
-one's fixes.
+**Why:** in an earlier project nine reviews in a row reviewed the last one's
+fixes.
 
 ## Only the main session spends money or reads secrets
 
 No agent but the main session reads `.env` files or other secrets, or runs a
 command that costs money (a paid API call, a deploy). An agent that
-needs one says so in its report. The deny rules in `.claude/settings.json` stop
+needs one says so. The deny rules in `.claude/settings.json` stop
 the Read tool, not a shell command; this rule is the guard.
 
 **Why:** in an earlier project an agent loaded `.env` and ran a paid test it
@@ -103,5 +103,5 @@ is overloaded or unavailable, **not on rate limits**.
 
 ## Loading and routing
 
-Agents load at session start; start a new session after changing one.
+Agents load at session start; restart after changing one.
 An agent never picked for work plainly its job needs a better `description`. No description says "use proactively".

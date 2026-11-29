@@ -9,10 +9,13 @@ Otherwise, this project was just created from the Majles template and is not set
 up yet. Before any other work, follow `SETUP.md` in this project. In short:
 
 1. Get the project description from the developer.
-2. Interview them in five short rounds; if they skip the questions, draft
-   labelled defaults instead. Either way, show one summary with the account
-   setup (owner, remote, email, visibility), and get their yes before writing
-   any file or creating the repo. Then fill every `{{PLACEHOLDER}}`.
+2. Interview them in two rounds. Round 1: what you understood, and at most
+   four questions, always the pace (a week or a month) and whether they already
+   know how it should be built. Round 2: one summary, with the account setup
+   (owner, remote, email, visibility) read from this machine, and their yes
+   before writing any file or creating the repo. If they skip the questions,
+   draft labelled defaults instead; the summary and its yes still come. Then
+   fill every `{{PLACEHOLDER}}`.
 3. Turn modules on or off with `majles`.
 4. Create the repo, unless the project was adopted and has one.
 5. Publish the decision log.
@@ -55,6 +58,10 @@ the developer's yes (`.claude/rules/asking.md`).
 
 **Constraints.** {{CONSTRAINTS}}
 
+**Pace.** {{PACE}}
+
+**The developer's design.** {{DEVELOPER_DESIGN}}
+
 **Languages.** {{LANGUAGES}}
 
 **The one number.** {{SUCCESS_METRIC}}
@@ -94,7 +101,15 @@ What a user can do at the end of it.
 
 Exit test: one observable check.
 
+Riskiest unknown: (slice 1) what is most likely to sink the plan, and the two
+or three questions this slice answers first to retire it.
+
+Must not break: (slice 1) the one behaviour, in the user's words. The tester
+shows its test failing on a planted bug, then passing.
+
 Needs: the decisions (with `Needed by: slice N`) and the research it depends on.
+
+Left for later: (at a week) what this slice leaves to slice 2.
 ```
 
 Not drafted yet.
@@ -102,39 +117,71 @@ Not drafted yet.
 ## Phase 0 brief
 
 The architect decides only what is expensive to reverse *and* needed by slice
-1. Anything else becomes a decision under the slice that needs it.
+1: the deployment model first, then the stack and the core data model, which
+follow from it. Anything else becomes a decision under the slice that needs it.
+How deep Phase 0 goes follows **Pace.** above: a week unless it says a month
+(`.claude/rules/agents.md`).
 
-1. **Research first**, through `docs/research/`:
-   - **Deep:** the stack and hosting, at current versions and prices.
-   - **Deep:** {{HARDEST_TECHNICAL_QUESTION}}, as far as it constrains the
-     stack.
+**At either pace:**
+
+- **The deployment model is the first ADR:** where the product runs, who runs
+  it, how it ships and is updated, what it costs a month, and how it is backed
+  up. Hosting is decided here, never inside the stack ADR.
+- **The developer's design** above is the starting point when there is one,
+  argued with in writing where it is wrong, never silently replaced or ignored;
+  with none, the architect decides and explains it in plain words
+  (`.claude/agents/architect.md`).
+- **The hardest part to build,** {{HARDEST_TECHNICAL_QUESTION}}, is weighed as
+  far as it constrains the stack. If it is the riskiest unknown, the research
+  goes to it first.
+- **The phase plan**, in `## Phases` above, for the developer to approve, with
+  slice 1's `Riskiest unknown:` and `Must not break:`. Decisions not needed by
+  slice 1 go under the slice that needs them.
+- **`docs/open-questions.md`:** everything the architect was not confident
+  about. Ten honest open questions beat a plan that pretends to be certain.
+- **Only the scaffolding the stack itself needs**, inside the layout in
+  `.claude/rules/ownership.md`, with `README.md` updated to say how to run it:
+  the formatter, the lint and module-README checks
+  (`.claude/rules/code-organization.md`), the local pre-push checks in
+  `.githooks/pre-push.local`, and CI that runs once per ready pull request
+  (`.claude/rules/git.md`, `ops/README.md`). No feature code.
+
+Every ADR is numbered from the next free number in `docs/adr/`, cites its
+research and is marked `Needed by: slice 1`. Questions that do not block go to
+`docs/research/backlog.md`. Write a `decision.md` for each research task before
+the ADR that depends on it.
+
+**A week:**
+
+1. **Research:** Shallow only, at most one request, on the riskiest unknown.
+   More only if that unknown needs it.
+2. **Two ADRs at most:** the deployment model, and one for the stack and the
+   core data model together (the entities slice 1 needs, and one sentence per
+   out-of-scope feature on where it would attach later).
+3. **Slice 1 is the light slice** in `.claude/rules/agents.md`, and ships
+   something real within the week. Its `Left for later:` names what moves to
+   slice 2.
+
+**A month:**
+
+1. **Research:**
+   - **Deep:** the deployment model and its hosting, at current versions and
+     prices.
+   - **Deep:** the hardest part to build, above.
    - **Medium:** how the data model can carry the out-of-scope features above
      later, without a migration that rewrites everything.
-
-   Everything else the architect wants to know goes to
-   `docs/research/backlog.md`. Write a `decision.md` for each before the ADR
-   that depends on it.
-2. **Two ADRs**, numbered from the next free number in `docs/adr/`, each citing
-   its research and marked `Needed by: slice 1`:
-   - **The stack:** framework, language, data layer and hosting, with the
-     rejected options written down.
+2. **Three ADRs:**
+   - **The deployment model.**
+   - **The stack:** framework, language and data layer, with the rejected
+     options written down. It cites the deployment model for hosting.
    - **The core data model:** the entities slice 1 needs, and one sentence per
      out-of-scope feature on where it would attach later. Not a design of them.
-3. **The phase plan**, in `## Phases` above, for the developer to approve.
-   Decisions not needed by slice 1 go under the slice that needs them.
-4. **`docs/open-questions.md`:** everything the architect was not confident
-   about. Ten honest open questions beat a plan that pretends to be certain.
-5. **Only the scaffolding the stack itself needs**, inside the layout in
-   `.claude/rules/ownership.md`, with `README.md` updated to say how to run it:
-   the formatter, the lint and module-README checks
-   (`.claude/rules/code-organization.md`), the local pre-push checks in
-   `.githooks/pre-push.local`, and CI that runs once per ready pull request
-   (`.claude/rules/git.md`, `ops/README.md`). No feature code.
+3. **Slice 1 is a full slice** (`.claude/rules/agents.md`).
 
 Stop there. The critic then reviews, including whether the research went deep
-enough and whether the decisions follow from it. Then the developer argues with
-at least two decisions; accepting the whole plan outsources the learning. No
-feature code is written until that is done.
+enough for the pace and whether the decisions follow from it. Then the
+developer argues with at least two decisions; accepting the whole plan
+outsources the learning. No feature code is written until that is done.
 
 When Phase 0 closes, delete this Phase 0 brief section and rewrite **Next:** to
 point at slice 1.

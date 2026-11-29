@@ -18,98 +18,144 @@ Follow it in order. The last step deletes this file.
 
 ## 1. Interview
 
-The interview is five short rounds, in this order, then one summary. Nothing is
-written to a file, and nothing is created outside this folder, until the
-developer has confirmed the summary. A developer who skips the rounds still
-gets the summary ("When the developer skips the questions", below).
+The interview is two rounds. Round 1 shows what you understood and asks at most
+four questions. Round 2 is one summary and one yes. Nothing is written to a file,
+and nothing is created outside this folder, until the developer has said yes to
+the summary. A developer who skips the questions still gets the summary and its
+yes ("When the developer skips the questions", below).
 
-**Every round goes the same way.** Open it with its heading, as below, and say
-which round it is ("Round 2 of 5: the product"). Then:
+**Why two rounds:** a five-round interview took seven developer turns before one
+file was written, and its last round asked for what the machine already said.
 
-1. **Show what you already understood** for this round, from the developer's
-   description (and, in an adopted project, its old `CLAUDE.md`), in a few short
-   lines, for them to correct. Mark each as what they said or what you guessed.
-2. **Ask at most four questions**, only for what is still missing, and for any
-   guess where a wrong guess would be costly. Never ask for what the
-   description already says. Where a question has an obvious set of answers
-   (yes or no, a default to accept, a short list), ask it as a choice with
+### Round 1 of 2: what I understood, and at most four questions
+
+Start from whatever the developer gave: a line, a page, or only "set up this
+project" (and, in an adopted project, its old `CLAUDE.md`). Then:
+
+1. **Read the account facts from the machine**, without asking: the slug given
+   to `majles new` (or, in an adopted project, the `origin` remote),
+   `gh auth status`, and `git config user.email`. They are shown in the summary
+   to confirm, never asked as a round ("The account facts", below).
+2. **Show what you understood so far, for the idea and the product only:** one
+   short line for each item in "What round 1 shows" below. These are the lines a
+   developer can correct at a glance. Tag each line:
+   - **[you]:** the developer said it;
+   - **[working assumption]:** you inferred it from what they said;
+   - **[default]:** nothing they said bears on it, so you took the default.
+
+   Keep it short: the developer reads it to correct it, not to admire it.
+   Everything else waits for the summary ("What only the summary shows").
+3. **Ask at most four questions,** the ones in "Round 1's questions" below, in
+   one message. Never ask for what the developer already said. Where a question
+   has an obvious set of answers (a choice, a default to accept), ask it with
    Claude Code's question tool (`AskUserQuestion`), whose "Other" lets the
    developer answer in their own words; ask the rest in plain text. Where the
-   session has no question tool, ask all of them in plain text, numbered. If a
-   round has nothing left to ask, its one question is whether what you
-   understood is right.
-3. **Follow up** only when one of the three triggers below holds, then go on to
-   the next round.
+   session has no question tool, ask them in plain text, numbered.
 
-Each row below is one question. The numbers are the interview's questions; a row
-with several numbers asks them together, as one question.
+#### What round 1 shows
 
-### Round 1 of 5: the idea
+Each row is one line of what you understood. None of them is a question of its
+own: a row is asked only when it is one of round 1's questions.
 
-| # | Question | Fills |
-|---|---|---|
-| 1 | What is it, in a paragraph? | `ONE_PARAGRAPH_DESCRIPTION` |
-| 5 | Who is it for? What do they know, how do they arrive, how long do they give it? | `WHO_IT_IS_FOR` |
-| 4 | The one-line thesis: why it should exist, and what it refuses to be? | `THESIS` |
-| 2 | What is it called, and is the name settled? A choice: settled, or a working name | `PROJECT_NAME`, `NAME_STATUS`, and the name rule in `constraints.md` |
+**The idea**
 
-### Round 2 of 5: the product
+| Item | Fills |
+|---|---|
+| What it is, in a paragraph | `ONE_PARAGRAPH_DESCRIPTION` |
+| Who it is for: what they know, how they arrive, how long they give it | `WHO_IT_IS_FOR` |
+| The one-line thesis: why it should exist, and what it refuses to be | `THESIS` |
+| Its name, and whether the name is settled or a working name | `PROJECT_NAME`, `NAME_STATUS`, and the name rule in `constraints.md` |
 
-| # | Question | Fills |
-|---|---|---|
-| 7 | What is the core loop, the one thing a user does? | `CORE_LOOP`, `CORE_FLOWS` |
-| 8 | What must the MVP do? | `MVP_MUST_DO` |
-| 9 | What is out of scope, but must stay possible later? | `OUT_OF_SCOPE_BUT_KEEP_POSSIBLE` |
-| 11 | What single number says it is working? | `SUCCESS_METRIC` |
+**The product**
 
-### Round 3 of 5: the limits
+| Item | Fills |
+|---|---|
+| The core loop, the one thing a user does | `CORE_LOOP`, `CORE_FLOWS` |
+| What the MVP must do | `MVP_MUST_DO` |
+| What is out of scope, but must stay possible later | `OUT_OF_SCOPE_BUT_KEEP_POSSIBLE` |
+| The single number that says it is working | `SUCCESS_METRIC` |
 
-| # | Question | Fills |
-|---|---|---|
-| 6 | What must never be compromised? | `NON_NEGOTIABLES`, each marked as the developer's words or drafted |
-| 10, 19 | Constraints: team, skills, budget, timeline, what you want to learn; and any other standing rule every agent must respect? | `CONSTRAINTS`; `CONSTRAINT_TITLE`, `CONSTRAINT_BODY` and `CONSTRAINT_WHY` in `constraints.md`, one section per standing rule |
-| 18 | Are any users minors, or does it take payments, handle health or financial data, or serve a regulated client? A choice, several allowed, or none | the legal module |
-| 12 | What is the hardest technical question it poses? | `HARDEST_TECHNICAL_QUESTION` |
+#### Round 1's questions
 
-### Round 4 of 5: the shape
+Round 1 always asks the first two. It asks the other two only when they are
+needed, so it never asks more than four.
 
-| # | Question | Fills |
-|---|---|---|
-| 13 | Which languages? Is any right-to-left? A choice, with the language of the description first | `LANGUAGES`; more than one language turns on the i18n module |
-| 15, 14, 17 | Which of these does it have: a visual interface; content that is itself the product (articles, templates, courses, skills); an AI model it calls while it runs? A choice, several allowed, or none | whether the ui module stays on (15); the content module (14), with `CONTENT_UNIT`, `CONTENT_FORMAT`, `CONTENT_HARD_RULES` and `EDITORIAL_STANDARD` taken from the answers or written as working assumptions; the ai module (17) |
-| 16 | Anything already made (drafts, designs, specs) to treat as input? | `EXISTING_MATERIAL` and `EXISTING_MATERIAL_PATH` in `constraints.md` |
-| 20 | A shared work queue with a local board, so agents and sessions claim work and post progress? A choice: yes (the default), or not now | whether the beads module stays on; a no goes to step 4b, never straight to `majles disable beads` |
+| # | Question | Fills | When |
+|---|---|---|---|
+| 1 | **The pace:** "Do you want something real you can use in about a week, or a fuller build over about a month?" A choice; a week is the default, and is labelled as one | `PACE` | always |
+| 2 | **The developer's design:** "Do you already know how it should be built (stack, hosting, data)? If yes, tell me. If not, the architect will decide and explain." | `DEVELOPER_DESIGN` | always |
+| 3 | The item, in either table, whose wrong guess would most change the plan. With no description at all: "What is it, and who is it for?" | that item's | only if needed |
+| 4 | The item with the next most costly guess | that item's | only if needed |
 
-A no to question 20 is not acted on here. Step 4b tells the developer what the
+A guess that would not change the plan is not a question: it is a
+**[working assumption]** line, which the developer corrects in the summary.
+
+#### What only the summary shows
+
+These items are not shown in round 1. Each appears once, in round 2's summary:
+as **[you]** where the developer already said it, otherwise as a **[default]** or
+a **[working assumption]**. Write each line in plain words that someone who does
+not build software can judge. Where they could not judge it, take the default
+and do not ask.
+
+**The limits**
+
+| Item | Fills |
+|---|---|
+| What must never be compromised | `NON_NEGOTIABLES`, each marked as the developer's words or drafted |
+| Who builds it, the budget, the time, what they want to learn, and any other rule every agent must keep | `CONSTRAINTS`; `CONSTRAINT_TITLE`, `CONSTRAINT_BODY` and `CONSTRAINT_WHY` in `constraints.md`, one section per standing rule |
+| Whether children use it, or it takes payments, holds health or money records, or serves a regulated client | the legal module |
+| What looks hardest to build, in plain words (for example "sending reminders by text message"). Not asked: the architect sharpens it | `HARDEST_TECHNICAL_QUESTION` |
+
+**The shape**
+
+| Item | Fills |
+|---|---|
+| The languages, and whether any is written right to left. Default: the language of the description | `LANGUAGES`; more than one language turns on the i18n module |
+| Whether people use it on a screen; whether its content is itself the product (articles, templates, courses, skills); whether it calls an AI model while it runs | whether the ui module stays on; the content module, with `CONTENT_UNIT`, `CONTENT_FORMAT`, `CONTENT_HARD_RULES` and `EDITORIAL_STANDARD` taken from what they said or written as working assumptions; the ai module |
+| Anything already made (drafts, designs, specs) to treat as input. Default: none | `EXISTING_MATERIAL` and `EXISTING_MATERIAL_PATH` in `constraints.md` |
+| A to-do board on this machine that the agents share, so you can see who is doing what. Default: yes | whether the beads module stays on; a no goes to step 4b, never straight to `majles disable beads` |
+
+A no to the board is not acted on here. Step 4b tells the developer what the
 board gives them, and that `majles board` turns it on later, before it honours
 the no.
 
-### Round 5 of 5: the setup facts
+#### The account facts
 
-Show what this machine already says: the slug given to `majles new` (or, in an
-adopted project, the `origin` remote), `gh auth status`, and
-`git config user.email`.
+The owner, the commit address and the repo name are read from the machine, never
+asked as a round:
 
-| # | Question | Fills |
+| Fact | Read from | Fills |
 |---|---|---|
-| 3 | Directory and repo name? Default: the slug given to `majles new` | `REPO_SLUG` |
-| 21 | Which GitHub account owns the repo, and which address do you commit with? A choice: the active `gh` account and the current email, or others. The repo is private unless you say otherwise | the owner in step 4, `GIT_EMAIL`, `GH_ACCOUNT` and `REPO_VISIBILITY` in `git-account.md` |
+| The repo name | the slug given to `majles new`, or the `origin` remote in an adopted project | `REPO_SLUG` |
+| The owner and how a writing `gh` command runs | `gh auth status`: the active account, and any others | the owner in step 4, `GH_ACCOUNT` |
+| The commit address | `git config user.email` | `GIT_EMAIL` |
+| The visibility | private, unless the developer said otherwise | `REPO_VISIBILITY` |
+
+**Never take the machine's default when it is a work account.** If the active
+`gh` account or the commit address belongs to an employer (an organisation's
+account, a company's email domain) and nothing the developer said makes this the
+employer's project, do not use it. If `gh auth status` lists another account,
+propose that one and the address it commits with, and say in the summary why the
+default was passed over. If it lists none, that is a costly guess: ask which
+account owns the repo (a follow-up, below). A repo made under the wrong owner is
+hard to move.
 
 ### Follow-up questions
 
-Ask a follow-up only for one of three reasons, and say which one in the
-question:
+Ask a follow-up only when an answer is costly if wrong, for one of three
+reasons, and say which one in the question:
 
 - **Vague:** the answer cannot be checked. Asked who it is for, the developer
   says "runners". "That is too vague to check: who uses it in its first month,
   and how do they find it?"
-- **Contradiction:** two answers disagree. Round 2 says members see which runs
-  they went to; round 3 says no accounts. "These two contradict: tracking who
-  went needs some kind of account. Which one gives way?"
+- **Contradiction:** two answers disagree. They want members to see which runs
+  they went to, and also no accounts. "These two contradict: tracking who went
+  needs some kind of account. Which one gives way?"
 - **Costly guess:** a wrong guess would be expensive to undo. The active `gh`
-  account looks like a work account. "A wrong guess here is costly, because a
-  repo made under the wrong owner is hard to move: which account should own
-  it?"
+  account looks like a work account, and no other is signed in. "A wrong guess
+  here is costly, because a repo made under the wrong owner is hard to move:
+  which account should own it?"
 
 Ask at most two follow-ups at a time. If an answer is still unsure after one
 follow-up, write the working assumption and label it as one; do not ask again.
@@ -117,16 +163,17 @@ follow-up, write the working assumption and label it as one; do not ask again.
 ### When the developer skips the questions
 
 A developer may say "skip the questions", "pick sensible defaults", or answer
-some rounds and not others. That waives the rounds, never the summary and its
-yes. Then:
+some of round 1 and not the rest. That waives round 1's questions, never the
+summary and its yes. Then:
 
 1. **Fill what can be derived:** from the description, the old `CLAUDE.md` in
-   an adopted project, and what this machine says for round 5 (the slug,
+   an adopted project, and the account facts this machine gives (the slug,
    `gh auth status`, `git config user.email`).
-2. **Make every other answer a default,** labelled as a working assumption in
-   the summary. One that limits anything (never, must, only, at most) is listed
-   with the `A-N` it will get, and registered in `docs/assumptions.md` after
-   the yes ("Then record it").
+2. **Make every other answer a default,** labelled **[default]** or
+   **[working assumption]** in the summary: the pace is a week, and the
+   developer's design is none given, so the architect decides. One that limits
+   anything (never, must, only, at most) is listed with the `A-N` it will get,
+   and registered in `docs/assumptions.md` after the yes ("Then record it").
 3. **Show the one summary below,** in full, with the account setup shown
    plainly.
 4. **Ask for one yes,** in one question, before writing a file or creating
@@ -135,13 +182,15 @@ yes. Then:
 A developer who answers part of the interview gets the same: their answers as
 theirs, the rest as labelled defaults, the same summary, the same one yes.
 
-### The summary
+### Round 2 of 2: the summary and one yes
 
-Every path reaches this summary: after round 5, after a skip, or after a
-partial answer. Show it, and ask the developer to confirm or correct it.
-It lists every answer, grouped by round, each marked as the developer's words,
-taken from the description, or a working assumption; the non-negotiables, each
-marked as theirs or drafted; and the modules that will be turned on and off.
+Every path reaches this summary: after round 1's answers, after a skip, or after
+a partial answer. Show it, and ask the developer to confirm or correct it.
+It lists round 1's lines, with the developer's answers in them, and, once,
+every item of "What only the summary shows", in plain words. Each line is
+tagged **[you]**, **[working assumption]** or **[default]**. The pace and the
+developer's design are on their own lines; the non-negotiables are each marked
+as theirs or drafted; and the modules that will be turned on and off are listed.
 
 It ends with the account setup, one line each, so a wrong account is caught
 before anything exists:
@@ -165,9 +214,11 @@ that limits anything (never, must, only, at most) also gets an entry in
 `docs/assumptions.md`, `Assumed by: setup` (`.claude/rules/assumptions.md`).
 
 Record what the developer actually said, quoted and dated, in
-`docs/direction.md`. A non-negotiable the developer stated links to its entry;
-one you drafted from their description is marked "drafted", and never becomes a
-gate without their yes (`.claude/rules/asking.md`).
+`docs/direction.md`. The answers to the pace and to the developer's design are
+recorded there too, word for word, like every answer, so `PACE` and
+`DEVELOPER_DESIGN` can cite them. A non-negotiable the developer stated links to
+its entry; one you drafted from their description is marked "drafted", and never
+becomes a gate without their yes (`.claude/rules/asking.md`).
 
 ## 2. Fill the placeholders
 
@@ -191,8 +242,19 @@ placeholder sits inside backticks in the file (`GIT_REMOTE`, `GIT_EMAIL`,
 them, and a value with its own would come out doubled.
 
 - `DECISION_LOG_URL` and `STATUS_PAGE_URL` are filled in step 5.
-- `CORE_FLOWS` names the flows the phase plan's slices are cut from. Phase 0
-  makes only two ADRs, the stack and the core data model; any other
+- `PACE` is `a week` or `a month`, then the `docs/direction.md` entry the
+  developer chose it in, for example `a week (docs/direction.md#d-2)`. A pace
+  the developer did not choose is the default, `a week`; it sets how deep Phase
+  0 goes, so it gets an `A-N` in `docs/assumptions.md` and cites that instead,
+  for example `a week (default, A-N)`, with the entry's number. The architect
+  reads this line, and reads a project without a `**Pace.**` line as a week.
+- `DEVELOPER_DESIGN` is a one-line summary of the design the developer gave
+  (stack, hosting, data) and its entry, for example `Django and Postgres on
+  one small server (docs/direction.md#d-3)`. When they gave none, it is
+  exactly `none given: the architect decides`. The architect reads this line.
+- `CORE_FLOWS` names the flows the phase plan's slices are cut from. Phase 0's
+  first ADR is the deployment model; after it, the pace sets how many more: a
+  week allows at most one more, a month as the Phase 0 brief says. Any other
   foundational decision the developer names goes in the Phase 0 brief's item 3,
   as a decision under the slice that needs it.
 - When the i18n module is on, add to item 3 of the Phase 0 brief: "The i18n
@@ -236,11 +298,11 @@ existing `origin`.
 
 1. `git init -b main`, and set `git config user.email` to the address the
    developer commits with.
-2. Check `gh auth status`, and that the active account is the one round 5
-   named as the owner.
+2. Check `gh auth status`, and that the active account is the one the
+   summary named as the owner.
 3. `gh repo create <owner>/<slug> --private`, then add the remote it prints
    as `origin`.
-4. Fill `.claude/rules/git-account.md` from round 5's answers, each value raw
+4. Fill `.claude/rules/git-account.md` from the summary's account lines, each value raw
    (the file already wraps the first three in backticks): `GIT_REMOTE`
    (the `origin` URL), `GIT_EMAIL` (the commit address), `GH_ACCOUNT` (how a
    writing `gh` command runs, for example plain `gh` or
@@ -268,7 +330,7 @@ here talks to a hosted service.
 - Node 22 or later, which the board view runs on.
 - beads-ui (`bdui`), the board view.
 
-If the developer said no to the queue in round 4, tell them in one line what
+If the developer said no to the queue in the interview, tell them in one line what
 they give up (the opening of this section), and that `majles board` turns it on
 later. If they still say no, do as "Continue without the board" says below for
 a missing `bd`. Otherwise run:

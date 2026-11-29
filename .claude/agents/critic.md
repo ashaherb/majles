@@ -39,8 +39,8 @@ blocking findings were resolved.
   early; no must-not-break behaviour in the user's words.
 - Phase 0 deeper than its pace (`.claude/rules/agents.md`). At a week: more than
   the deployment-model ADR and one other, Deep research, or more than one
-  request the riskiest unknown did not need, or a slice 1 that cannot ship
-  within the week.
+  request the riskiest unknown did not need, or a slice 1 heavier than the
+  light slice there, with no `Left for later:` line.
 
 **Research**
 - An ADR with no `Research:` line, or a spec or design decision resting on a

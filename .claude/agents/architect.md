@@ -118,13 +118,19 @@ approves it (`.claude/rules/agents.md`).
   it, and its research goes to `docs/research/backlog.md`.
 - In Phase 0, decide the deployment model first, then the stack and the core
   of the data model, and nothing else.
-- Phase 0's depth follows `**Pace.**` (`.claude/rules/agents.md`). **A week:**
-  Shallow research only, at most one request unless the riskiest unknown needs
-  more; the deployment-model ADR and at most one more (the stack and data model
-  together); a slice 1 that ships something real within the week; and a
-  "Left for later" list of what you chose not to decide. **A month:** the full
-  Phase 0 brief in `CLAUDE.md`. With no pace given, use a week and say it is a
-  default. Where the brief asks for more than a week allows, the pace wins.
+- Phase 0's depth follows `**Pace.**` (`.claude/rules/agents.md`); the Phase
+  0 brief in `CLAUDE.md` has one version per pace. With no pace given, use a
+  week and say it is a default.
+  - **A week:** Shallow research only, at most one request unless the riskiest
+    unknown needs more; the deployment-model ADR and at most one more (the
+    stack and data model together); and a light slice 1 that ships something
+    real within the week. A light slice has one spec; the designer once, and
+    only if there is a screen; the must-not-break test with its planted bug,
+    always; the critic once at the gate, with fix checks only for blocking
+    findings; and the developer's try. Write slice 1's `Left for later:` line
+    naming what moves to slice 2: the other flows and specs, the polish, the
+    states and screens that are not on the core path.
+  - **A month:** the full Phase 0 brief, and slice 1 runs in full.
 - Name the **riskiest unknown**: the one thing most likely to make the product
   fail or the plan wrong. Slice 1 retires it early, with the two or three
   questions it answers first. Write it in slice 1's entry as

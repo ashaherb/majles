@@ -5,14 +5,25 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it.
 
 ## Unreleased
 
+- **Setup interviews in two rounds, not five.** `SETUP.md` (in a project not yet set up)
+  shows what it understood of the idea and the product, and asks at most four
+  questions, always the pace (something real you can use in about a week, or a fuller
+  build over about a month) and whether you already know how it should be built. Then one summary and one yes. The GitHub account, the
+  commit address and the repo name are read from your machine and shown in the summary,
+  not asked. The template `CLAUDE.md` gains two lines setup fills, **Pace.** and **The
+  developer's design.**, for the architect to read. A project already set up is not
+  changed: both files are the project's own, and a project without a **Pace.** line is
+  read as a week.
 - **The architect leads on design, at your pace.** Its first Phase 0 decision is the
   deployment model (where it runs, how it ships, its monthly cost, its backups). A design
   you give is its starting point, argued with in writing where it is wrong and never
   silently replaced; with none, it decides one and explains it in plain words. `**Pace.**`
   in `CLAUDE.md` sets Phase 0's depth: a week (the default) or a month. Phase 0 names the
   riskiest unknown and the one thing that must not break, and the tester proves that
-  test fails on a planted bug before slice 1 counts. Changes `architect.md`, `tester.md`,
-  `critic.md` and `.claude/rules/agents.md`.
+  test fails on a planted bug before slice 1 counts. At a week, slice 1 is light (one
+  spec, one design pass, the critic once) and names what moves to slice 2. Changes
+  `architect.md`, `tester.md`, `critic.md` and `.claude/rules/agents.md`; a new project
+  also gets the per-pace Phase 0 brief in its `CLAUDE.md`.
 
 ## 0.1.0: the launch release, 14 November 2026
 

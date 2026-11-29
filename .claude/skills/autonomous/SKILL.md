@@ -15,6 +15,27 @@ The developer typed: $ARGUMENTS
    board.
 2. A continue keeps the goal in `.majles/autonomy.json`. If there is no state
    file, say so in one line and stop.
-3. Write the state file and give the start message the rule describes.
-4. Work as the rule says, until the deadline or until nothing is ready, and end
-   with its report and the continue phrase.
+3. Write the state file. Split the goal into pull requests before any work
+   starts, each under about 1,000 added lines (`.claude/rules/git.md`): one per
+   board card, per module, or the tests apart from the code. List them in the
+   order you will open them. Never let one branch grow past the limit; when it
+   nears it, finish that pull request and start the next.
+4. Give the start message the rule describes, with that list.
+5. Work as the rule says, until the deadline or until nothing is ready.
+6. End with one report under 300 words, in plain words
+   (`.claude/rules/talking.md`), in exactly this shape:
+
+   ```
+   <the result, one line: at most 25 words>
+
+   Done (at most 80 words): each pull request or commit, linked, a few words each.
+   Decided for you (at most 80 words): each assumption or record since
+     start_commit, named in words, to confirm or lift.
+   Parked (at most 60 words): each item and what it waits on.
+   Next (at most 40 words): what comes next.
+
+   To continue: /autonomous continue 2h
+   ```
+
+   Count the words before you send it. Over a budget, cut that part: the detail
+   belongs in the pull requests and the board, not in the report.

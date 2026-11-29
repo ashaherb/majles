@@ -10,8 +10,12 @@ the agents it briefs work as they always do.
    offset, from `date`), `goal` (the developer's words, or empty for "the
    board"), and `start_commit` (`git rev-parse HEAD`). If `.gitignore` does not
    cover `.majles/`, add it.
-2. Say once, in a few lines, what will happen (the goal, the deadline, where
-   the work comes from) and what will not (the stop list). Then start.
+2. Split the goal into pull requests before any work starts, each under
+   `git.md`'s limit of about 1,000 added lines: one per board card, module, or
+   the tests apart from the code. Open them in that order. Never let a branch
+   grow past the limit; when one nears it, finish it and start the next.
+3. Say once, in a few lines, what will happen (the goal, the deadline, the
+   pull requests in order) and what will not (the stop list). Then start.
 
 ## During
 
@@ -32,12 +36,10 @@ the agents it briefs work as they always do.
   started), and stop any agent still running 30 minutes past the deadline.
 - Keep going until the deadline or until nothing is ready.
 
-**Why:** a session asked not to reply until the work was done kept working
-unattended for 14 minutes and finished it. In a trial without a terminal, the
-main turn ended with a builder still running in the background, and the
-builder was cut off mid-task. Waiting on foreground agents keeps the turn alive
-without spending calls on polling, and the caps keep a stuck item or a late
-agent from eating the hours.
+**Why:** in a trial without a terminal, a turn that ended with a builder in
+the background cut the builder off mid-task. Waiting on foreground agents keeps
+the turn alive without polling, and the caps keep a stuck item or a late agent
+from eating the hours.
 
 ## The stop list: always the developer's
 
@@ -50,10 +52,11 @@ Never done in this mode, whatever the goal says:
 - spending money, or any paid call the developer did not approve;
 - reading secrets or `.env` files;
 - merging a pull request whose CI is not green on that pull request. A local
-  gate the run ran itself never counts; where the project has CI off, the run
-  merges nothing and parks the pull request. When the unit of work is done,
-  mark the pull request ready (`git.md`), then wait once for CI with a blocking
-  call (`gh pr checks <n> --watch`), never by polling;
+  gate the run ran itself never counts, nor does a check that was skipped or
+  never ran; with CI off, or a change CI skips by design, park the pull
+  request (ops gives a docs-only change a check that passes). When the unit of
+  work is done, mark the pull request ready (`git.md`), then wait once for CI
+  with a blocking call (`gh pr checks <n> --watch`), never by polling;
 - closing or passing a slice gate, approving the phase plan, or accepting an
   ADR that limits what the user gets;
 - every case where `asking.md` says to ask: an instruction with two readings
@@ -72,17 +75,20 @@ take back, so a wrong guess cannot be fixed by reading the report.
 ## End
 
 At the deadline, or when nothing is ready, set `ended` in the state file and
-write one report under 300 words:
+write one report under 300 words, in plain words (`talking.md`), in four
+parts with the word budgets the skill gives:
 
-- what got done, with links to the pull requests and commits;
-- what was decided for the developer to confirm or lift (each `A-N` and
-  record since `start_commit`);
-- what is parked, and what each item waits on;
-- what is next.
+- **Done:** the pull requests and commits, linked;
+- **Decided for you:** each assumption and record since `start_commit`, to
+  confirm or lift;
+- **Parked:** each item and what it waits on;
+- **Next:** what comes next.
 
-Then the continue phrase: `/autonomous continue 2h`, or "continue for 2h".
+Count the words before sending; detail goes in the pull requests, not the
+report. Then the continue phrase: `/autonomous continue 2h`, or "continue for 2h".
 Continuing keeps the goal from the state file and writes a new start, deadline
 and `start_commit`.
 
-**Why:** one report is what gets read on return, and a call nobody can find
-is a call nobody can undo.
+**Why:** one report is what gets read on return, on a phone, and a call
+nobody can find is a call nobody can undo. In a real run the mode built a
+whole slice on one branch, four times the limit, and its report ran 478 words.

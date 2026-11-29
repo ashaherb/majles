@@ -21,6 +21,11 @@ The rules that hold everywhere:
 5. **Squash-merge** with `gh pr merge --squash --delete-branch` once CI is
    green. `main` then reads as one commit per unit of work, and its subject
    follows the commit style: imperative, lowercase, under ~70 characters.
+   Before merging with `--delete-branch`, retarget every open pull request
+   based on that branch (`gh pr list --base <branch>`) to `main` with
+   `gh pr edit <n> --base main`, or merge without `--delete-branch` until they
+   are retargeted. In a real run, deleting the base branch closed the pull
+   request stacked on it, and its work needed a new one.
 
 `.githooks/pre-push` refuses any push to `main`. Turn it on once per clone with
 `git config core.hooksPath .githooks`; `majles lint` reports a clone where it is

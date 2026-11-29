@@ -32,7 +32,6 @@ own steps in the single job:
 on:
   pull_request:
     types: [opened, reopened, ready_for_review, synchronize]  # a draft is skipped by the job's `if`, at no cost
-    paths-ignore: ['docs/**', 'plan/**', '**/*.md']
   workflow_dispatch:
   workflow_call:
 concurrency:
@@ -42,8 +41,28 @@ jobs:
   ci:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    steps: []  # checkout, install once, then every check, ending with the end-to-end tests
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the scope step diffs against the base branch
+      - id: scope  # code=false when only docs changed: the later steps skip, and the check passes
+        env:
+          BASE: ${{ github.base_ref }}  # empty outside a pull request: run everything
+        run: |
+          code=true
+          if [ -n "$BASE" ]; then
+            files=$(git diff --name-only "origin/$BASE...HEAD")  # a failed diff fails the check, never skips it
+            [ -n "$(printf '%s\n' "$files" | grep -vE '^(docs|plan)/|\.md$')" ] || code=false
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      # then install once and every check, ending with the end-to-end tests,
+      # each with: if: steps.scope.outputs.code == 'true'
 ```
+
+Never filter the trigger by path (`paths` or `paths-ignore`). A workflow the
+filter skips reports no check at all, so a docs-only pull request never turns
+green and, where merging waits on green CI, never merges. The scope step skips
+the expensive steps instead, inside one job, and the check still passes.
 
 A deploy workflow calls this one (`uses: ./.github/workflows/ci.yml`) rather
 than repeating the checks.

@@ -934,6 +934,111 @@ class TalkingToTheDeveloper(unittest.TestCase):
         self.assertIn("`.claude/rules/talking.md`", self.setup_messages()["Round 1 of 2"])
 
 
+class TrialRunFixes(unittest.TestCase):
+    # DECISIONS.md entry 22: what a real run on a fresh project got wrong.
+    AUTONOMY = ".claude/rules/autonomy.md"
+    SKILL = ".claude/skills/autonomous/SKILL.md"
+    OPS_README = "ops/README.md"
+
+    def section(self, rel, heading):
+        return " ".join(text(rel).split(f"## {heading}", 1)[1].split("\n## ", 1)[0].split())
+
+    def test_autonomy_splits_the_work_into_pull_requests_before_starting(self):
+        start = self.section(self.AUTONOMY, "Start")
+        skill = flat(self.SKILL)
+        for body in (start, skill):
+            for part in ("Split the goal into pull requests before any work starts",
+                         "about 1,000 added lines", "the tests apart from the code"):
+                self.assertIn(part, body, part)
+        self.assertIn("Never let a branch grow past the limit", start)
+        self.assertIn("Never let one branch grow past the limit", skill)
+        self.assertLess(start.index("Split the goal"), start.index("Then start."))
+
+    def test_the_report_has_a_fixed_shape_and_budgets_within_the_cap(self):
+        end = self.section(self.AUTONOMY, "End")
+        for part in ("under 300 words", "`talking.md`", "**Done:**", "**Decided for you:**",
+                     "**Parked:**", "**Next:**", "Count the words before sending"):
+            self.assertIn(part, end, part)
+        shape = text(self.SKILL).split("in exactly this shape:", 1)[1].split("```", 2)[1]
+        budgets = [int(n) for n in re.findall(r"at most (\d+) words", shape)]
+        self.assertEqual(len(budgets), 5, shape)
+        self.assertLessEqual(sum(budgets), 300 - 10)  # room for the continue phrase
+        for part in ("Done", "Decided for you", "Parked", "Next", "/autonomous continue"):
+            self.assertIn(part, shape, part)
+        self.assertIn("`.claude/rules/talking.md`", text(self.SKILL))
+
+    def test_a_skipped_check_is_never_green(self):
+        stop = self.section(self.AUTONOMY, "The stop list")
+        self.assertIn("nor does a check that was skipped or never ran", stop)
+        self.assertIn("a change CI skips by design, park the pull request", stop)
+
+    def test_claims_about_the_developer_come_only_from_this_project(self):
+        architect = flat(".claude/agents/architect.md")
+        self.assertIn("come only from this project's `docs/direction.md` or a registered "
+                      "assumption", architect)
+        self.assertIn("never from other projects, memory or the machine", architect)
+        critic = flat(".claude/agents/critic.md")
+        self.assertIn("A claim about the developer", critic)
+        self.assertIn("One drawn from another project, memory or the machine is blocking", critic)
+
+    def test_a_stacked_pull_request_is_retargeted_before_its_base_is_deleted(self):
+        git = flat(".claude/rules/git.md")
+        self.assertIn("Before merging with `--delete-branch`, retarget every open pull request", git)
+        self.assertIn("`gh pr edit <n> --base main`", git)
+        self.assertLessEqual(len((ROOT / ".claude/rules/git.md").read_bytes()), bp.MAX_RULE_BYTES)
+
+    def ci_block(self):
+        return text(self.OPS_README).split("```yaml\n", 1)[1].split("```", 1)[0]
+
+    def test_the_ci_starter_never_filters_by_path(self):
+        # A path-filtered workflow reports no check, so a docs-only pull request never merges.
+        block = self.ci_block()
+        self.assertNotIn("paths", block)
+        self.assertIn("if: steps.scope.outputs.code == 'true'", block)
+        self.assertIn("Never filter the trigger by path", flat(".claude/agents/ops.md"))
+
+    def test_the_ci_scope_step_skips_docs_and_fails_closed(self):
+        script = "\n".join(line[10:] for line in
+                           self.ci_block().split("run: |\n", 1)[1].split("\n      #", 1)[0].splitlines())
+        root = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+                   GIT_COMMITTER_EMAIL="t@t")
+        origin, clone = root / "origin", root / "clone"
+
+        def git(cwd, *args):
+            subprocess.run(["git", "-C", str(cwd), *args], check=True, env=env, capture_output=True)
+
+        def commit(path, message):
+            (clone / path).parent.mkdir(parents=True, exist_ok=True)
+            (clone / path).write_text(message)
+            git(clone, "add", "-A")
+            git(clone, "commit", "-qm", message)
+
+        def scope(base):
+            out = root / "out"
+            out.write_text("")
+            run = subprocess.run(["bash", "-e", "-c", script], cwd=clone, capture_output=True,
+                                 env={**env, "BASE": base, "GITHUB_OUTPUT": str(out)})
+            return run.returncode, out.read_text().strip()
+
+        origin.mkdir()
+        git(origin, "init", "-q", "-b", "main")
+        (origin / "app.js").write_text("a")
+        git(origin, "add", "-A")
+        git(origin, "commit", "-qm", "init")
+        subprocess.run(["git", "clone", "-q", str(origin), str(clone)], check=True, env=env)
+        git(clone, "checkout", "-qb", "docs")
+        commit("docs/guide.md", "docs")
+        commit("NOTES.md", "notes")
+        self.assertEqual(scope("main"), (0, "code=false"))
+        commit("app.js", "code")
+        self.assertEqual(scope("main"), (0, "code=true"))
+        self.assertEqual(scope(""), (0, "code=true"))  # not a pull request: run everything
+        self.assertNotEqual(scope("missing")[0], 0)  # no base to diff: the check fails
+
+
 class TheUsersWords(unittest.TestCase):
     def test_no_shipped_rule_attributes_dated_words_to_the_developer(self):
         # Issue #37: in a project, "the developer" is its user. A dated quote of "the

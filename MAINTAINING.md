@@ -203,8 +203,9 @@ can also say it in words: "be autonomous for 4 hours". The mode is defined in
 
 What it does. Claude writes the deadline, the goal and the commit it started from to
 `.majles/autonomy.json` (git ignores it), and says once what it will and will not do.
-Then it takes the next ready work from the board, skipping anything labelled or assigned
-to you, runs independent pieces as parallel agents and waits for them, and decides
+Before any work starts it splits the goal into pull requests of under about 1,000 added
+lines each, opened in order. Then it takes the next ready work from the board, skipping
+anything labelled or assigned to you, runs independent pieces as parallel agents and waits for them, and decides
 instead of asking you. Every call it makes is written where you will see it: a limit as
 an assumption in `docs/assumptions.md`, a choice in the decision record the rules name
 for it. An item whose check fails twice is parked, and CI is re-run at most twice per
@@ -214,7 +215,7 @@ minutes past it.
 What it never does. Delete anything it did not make in the run, force-push, publish or
 make anything public, spend money or make a paid call you did not approve, or read
 secrets. It merges a pull request only when CI on that pull request is green, never on
-a local gate it ran itself, and with CI off it merges nothing. It marks the pull request
+a local gate it ran itself or a check that was skipped, and with CI off it merges nothing. It marks the pull request
 ready when the work is done, then waits once for CI (`gh pr checks <n> --watch`). It never closes a slice
 gate, approves the phase plan, accepts an ADR that limits what the user gets, settles
 anything `asking.md` says to ask you about (an instruction with two readings, a narrowing
@@ -222,8 +223,9 @@ that costs a capability, a service, a dependency or money, or a "this is not use
 does anything else your rules say needs your yes. When the next step needs one of these,
 it parks that item with a note and moves on.
 
-At the end you get one short report: what got done, with links; what it decided for you
-to confirm or lift; what is parked and what each item waits on; and what is next. To keep
+At the end you get one report under 300 words, in four parts with a word budget each:
+done, with links; decided for you, to confirm or lift; parked, and what each item waits
+on; and next. To keep
 going, type `/autonomous continue 2h`, or say "continue for 2h".
 
 To leave it truly unattended, run the session in a permission mode that does not stop to

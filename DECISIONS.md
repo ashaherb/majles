@@ -597,6 +597,85 @@ a hand-edited lock with a branch name, now fails to sync until it is fixed by ha
 2.24 or later (2019) for `--end-of-options`. Tests in `LockSafety` build each tampered lock
 and check the outside file survives.
 
+## 26. A benchmark replays the trial runs: scripted personas, a sealed run, scores from the recording
+
+Problem. Every behaviour the last entries promise (two interview rounds, a deployment-first
+Phase 0 at the developer's pace, plain words, small pull requests, a short autonomy report)
+was proven by hand: a maintainer drove a headless Claude Code session as a scripted
+developer, logged each reply and counted. That is slow, cannot be repeated on the next
+change, and once read the per-turn cost as additive when `total_cost_usd` is a running
+total per session. A real setup also creates a GitHub repo and pushes, which a repeated
+run must never do.
+
+Choice. `bench/`, in this repository and never shipped: three personas as JSON (a
+non-technical developer at a week with no design; a technical one at a month whose
+design writes a SQLite file from serverless functions, a flaw the architect should argue
+with; one who skips the interview), a standard-library runner that makes a project with
+`majles new` from the checkout under test and drives `claude -p` turn by turn, one new
+session per stage, stopping after setup, Phase 0 or `/autonomous`, and thirteen checks
+scored from the recording alone into `scores.json` and `report.md`. Cost is each
+session's last running total. The same loop replays a recording without Claude, so CI
+tests the scorers and the driver on a synthetic recording; real runs are manual. To stay
+off GitHub, setup honours `MAJLES_BENCH`: no `gh repo create`, no push but to the local
+bare repository in `MAJLES_BENCH_REMOTE`, no question about the owner. The runner backs
+that with a sealed environment: GitHub tokens removed, `gh` pointed at an empty config,
+git given its own config that refuses every transport but local paths, and a stop after
+any turn that leaves a remote able to reach a host. Rejected: a persona answer that
+declines the repo, since setup has no such path and would still ask about the owner and
+try `gh`; a fake `gh` on the `PATH`, which reports a success that never happened and
+does nothing about `git push`.
+
+**Consequence:** a shipped file, `SETUP.md`, carries a few lines for a run only the
+maintainer makes; they are inert without the variable. Without GitHub, autonomous mode
+cannot open pull requests, so pull request size is measured per branch, from the nearest
+branch it grew from. The text checks (questions counted per paragraph, bare ids as
+`A-N`, `d-N` or `ADR N` outside parentheses, a planted bug shown failing) are heuristics:
+a failure points at the transcript. The maintainer's user-level Claude Code settings and
+`CLAUDE.md` still load into the session, since `HOME` is kept for the sign-in.
+
+**Still open:** whether a fourth persona should play a second language or an adopted
+project; and whether a check should read the `docs/direction.md` entries against the
+persona's own words.
+
+## 27. Slice 1 is shipped only when it is live, checked and tried
+
+Problem. The deployment model was the first decision of every project, but nothing turned
+it into a first deploy the developer had used. In a real autonomous run, slice 1's code
+was finished and the hosting account, the deploy and the phone checks were parked with no
+runbook to finish them, so nothing reached the developer's phone. For a product that
+promises something real in about a week, that last step is the promise.
+
+Choice. Three pieces, each owned by one agent, and "shipped" defined by them in `done.md`.
+Ops writes the deploy runbook, `ops/deploy.md`, from the deployment-model ADR before slice
+1's gate, in plain words: the developer's own steps first (an account, a token pasted into
+the platform and never into the chat, the yes to deploy), then the session's, then the
+check, the rollback and the monthly cost; for a local-only product, how to run it and open
+it from a phone on the same network. `ops/README.md` carries its format. At the end of each
+slice the tester writes a try-it checklist, `try-it.md` in its folder: three to six steps
+with what the developer should see, sent to them as written; a slice is done only when they
+have tried it or parked the try. After the first deploy the tester runs the live check (the
+address answers, the must-not-break behaviour works there) and records it in
+`live-check.md`; only then is slice 1 shipped. The builder keeps the app ready for the
+runbook (one command to run it, the build passing, settings named in `.env.example`).
+`git.md` sends a deploy out from `main` only. The slice template in `template/CLAUDE.md`
+gains `Ships when:`, and the Phase 0 brief asks for it in slice 1. Autonomous mode still
+parks the deploy and anything on the developer's account, but prepares the runbook, the
+checklist and a local run so their part takes minutes.
+
+Rejected: a separate rule file for shipping, which would be one more file every agent
+loads for a step that happens once per project; making ops run the live check, since the
+tester already owns the must-not-break test the check reuses; putting the checklist in a
+new top-level folder, which would need a new owner in `ownership.md` for one file.
+
+**Consequence:** a slice whose developer has not tried it, or parked the try, is not done,
+and slice 1 is not shipped on the developer's machine alone. `autonomy.md` is at 4,997
+bytes, so a later line there needs a cut; `done.md` and `git.md` have room. Tests in
+`ShippingASlice` fail if the runbook, the checklist, the live check or `Ships when:` drop
+out of the files that carry them.
+
+**Still open:** whether the live check should repeat after later deploys, and whether
+`majles lint` should check that `ops/deploy.md` exists once slice 1 has started.
+
 ## 28. `majles doctor` checks the environment, and compares accounts only with what the project records
 
 Problem. A real run's sharpest first-hour failures were all in the environment, not in

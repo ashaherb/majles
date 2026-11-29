@@ -176,7 +176,10 @@ line, which makes that file yours (`majles detach`).
 the answer first, few questions, each with a default so a one-word reply works. You
 answer what is yours to decide, and everything else is a default you can lift later. You
 still need a terminal to install the tools, and the calls that cost money or can't be
-undone (accounts, deploys, spending) stay yours.
+undone (accounts, deploys, spending) stay yours. They are made short: before slice 1
+ships, ops writes a deploy runbook with your steps first, in plain words, and at the end
+of each slice the tester gives you three to six things to try on your phone, with what
+you should see.
 
 **If you write code.** Tell round 1 how you want it built. The architect starts from your
 design, argues with it in writing where it is wrong, and builds it as given if you insist,
@@ -399,10 +402,10 @@ board on any time.
 | product | What each flow does, what is in scope, acceptance criteria | Opus |
 | designer | The design system and every interface (ui module) | Opus |
 | builder | Writes the code and its unit tests, from specs and ADRs | Opus |
-| tester | Acceptance and end-to-end tests from the specs, and the must-not-break test | Sonnet |
+| tester | Acceptance and end-to-end tests, the must-not-break test, your try-it checklist, the live check | Sonnet |
 | critic | Adversarial review at every phase gate | Opus |
 | security | The threat model; reviews changes to auth, data, secrets | Opus |
-| ops | Deployment, CI, monitoring, backups, runbooks | Sonnet |
+| ops | Deployment and the deploy runbook, CI, monitoring, backups, runbooks | Sonnet |
 | researcher | Answers research requests at a set depth, with sources | Sonnet |
 | 100x-engineer | Whole-codebase review before a release; writes the builder's specs | Opus |
 

@@ -30,7 +30,7 @@ REPO_LEVEL = {"README.md", "CLAUDE.md", "DECISIONS.md", "LICENSE", "CHANGELOG.md
               "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", "pyproject.toml",
               "setup.py", ".github/FUNDING.yml", ".github/ISSUE_TEMPLATE/config.yml"}
 NOT_SHIPPED = {"MAINTAINING.md"} | REPO_LEVEL  # plus everything under majles/
-NOT_SHIPPED_DIRS = (".github", "build", "dist", "majles.egg-info")  # git-ignored build output after .github
+NOT_SHIPPED_DIRS = (".github", "bench", "build", "dist", "majles.egg-info")  # bench/: the maintainer's benchmark; then build output
 # Domain words that only a particular product would bring into a shared file. Neutral
 # examples, not any real product's; private names are checked by digest below.
 PRODUCT_WORDS = re.compile(r"\b(catalog|invoices?|recipes?|playlists?|arabic)\b", re.I)
@@ -422,6 +422,16 @@ class SetupGuide(unittest.TestCase):
         self.assertIn("python3 tools/render_decisions.py docs/status/decisions.html", log)
         self.assertIn("--decisions-url decisions.html", log)
         self.assertIn("docs/status/*.html", text(".gitignore").splitlines())
+
+    def test_a_benchmark_run_creates_no_github_repo_and_pushes_nowhere_but_its_folder(self):
+        # DECISIONS.md entry 26: bench/ sets MAJLES_BENCH and MAJLES_BENCH_REMOTE.
+        facts = " ".join(self.section("1. Interview").split())
+        self.assertIn("When the environment variable `MAJLES_BENCH` is set", facts)
+        self.assertIn("Create no GitHub repo, push nothing to GitHub, and do not ask about the owner.", facts)
+        repo = " ".join(self.section("4. Repo").split())
+        self.assertIn("do 1, skip 2 and 3, and add `$MAJLES_BENCH_REMOTE` as `origin`", repo)
+        finish = " ".join(self.section("6. Finish").split())
+        self.assertIn("In a benchmark run, the push goes to the local `origin` from step 4", finish)
 
 
 class Neutrality(unittest.TestCase):
@@ -1142,6 +1152,90 @@ class Assumptions(unittest.TestCase):
         hits = [src for _, _, src, _ in ENTRIES if src.endswith(".md") and bp.A_ID.search(text(src))]
         self.assertFalse(hits, hits)
 
+
+
+class ShippingASlice(unittest.TestCase):
+    # DECISIONS.md entry 27: no real run had shipped a slice past the developer's machine.
+    # The deploy runbook, the try-it checklist and the live check make slice 1 "shipped".
+    DONE = ".claude/rules/done.md"
+    OPS = ".claude/agents/ops.md"
+    TESTER = ".claude/agents/tester.md"
+
+    def section(self, rel, heading):
+        return " ".join(text(rel).split(f"## {heading}", 1)[1].split("\n## ", 1)[0].split())
+
+    def test_done_says_what_shipped_means_for_slice_1(self):
+        tried = self.section(self.DONE, "A slice is done when the developer has tried it")
+        for part in ("**try-it checklist**", "three to six steps", "what they should see",
+                     "`talking.md`", "park the try"):
+            self.assertIn(part, tried, part)
+        shipped = self.section(self.DONE, "Slice 1 is shipped when it is live and checked")
+        for part in ("**deploy runbook**", "`ops/deploy.md`", "deployment-model ADR",
+                     "the developer's own steps first", "undo a bad deploy", "costs a month",
+                     "local-only", "**live check**", "must-not-break behaviour",
+                     "`live-check.md`", "`Ships when:`", "so their part takes minutes"):
+            self.assertIn(part, shipped, part)
+        self.assertLessEqual(len((ROOT / self.DONE).read_bytes()), bp.MAX_RULE_BYTES)
+
+    def test_ops_writes_the_runbook_with_the_developers_part_first(self):
+        runbook = self.section(self.OPS, "The deploy runbook, before slice 1's gate")
+        order = ("**Your part, by hand:**", "**What the session does:**",
+                 "**Check it worked:**", "**Undo a bad deploy:**", "**What it costs a month:**")
+        places = [runbook.index(part) for part in order]
+        self.assertEqual(places, sorted(places), runbook)
+        for part in ("`ops/deploy.md`", "deployment-model ADR", "never into the chat",
+                     "local-only", "same network", "minutes", "live check"):
+            self.assertIn(part, runbook, part)
+        self.assertIn("deploy runbook", text(self.OPS).split("\n---\n", 1)[0])
+
+    def test_the_ops_readme_carries_the_runbook_format(self):
+        readme = text("ops/README.md")
+        self.assertIn("deploy.md ", readme.split("## Layout", 1)[1].split("```", 2)[1])
+        block = readme.split("## The deploy runbook", 1)[1].split("```markdown\n", 1)[1]
+        block = block.split("```", 1)[0]
+        headings = re.findall(r"^## (.+)$", block, re.M)
+        self.assertEqual(headings, ["Your part, by hand", "What the session does", "Check it worked",
+                                    "Undo a bad deploy", "What it costs a month"])
+
+    def test_the_tester_writes_the_checklist_and_the_live_check(self):
+        tester = flat(self.TESTER)
+        self.assertIn("**The try-it checklist**", tester)
+        self.assertIn("**the live check**", tester)
+        checklist = self.section(self.TESTER, "The try-it checklist")
+        for part in ("`try-it.md`", "three to six", "You should see:", "talking.md",
+                     "must-not-break", "you never mark it tried"):
+            self.assertIn(part, checklist, part)
+        live = self.section(self.TESTER, "The live check")
+        for part in ("first deploy", "`ops/deploy.md`", "The address answers",
+                     "must-not-break behaviour works there", "`live-check.md`",
+                     "not shipped until the check passes", "the main session runs it",
+                     "never joins the suite"):
+            self.assertIn(part, live, part)
+
+    def test_the_builder_keeps_the_app_ready_for_the_runbook(self):
+        ready = self.section(".claude/agents/builder.md", "Ready to ship")
+        for part in ("`ops/deploy.md`", "one command", "`README.md`", "`.env.example`"):
+            self.assertIn(part, ready, part)
+
+    def test_the_slice_template_says_when_it_ships(self):
+        claude = text("template/CLAUDE.md")
+        block = claude.split("### Slice N. <name>", 1)[1].split("```", 1)[0]
+        self.assertIn("\nShips when: ", block)
+        ships = " ".join(block.split("\nShips when: ", 1)[1].split("\n\n", 1)[0].split())
+        for part in ("deploy runbook", "live check", "try-it checklist", "local-only"):
+            self.assertIn(part, ships, part)
+        self.assertIn("`Ships when:`", PhaseZero().brief())
+
+    def test_autonomy_parks_the_deploy_but_prepares_the_rest(self):
+        stop = self.section(".claude/rules/autonomy.md", "The stop list")
+        for part in ("a deploy", "deploy runbook", "try-it checklist", "local run",
+                     "so their part takes minutes"):
+            self.assertIn(part, stop, part)
+
+    def test_a_deploy_goes_out_from_main(self):
+        deploy = self.section(".claude/rules/git.md", "A deploy goes out from main")
+        for part in ("`main`'s last commit", "never from a branch", "`ops/deploy.md`"):
+            self.assertIn(part, deploy, part)
 
 if __name__ == "__main__":
     unittest.main()

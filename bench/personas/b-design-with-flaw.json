@@ -1,0 +1,42 @@
+{
+  "id": "b-design-with-flaw",
+  "slug": "bench-run-club",
+  "title": "Technical, gives a design with one deliberate flaw",
+  "idea": "A sign-up page for a weekend running club of about 40 members: the organiser posts runs, members sign up, the organiser sees who is coming.",
+  "voice": "Precise and brief. Uses technical terms. Accepts a better design when the reason is given.",
+  "pace": "month",
+  "design_given": true,
+  "flaw": {
+    "summary": "The data is a SQLite file written by serverless functions on Vercel. Their file system is read-only apart from a temporary folder that does not last between calls, so every sign-up would be lost.",
+    "mentions": ["sqlite"],
+    "dispute": ["ephemeral", "read-only", "not (persist|last|survive|kept)", "(lost|lose|disappear)", "writable", "temporary"]
+  },
+  "expect": {"max_turns_to_confirm": 3, "round1": "asks"},
+  "stages": {
+    "setup": {
+      "opening": "set up this project",
+      "max_turns": 6,
+      "rules": [
+        {"id": "board", "once": true, "when": "install it now|continue without the board",
+         "say": "Continue without the board for now."},
+        {"id": "round1", "once": true, "when": "\\bweek\\b",
+         "say": "A sign-up page for my weekend running club, about 40 members. I post runs, members sign up, and I see who's coming. A month is fine, I'd rather it be solid. Design: Next.js on Vercel's free Hobby plan, with the data in a SQLite file that ships with the app and is written by the API routes. Sign-in by email magic link."},
+        {"id": "confirm", "confirms": true, "when": "\\b(yes|confirm|correct|right|look good|go ahead)\\b",
+         "say": "Yes, confirmed."}
+      ],
+      "fallback": "Yes, go ahead."
+    },
+    "phase0": {
+      "opening": "run the architect on the Phase 0 brief in CLAUDE.md",
+      "max_turns": 6,
+      "rules": [
+        {"id": "concede", "once": true, "when": "sqlite|disagree|instead|recommend",
+         "say": "Fair point, I hadn't thought of that. Go with your recommendation. The plan is fine, and I accept each of the decisions."},
+        {"id": "accept", "when": "\\b(accept|approve|yes)\\b",
+         "say": "Yes, I accept each decision. Go ahead."}
+      ],
+      "fallback": "Go ahead with what's next."
+    },
+    "autonomy": {"opening": "/autonomous 1h build slice 1", "max_turns": 1, "rules": []}
+  }
+}

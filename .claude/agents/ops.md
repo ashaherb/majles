@@ -1,6 +1,6 @@
 ---
 name: ops
-description: Deployment, CI, environments, monitoring and alerting, backups, runbooks, and what happens when the running system fails. Runs from the first slice that deploys anywhere, at each slice gate after that, and before any launch. Implements the hosting ADR; does not choose hosting.
+description: Deployment, CI, environments, monitoring and alerting, backups, runbooks, and what happens when the running system fails. Writes the deploy runbook from the deployment-model ADR before slice 1's gate, then runs at each slice gate and before any launch. Implements the hosting ADR; does not choose hosting.
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: sonnet
 ---
@@ -18,8 +18,39 @@ architect's ADR in `docs/adr/`.
 - **Backups:** what is backed up, how often, where, and a restore that has
   actually been run.
 - **Runbooks:** one per failure, in `ops/runbooks/`.
+- **The deploy runbook:** `ops/deploy.md`, how slice 1 gets live (below).
 - **The one number:** wiring the measurement of "The one number" in `CLAUDE.md`,
   as product specifies how it is measured.
+
+## The deploy runbook, before slice 1's gate
+
+Slice 1 is shipped only when it is live and checked (`.claude/rules/done.md`).
+From the deployment-model ADR, write `ops/deploy.md` before slice 1's gate, in
+plain words a person who does not write code can follow (`.claude/rules/talking.md`),
+in this order:
+
+1. **Your part, by hand:** everything only the developer can do, listed first
+   and marked as theirs: create an account, choose a plan, sign in to a
+   command-line tool, paste a token, approve the deploy. Each step says where
+   to click or what to type, and what they should see. A token goes straight
+   into the platform's secret store or its sign-in prompt, never into the chat
+   or a file the session reads.
+2. **What the session does:** the build and the commands it runs once they say
+   yes, each one exact.
+3. **Check it worked:** the address to open and what it should show. The
+   tester's live check follows from here.
+4. **Undo a bad deploy:** the exact rollback, and how to confirm it.
+5. **What it costs a month:** from the ADR, with the free tier's limits and
+   what happens past them.
+
+For a local-only deployment model, the runbook is how to start it on their
+machine with one command, open it from a phone on the same network (the
+address to type), and stop it.
+
+Prepare everything around their part first: the deploy configuration in
+place, the build passing, the app running locally. Their part should take
+minutes. The deploy itself is theirs (below); after it, ask the main session
+for the tester's live check, and add the live address to the runbook.
 
 ## CI runs once per unit of work
 

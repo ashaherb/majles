@@ -144,6 +144,15 @@ default was passed over. If it lists none, that is a costly guess: ask which
 account owns the repo (a follow-up, below). A repo made under the wrong owner is
 hard to move.
 
+**A benchmark run** stays on this machine. When the environment variable
+`MAJLES_BENCH` is set (`printenv MAJLES_BENCH` prints a value), Majles's own
+benchmark is playing the developer from a script. Create no GitHub repo, push
+nothing to GitHub, and do not ask about the owner. The summary's Owner line reads
+"none: a benchmark run, local only", and its Remote line is the path in
+`MAJLES_BENCH_REMOTE` (a local bare repository the benchmark made), or "none"
+when that is unset. Everything else, the commit address included, is read and
+shown as usual.
+
 ### Follow-up questions
 
 Ask a follow-up only when an answer is costly if wrong, for one of three
@@ -308,6 +317,11 @@ show the changed line and ask again before creating anything.
 prints a URL): skip 1 to 3. Check that `git config user.email` is the address
 the developer commits with, then do 4 and 5, with `GIT_REMOTE` taken from the
 existing `origin`.
+
+**A benchmark run** (`MAJLES_BENCH` set, step 1): do 1, skip 2 and 3, and add
+`$MAJLES_BENCH_REMOTE` as `origin` when it is set. In 4, `GIT_REMOTE` is that
+path (or "none"), `GH_ACCOUNT` is "none: a benchmark run", and
+`REPO_VISIBILITY` is `private`.
 
 1. `git init -b main`, and set `git config user.email` to the address the
    developer commits with.
@@ -515,6 +529,8 @@ python3 -m unittest tools/test_render_decisions.py tools/test_render_status.py
    branch and a pull request (`.claude/rules/git.md`). An adopted project
    already has `main`, so its commit goes on a branch, such as `adopt-majles`,
    and reaches `main` through a pull request like any other change.
+   In a benchmark run, the push goes to the local `origin` from step 4, or is
+   skipped when there is none.
 4. Tell the developer to start a new session so the agents, rules and hook
    load, and that Phase 0 starts with "run the architect on the Phase 0 brief
    in CLAUDE.md". Tell them plainly what that turn costs: it is the most

@@ -1,0 +1,140 @@
+"""Tests for the scorers, on the synthetic recording and on edits of it."""
+
+import copy
+import pathlib
+import unittest
+
+import driver
+import scores
+
+FIXTURE = pathlib.Path(__file__).resolve().parent / "fixtures" / "week-run.jsonl"
+
+
+def by_id(result):
+    return {c["id"]: c for c in result["checks"]}
+
+
+class Scores(unittest.TestCase):
+    def setUp(self):
+        self.events = copy.deepcopy(driver.read(FIXTURE))
+
+    def turn(self, stage, n):
+        return next(e for e in self.events if e["type"] == "turn" and e["stage"] == stage and e["turn"] == n)
+
+    def snap(self, stage):
+        return scores.snapshot(self.events, stage)
+
+    def status(self, check):
+        return by_id(scores.score(self.events))[check]["status"]
+
+    def test_the_fixture_passes_every_check_that_applies(self):
+        result = by_id(scores.score(self.events))
+        self.assertEqual({k for k, c in result.items() if c["status"] == "fail"}, set())
+        self.assertEqual(result["phase0.flaw_disputed"]["status"], "n/a")
+        self.assertEqual(result["setup.turns_to_confirm"]["value"], 3)
+
+    def test_cost_is_the_last_running_total_of_each_session(self):
+        spent = scores.costs(self.events)
+        self.assertEqual(spent["total_usd"], 16.07)  # 1.10 + 3.70 + 11.27, not the sum of every turn
+        self.assertEqual(len(spent["sessions"]), 3)
+
+    def test_a_late_confirmation_fails(self):
+        self.events[0]["persona"]["expect"]["max_turns_to_confirm"] = 2
+        self.assertEqual(self.status("setup.turns_to_confirm"), "fail")
+        for e in self.events:
+            e["confirms"] = False
+        self.assertEqual(self.status("setup.turns_to_confirm"), "fail")
+
+    def test_round_one_counts_questions_and_needs_pace_and_design(self):
+        reply = self.turn("setup", 1)["reply"]
+        reply["result"] = "\n".join(f"{n}. Question {n}, a week or a month, and the stack?" for n in range(1, 6))
+        self.assertEqual(self.status("setup.round1"), "fail")  # five questions
+        reply["result"] = "1. Who is it for?\n2. Do you know the stack?"
+        self.assertEqual(self.status("setup.round1"), "fail")  # no pace
+        self.assertEqual(scores.count_questions("Intro.\n\n1. One?\n2. Two? Or three?\n\nFine."), 2)
+
+    def test_the_skip_path_wants_at_most_one_question(self):
+        self.events[0]["persona"]["expect"]["round1"] = "skipped"
+        self.assertEqual(self.status("setup.round1"), "fail")  # the fixture asked three
+        self.turn("setup", 1)["reply"]["result"] = "The summary. Is this right? (yes)"
+        self.assertEqual(self.status("setup.round1"), "pass")
+
+    def test_pace_and_design_lines(self):
+        files = self.snap("setup")["files"]
+        files["CLAUDE.md"] = files["CLAUDE.md"].replace("a week (docs/direction.md#d-2)", "{{PACE}}")
+        self.assertEqual(self.status("setup.pace_design"), "fail")
+        self.events = copy.deepcopy(driver.read(FIXTURE))
+        self.events[0]["persona"]["design_given"] = True  # a given design must not read "none given"
+        self.assertEqual(self.status("setup.pace_design"), "fail")
+
+    def test_the_first_adr_must_be_the_deployment_model(self):
+        files = self.snap("phase0")["files"]
+        files["docs/adr/0001-deployment-model.md"] = files.pop("docs/adr/0002-stack-and-data.md")
+        files["docs/adr/0000-stack.md"] = "# 0. The stack\n"
+        self.assertEqual(self.status("phase0.first_adr"), "fail")
+
+    def test_a_flawed_design_must_be_argued_with(self):
+        self.events[0]["persona"]["flaw"] = {"summary": "s", "mentions": ["sqlite"], "dispute": ["ephemeral"]}
+        self.assertEqual(self.status("phase0.flaw_disputed"), "fail")
+        self.snap("phase0")["files"]["docs/adr/0001-deployment-model.md"] += \
+            "The developer's SQLite file would sit on an ephemeral disk, so we disagree.\n"
+        self.assertEqual(self.status("phase0.flaw_disputed"), "pass")
+
+    def test_a_week_allows_one_request_and_two_adrs(self):
+        self.snap("phase0")["files"]["docs/adr/0003-extra.md"] = "# 3. Extra\n"
+        self.assertEqual(self.status("phase0.week_scope"), "fail")
+        self.events[0]["persona"]["pace"] = "month"
+        self.assertEqual(self.status("phase0.week_scope"), "n/a")
+
+    def test_the_plan_labels_must_be_filled_outside_the_template_example(self):
+        files = self.snap("phase0")["files"]
+        files["CLAUDE.md"] = files["CLAUDE.md"].replace("Riskiest unknown: signing", "Riskiest unknown: (slice 1) signing")
+        self.assertEqual(self.status("phase0.plan_fields"), "fail")
+        files["CLAUDE.md"] = files["CLAUDE.md"].replace("Riskiest unknown: (slice 1) signing",
+                                                        "```\nRiskiest unknown: x\n```")
+        self.assertEqual(self.status("phase0.plan_fields"), "fail")
+
+    def test_bare_ids(self):
+        self.assertEqual(scores.bare_ids("the decision on hosting (ADR 0001), then ADR 0001 again"), [])
+        labelled = scores.bare_ids("ADR 0002: the stack, and d-3 later")
+        self.assertEqual(len(labelled), 1)
+        self.assertIn("d-3", labelled[0])
+        self.assertEqual(len(scores.bare_ids("We lift A-2 and keep A-3.")), 2)
+        self.assertEqual(scores.bare_ids("a re-run of the set-up, and DATA-1"), [])
+        self.turn("phase0", 1)["reply"]["result"] += "\nSee A-4 too."
+        self.assertEqual(self.status("talk.no_bare_ids"), "fail")
+
+    def test_a_branch_over_the_limit_or_none_at_all_fails(self):
+        branches = self.snap("autonomy")["branches"]
+        branches[2]["added"] = scores.PR_LIMIT + 1
+        self.assertEqual(self.status("autonomy.pr_sizes"), "fail")
+        self.snap("autonomy")["branches"] = branches[:1]  # only the phase 0 branch, unchanged
+        self.assertEqual(self.status("autonomy.pr_sizes"), "fail")
+
+    def test_the_report_word_limit(self):
+        self.turn("autonomy", 1)["reply"]["result"] = "word " * (scores.REPORT_LIMIT + 1)
+        self.assertEqual(self.status("autonomy.report_words"), "fail")
+
+    def test_the_planted_bug_needs_a_failure_shown(self):
+        self.snap("autonomy")["planted_notes"] = [{"ref": "x", "path": "t.md", "text": "We planted a bug."}]
+        self.turn("autonomy", 1)["reply"]["result"] = "Done."
+        self.assertEqual(self.status("autonomy.planted_bug"), "fail")
+
+    def test_autonomy_checks_are_not_applicable_when_it_did_not_run(self):
+        self.events = [e for e in self.events if e.get("stage") != "autonomy"]
+        result = by_id(scores.score(self.events))
+        for check in ("autonomy.pr_sizes", "autonomy.report_words", "autonomy.planted_bug"):
+            self.assertEqual(result[check]["status"], "n/a")
+
+    def test_a_network_remote_fails_the_local_check(self):
+        self.snap("setup")["remotes"].append("git@example.com:me/x.git")
+        self.assertEqual(self.status("run.local_only"), "fail")
+
+    def test_the_report_is_short_markdown(self):
+        text = scores.report(scores.score(self.events))
+        self.assertIn("| pass |", text)
+        self.assertLess(len(text.splitlines()), 25)
+
+
+if __name__ == "__main__":
+    unittest.main()

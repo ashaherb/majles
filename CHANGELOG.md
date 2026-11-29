@@ -5,6 +5,21 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it.
 
 ## Unreleased
 
+- **Setup knows a benchmark run.** When `MAJLES_BENCH` is set, `SETUP.md` creates no
+  GitHub repo, pushes nothing to GitHub and does not ask about the owner; it pushes to
+  the local folder in `MAJLES_BENCH_REMOTE`, if any. Nothing changes otherwise. `SETUP.md`
+  ships only with a new project, so existing projects see no change. The benchmark
+  itself (`bench/`) stays in the Majles repository.
+- **Slice 1 ships past your machine.** Before slice 1's gate, ops writes a deploy runbook,
+  `ops/deploy.md`, in plain words, with your own steps (an account, a token, the yes to
+  deploy) listed first, then the rollback and what it costs a month; for a local-only
+  product, how to run it and open it from your phone. At the end of each slice the tester
+  gives you three to six things to try, with what you should see, and the slice is done
+  once you have tried them or parked that. After the first deploy the tester checks the
+  live address, and only then is slice 1 called shipped. The slice template gains a
+  `Ships when:` line; `template/CLAUDE.md` is your project's own, so add the line to
+  your phase plan by hand. Changes `.claude/rules/done.md`, `git.md`, `autonomy.md`, the
+  ops, tester and builder agents, and `ops/README.md`.
 - **`majles doctor` checks your machine, and your project when run in one.** Python, which
   `majles` is on your PATH and whether a second or stale install hides behind it, Claude
   Code, git, `gh` and which accounts it is signed in to, the board's tools, and in a project

@@ -107,6 +107,11 @@ or three questions this slice answers first to retire it.
 Must not break: (slice 1) the one behaviour, in the user's words. The tester
 shows its test failing on a planted bug, then passing.
 
+Ships when: where the developer tries it at the end (an address, a store
+build, or their own network for a local-only product). Slice 1: ops's deploy
+runbook is followed, the tester's live check passes there, and the developer
+has tried the try-it checklist or parked it (`.claude/rules/done.md`).
+
 Needs: the decisions (with `Needed by: slice N`) and the research it depends on.
 
 Left for later: (at a week) what this slice leaves to slice 2.
@@ -135,7 +140,8 @@ How deep Phase 0 goes follows **Pace.** above: a week unless it says a month
   far as it constrains the stack. If it is the riskiest unknown, the research
   goes to it first.
 - **The phase plan**, in `## Phases` above, for the developer to approve, with
-  slice 1's `Riskiest unknown:` and `Must not break:`. Decisions not needed by
+  slice 1's `Riskiest unknown:`, `Must not break:` and `Ships when:`, which
+  follows from the deployment model. Decisions not needed by
   slice 1 go under the slice that needs them.
 - **`docs/open-questions.md`:** everything the architect was not confident
   about. Ten honest open questions beat a plan that pretends to be certain.
@@ -159,7 +165,8 @@ the ADR that depends on it.
    core data model together (the entities slice 1 needs, and one sentence per
    out-of-scope feature on where it would attach later).
 3. **Slice 1 is the light slice** in `.claude/rules/agents.md`, and ships
-   something real within the week. Its `Left for later:` names what moves to
+   something real within the week: deployed and checked live, or run on the
+   developer's network for a local-only product. Its `Left for later:` names what moves to
    slice 2.
 
 **A month:**

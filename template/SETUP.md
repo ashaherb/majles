@@ -36,13 +36,15 @@ project" (and, in an adopted project, its old `CLAUDE.md`). Then:
    to `majles new` (or, in an adopted project, the `origin` remote),
    `gh auth status`, and `git config user.email`. They are shown in the summary
    to confirm, never asked as a round ("The account facts", below).
-2. **Show what you understood so far,** one short line for each item in the
-   tables below, grouped as they are. Tag each line:
+2. **Show what you understood so far, for the idea and the product only:** one
+   short line for each item in "What round 1 shows" below. These are the lines a
+   developer can correct at a glance. Tag each line:
    - **[you]:** the developer said it;
    - **[working assumption]:** you inferred it from what they said;
    - **[default]:** nothing they said bears on it, so you took the default.
 
    Keep it short: the developer reads it to correct it, not to admire it.
+   Everything else waits for the summary ("What only the summary shows").
 3. **Ask at most four questions,** the ones in "Round 1's questions" below, in
    one message. Never ask for what the developer already said. Where a question
    has an obvious set of answers (a choice, a default to accept), ask it with
@@ -50,7 +52,7 @@ project" (and, in an adopted project, its old `CLAUDE.md`). Then:
    developer answer in their own words; ask the rest in plain text. Where the
    session has no question tool, ask them in plain text, numbered.
 
-#### What round 1 covers
+#### What round 1 shows
 
 Each row is one line of what you understood. None of them is a question of its
 own: a row is asked only when it is one of round 1's questions.
@@ -73,49 +75,50 @@ own: a row is asked only when it is one of round 1's questions.
 | What is out of scope, but must stay possible later | `OUT_OF_SCOPE_BUT_KEEP_POSSIBLE` |
 | The single number that says it is working | `SUCCESS_METRIC` |
 
-**The limits**
-
-| Item | Fills |
-|---|---|
-| What must never be compromised | `NON_NEGOTIABLES`, each marked as the developer's words or drafted |
-| Constraints (team, skills, budget, timeline, what they want to learn) and any other standing rule every agent must respect | `CONSTRAINTS`; `CONSTRAINT_TITLE`, `CONSTRAINT_BODY` and `CONSTRAINT_WHY` in `constraints.md`, one section per standing rule |
-| Whether any users are minors, or it takes payments, handles health or financial data, or serves a regulated client | the legal module |
-| The hardest technical question it poses | `HARDEST_TECHNICAL_QUESTION`, which the architect may sharpen |
-
-**The shape**
-
-| Item | Fills |
-|---|---|
-| The languages, and whether any is right to left. Default: the language of the description | `LANGUAGES`; more than one language turns on the i18n module |
-| Whether it has a visual interface; content that is itself the product (articles, templates, courses, skills); an AI model it calls while it runs | whether the ui module stays on; the content module, with `CONTENT_UNIT`, `CONTENT_FORMAT`, `CONTENT_HARD_RULES` and `EDITORIAL_STANDARD` taken from what they said or written as working assumptions; the ai module |
-| Anything already made (drafts, designs, specs) to treat as input. Default: none | `EXISTING_MATERIAL` and `EXISTING_MATERIAL_PATH` in `constraints.md` |
-| A shared work queue with a local board, so agents and sessions claim work and post progress. Default: yes | whether the beads module stays on; a no goes to step 4b, never straight to `majles disable beads` |
-
-**The plan**
-
-| Item | Fills |
-|---|---|
-| The pace: something real in about a week, or built properly over about a month. Default: a week | `PACE` |
-| The developer's design: how it should be built (stack, hosting, data), if they know | `DEVELOPER_DESIGN` |
-
-A no to the board is not acted on here. Step 4b tells the developer what the
-board gives them, and that `majles board` turns it on later, before it honours
-the no.
-
 #### Round 1's questions
 
 Round 1 always asks the first two. It asks the other two only when they are
 needed, so it never asks more than four.
 
-| # | Question | When |
-|---|---|---|
-| 1 | **The pace:** "Do you want something real in about a week, or to build it properly over about a month?" A choice; a week is the default, and is labelled as one | always |
-| 2 | **The developer's design:** "Do you already know how it should be built (stack, hosting, data)? If yes, tell me. If not, the architect will decide and explain." | always |
-| 3 | The item above whose wrong guess would most change the plan. With no description at all: "What is it, and who is it for?" | only if needed |
-| 4 | The item with the next most costly guess | only if needed |
+| # | Question | Fills | When |
+|---|---|---|---|
+| 1 | **The pace:** "Do you want something real you can use in about a week, or a fuller build over about a month?" A choice; a week is the default, and is labelled as one | `PACE` | always |
+| 2 | **The developer's design:** "Do you already know how it should be built (stack, hosting, data)? If yes, tell me. If not, the architect will decide and explain." | `DEVELOPER_DESIGN` | always |
+| 3 | The item, in either table, whose wrong guess would most change the plan. With no description at all: "What is it, and who is it for?" | that item's | only if needed |
+| 4 | The item with the next most costly guess | that item's | only if needed |
 
 A guess that would not change the plan is not a question: it is a
 **[working assumption]** line, which the developer corrects in the summary.
+
+#### What only the summary shows
+
+These items are not shown in round 1. Each appears once, in round 2's summary:
+as **[you]** where the developer already said it, otherwise as a **[default]** or
+a **[working assumption]**. Write each line in plain words that someone who does
+not build software can judge. Where they could not judge it, take the default
+and do not ask.
+
+**The limits**
+
+| Item | Fills |
+|---|---|
+| What must never be compromised | `NON_NEGOTIABLES`, each marked as the developer's words or drafted |
+| Who builds it, the budget, the time, what they want to learn, and any other rule every agent must keep | `CONSTRAINTS`; `CONSTRAINT_TITLE`, `CONSTRAINT_BODY` and `CONSTRAINT_WHY` in `constraints.md`, one section per standing rule |
+| Whether children use it, or it takes payments, holds health or money records, or serves a regulated client | the legal module |
+| What looks hardest to build, in plain words (for example "sending reminders by text message"). Not asked: the architect sharpens it | `HARDEST_TECHNICAL_QUESTION` |
+
+**The shape**
+
+| Item | Fills |
+|---|---|
+| The languages, and whether any is written right to left. Default: the language of the description | `LANGUAGES`; more than one language turns on the i18n module |
+| Whether people use it on a screen; whether its content is itself the product (articles, templates, courses, skills); whether it calls an AI model while it runs | whether the ui module stays on; the content module, with `CONTENT_UNIT`, `CONTENT_FORMAT`, `CONTENT_HARD_RULES` and `EDITORIAL_STANDARD` taken from what they said or written as working assumptions; the ai module |
+| Anything already made (drafts, designs, specs) to treat as input. Default: none | `EXISTING_MATERIAL` and `EXISTING_MATERIAL_PATH` in `constraints.md` |
+| A to-do board on this machine that the agents share, so you can see who is doing what. Default: yes | whether the beads module stays on; a no goes to step 4b, never straight to `majles disable beads` |
+
+A no to the board is not acted on here. Step 4b tells the developer what the
+board gives them, and that `majles board` turns it on later, before it honours
+the no.
 
 #### The account facts
 
@@ -183,10 +186,11 @@ theirs, the rest as labelled defaults, the same summary, the same one yes.
 
 Every path reaches this summary: after round 1's answers, after a skip, or after
 a partial answer. Show it, and ask the developer to confirm or correct it.
-It lists every item of round 1, grouped as there, each tagged **[you]**,
-**[working assumption]** or **[default]**; the pace and the developer's design,
-on their own lines; the non-negotiables, each marked as theirs or drafted; and
-the modules that will be turned on and off.
+It lists round 1's lines, with the developer's answers in them, and, once,
+every item of "What only the summary shows", in plain words. Each line is
+tagged **[you]**, **[working assumption]** or **[default]**. The pace and the
+developer's design are on their own lines; the non-negotiables are each marked
+as theirs or drafted; and the modules that will be turned on and off are listed.
 
 It ends with the account setup, one line each, so a wrong account is caught
 before anything exists:
@@ -243,13 +247,14 @@ them, and a value with its own would come out doubled.
   the developer did not choose is the default, `a week`; it sets how deep Phase
   0 goes, so it gets an `A-N` in `docs/assumptions.md` and cites that instead,
   for example `a week (default, A-N)`, with the entry's number. The architect
-  reads this line.
+  reads this line, and reads a project without a `**Pace.**` line as a week.
 - `DEVELOPER_DESIGN` is a one-line summary of the design the developer gave
   (stack, hosting, data) and its entry, for example `Django and Postgres on
   one small server (docs/direction.md#d-3)`. When they gave none, it is
   exactly `none given: the architect decides`. The architect reads this line.
-- `CORE_FLOWS` names the flows the phase plan's slices are cut from. Phase 0
-  makes only two ADRs, the stack and the core data model; any other
+- `CORE_FLOWS` names the flows the phase plan's slices are cut from. Phase 0's
+  first ADR is the deployment model; after it, the pace sets how many more: a
+  week allows at most one more, a month as the Phase 0 brief says. Any other
   foundational decision the developer names goes in the Phase 0 brief's item 3,
   as a decision under the slice that needs it.
 - When the i18n module is on, add to item 3 of the Phase 0 brief: "The i18n

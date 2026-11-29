@@ -189,8 +189,11 @@ class SetupGuide(unittest.TestCase):
         return guide.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
 
     FILLED_LATER = {"GIT_REMOTE", "DECISION_LOG_URL", "STATUS_PAGE_URL"}  # steps 4 and 5
-    PACE_QUESTION = ('"Do you want something real in about a week, '
-                     'or to build it properly over about a month?"')
+    PACE_QUESTION = ('"Do you want something real you can use in about a week, '
+                     'or a fuller build over about a month?"')
+    ROUND_1_SHOWS = {"ONE_PARAGRAPH_DESCRIPTION", "WHO_IT_IS_FOR", "THESIS", "PROJECT_NAME",
+                     "NAME_STATUS", "CORE_LOOP", "CORE_FLOWS", "MVP_MUST_DO",
+                     "OUT_OF_SCOPE_BUT_KEEP_POSSIBLE", "SUCCESS_METRIC"}
     DESIGN_QUESTION = ('"Do you already know how it should be built (stack, hosting, data)? '
                        'If yes, tell me. If not, the architect will decide and explain."')
 
@@ -229,14 +232,33 @@ class SetupGuide(unittest.TestCase):
         self.assertTrue(all(q[-1] == "only if needed" for q in questions[2:]))
         self.assertIn("never asks more than four", " ".join(self.round_1().split()))
 
+    @staticmethod
+    def placeholders_in(rows):
+        return {p for row in rows for p in re.findall(r"`([A-Z][A-Z_]+)`", " ".join(row[1:]))}
+
     def fills(self):
-        """{placeholder: [rows that fill it]}, over what round 1 covers and the account facts."""
+        """{placeholder: [rows that fill it]}, over every table of round 1."""
         where = {}
-        for heading in ("What round 1 covers", "The account facts"):
+        for heading in ("What round 1 shows", "Round 1's questions",
+                        "What only the summary shows", "The account facts"):
             for row in self.table(self.subsection(heading)):
-                for placeholder in set(re.findall(r"`([A-Z][A-Z_]+)`", row[-1])):
+                for placeholder in self.placeholders_in([row]):
                     where.setdefault(placeholder, []).append(row[0])
         return where
+
+    def test_round_1_shows_only_the_idea_and_the_product(self):
+        # The critic: round 1 showed about 18 lines, and the summary repeated them all.
+        shows = self.subsection("What round 1 shows")
+        self.assertEqual(re.findall(r"^\*\*(.+)\*\*$", shows, flags=re.M),
+                         ["The idea", "The product"])
+        self.assertEqual(self.placeholders_in(self.table(shows)), self.ROUND_1_SHOWS)
+        later = self.table(self.subsection("What only the summary shows"))
+        self.assertIn("HARDEST_TECHNICAL_QUESTION", self.placeholders_in(later))
+        items = " ".join(row[0] for row in later).lower()
+        for jargon in ("technical question", "work queue"):
+            self.assertNotIn(jargon, items, "summary lines are in plain words")
+        summary = " ".join(self.section("1. Interview").split("### Round 2 of 2", 1)[1].split())
+        self.assertIn('once, every item of "What only the summary shows", in plain words', summary)
 
     def test_every_placeholder_the_interview_fills_is_in_exactly_one_row(self):
         where = self.fills()
@@ -264,8 +286,11 @@ class SetupGuide(unittest.TestCase):
         self.assertIn("**The developer's design.** {{DEVELOPER_DESIGN}}", claude)
         fill = " ".join(self.section("2. Fill the placeholders").split())
         for value in ("`a week` or `a month`", "docs/direction.md#d-", "A-N",
+                      "a project without a `**Pace.**` line as a week",
                       "exactly `none given: the architect decides`"):
             self.assertIn(value, fill)
+        self.assertNotIn("only two ADRs", fill)
+        self.assertIn("first ADR is the deployment model; after it, the pace sets how many more", fill)
         record = " ".join(self.section("1. Interview").split("### Then record it", 1)[1].split())
         self.assertIn("pace and to the developer's design are recorded there too, word for word",
                       record)
@@ -279,8 +304,8 @@ class SetupGuide(unittest.TestCase):
         summary = interview.split("### Round 2 of 2", 1)[1]
         self.assertLess(summary.index("Write nothing"), summary.index("docs/direction.md"))
         self.assertIn('marked "drafted"', " ".join(summary.split()))
-        board = next(row[-1] for row in self.table(self.subsection("What round 1 covers"))
-                     if "work queue" in row[0])
+        board = next(row[-1] for row in self.table(self.subsection("What only the summary shows"))
+                     if "board" in row[0])
         self.assertIn("step 4b", board)
 
     def test_every_path_shows_the_summary_and_asks_one_yes(self):
@@ -298,7 +323,7 @@ class SetupGuide(unittest.TestCase):
             self.assertIn(step, skip)
         summary = " ".join(interview.split("### Round 2 of 2", 1)[1].split("\n### ", 1)[0].split())
         for line in ("after a skip", "**[you]**", "**[working assumption]**", "**[default]**",
-                     "the pace and the developer's design",
+                     "The pace and the developer's design are on their own lines",
                      "**Owner:**", "**Remote:**", "**Email:**", "**Visibility:**",
                      "ask for one yes", "gh repo create", "No path reaches step 2 or step 4"):
             self.assertIn(line, summary)

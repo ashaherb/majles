@@ -345,10 +345,11 @@ read from the machine: the account, the address, the repo name. The maintainer, 
 option to release something in a week or build it for a month", and for the architect
 to build on a design the developer gives, or decide one when none is given.
 
-Choice. Step 1 of `SETUP.md` is two rounds. Round 1 shows what setup understood, one line
-per item, tagged [you], [working assumption] or [default], and asks at most four
-questions: always the pace ("about a week, or properly over about a month", a week by
-default) and the developer's design ("do you already know how it should be built?"),
+Choice. Step 1 of `SETUP.md` is two rounds. Round 1 shows what setup understood of the
+idea and the product only, one line per item, tagged [you], [working assumption] or
+[default], and asks at most four questions: always the pace ("something real you can use
+in about a week, or a fuller build over about a month", worded so neither sounds better;
+a week by default) and the developer's design ("do you already know how it should be built?"),
 plus at most two more, the guesses that would most change the plan. Round 2 is the one
 summary and one yes. The account facts are read from the machine and shown in the
 summary, never asked; a work account is never taken as the default. The follow-up rule
@@ -356,13 +357,15 @@ summary, never asked; a work account is never taken as the default. The follow-u
 placeholders carry the answers to the architect: `**Pace.**` and `**The developer's
 design.**` in the template `CLAUDE.md`, each citing its `docs/direction.md` entry; a
 default pace cites its `A-N`, and no design reads `none given: the architect decides`.
-Keeping five rounds with fewer questions each was the alternative: still five turns.
+The limits and the shape appear once, in the summary, in plain words, as defaults or
+working assumptions unless the developer said them. A project without a `**Pace.**`
+line is read as a week. Keeping five rounds with fewer questions each was the
+alternative: still five turns.
 
 **Consequence:** setup takes two developer turns when nothing needs a follow-up. Round
-1's message is longer, since it shows every item at once; the cost moved from turns into
-one message to read. The 20 numbered questions are gone: a test now keeps two rounds,
-round 1's question table at four rows at most with the pace and design first, every
-placeholder in exactly one row, and the account facts out of the questions. The
+1 shows about eight lines, and the summary carries the rest once. The 20 numbered questions are gone: a test now keeps two rounds,
+round 1's question table at four rows at most with the pace and design first, round 1
+showing only the idea and the product, every placeholder in exactly one row, and the account facts out of the questions. The
 `README.md` still describes five rounds until it is rewritten.
 
 **Still open:** what the pace changes in Phase 0 belongs with the architect's changes,

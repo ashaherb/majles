@@ -212,7 +212,7 @@ majles new my-idea
 This creates `my-idea` in the current directory and prints the next step:
 
 ```text
-Created ~/code/my-idea from Majles @0.2.0.
+Created ~/code/my-idea from Majles @0.2.1.
 Next: cd ~/code/my-idea && claude, then say "set up this project".
 ```
 

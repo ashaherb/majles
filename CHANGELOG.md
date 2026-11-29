@@ -3,6 +3,14 @@
 Each entry says what changes in your project when you sync to that version.
 Run `majles sync` to preview it, and `majles sync --apply` to write it.
 
+## Unreleased
+
+- **Setup knows a benchmark run.** When `MAJLES_BENCH` is set, `SETUP.md` creates no
+  GitHub repo, pushes nothing to GitHub and does not ask about the owner; it pushes to
+  the local folder in `MAJLES_BENCH_REMOTE`, if any. Nothing changes otherwise. `SETUP.md`
+  ships only with a new project, so existing projects see no change. The benchmark
+  itself (`bench/`) stays in the Majles repository.
+
 ## 0.2.1: safer sync, clearer commands, a yes on each decision, 29 November 2026
 
 - **`majles --help` explains every command and flag** in one plain line each, as does

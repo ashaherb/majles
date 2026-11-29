@@ -188,53 +188,124 @@ class SetupGuide(unittest.TestCase):
         guide = text("template/SETUP.md")
         return guide.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
 
-    ROUNDS = ["the idea", "the product", "the limits", "the shape", "the setup facts"]
     FILLED_LATER = {"GIT_REMOTE", "DECISION_LOG_URL", "STATUS_PAGE_URL"}  # steps 4 and 5
+    PACE_QUESTION = ('"Do you want something real you can use in about a week, '
+                     'or a fuller build over about a month?"')
+    ROUND_1_SHOWS = {"ONE_PARAGRAPH_DESCRIPTION", "WHO_IT_IS_FOR", "THESIS", "PROJECT_NAME",
+                     "NAME_STATUS", "CORE_LOOP", "CORE_FLOWS", "MVP_MUST_DO",
+                     "OUT_OF_SCOPE_BUT_KEEP_POSSIBLE", "SUCCESS_METRIC"}
+    DESIGN_QUESTION = ('"Do you already know how it should be built (stack, hosting, data)? '
+                       'If yes, tell me. If not, the architect will decide and explain."')
 
-    def rounds(self):
-        """{round name: [(question numbers, fills cell), ...]}, one entry per table row."""
+    def round_1(self):
         interview = self.section("1. Interview")
-        parts = re.split(r"^### Round (\d) of 5: (.+)$", interview, flags=re.M)
-        self.assertEqual(parts[1::3], ["1", "2", "3", "4", "5"])
-        found = {}
-        for name, body in zip(parts[2::3], parts[3::3]):
-            body = body.split("\n### ", 1)[0]
-            rows = [line.strip("|").split("|") for line in body.splitlines()
-                    if line.startswith("| ") and not line.startswith("| # ")]
-            found[name] = [([int(n) for n in cells[0].split(",")], cells[-1]) for cells in rows]
-        return found
+        return interview.split("\n### Round 1 of 2: ", 1)[1].split("\n### ", 1)[0]
 
-    def test_the_interview_is_five_rounds_of_at_most_four_questions(self):
-        # Issue #55: one batch of up to 20 questions became five short rounds.
-        rounds = self.rounds()
-        self.assertEqual(list(rounds), self.ROUNDS)
-        for name, rows in rounds.items():
-            self.assertTrue(1 <= len(rows) <= 4, f"{name} asks {len(rows)} questions")
-        numbers = sorted(n for rows in rounds.values() for nums, _ in rows for n in nums)
-        self.assertEqual([n for n in numbers if n <= 20], list(range(1, 21)),
-                         "each of the original 20 questions lands in exactly one round")
+    def subsection(self, heading):
+        return self.round_1().split(f"\n#### {heading}\n", 1)[1].split("\n#### ", 1)[0]
 
-    def test_every_placeholder_the_interview_fills_is_in_exactly_one_round(self):
+    @staticmethod
+    def table(body):
+        """The rows of every Markdown table in body, as lists of stripped cells, headers out."""
+        rows = [[c.strip() for c in line.strip().strip("|").split("|")]
+                for line in body.splitlines() if line.startswith("| ")]
+        headers = {tuple(r) for r in rows if r[0] in ("#", "Item", "Fact")}
+        return [r for r in rows if tuple(r) not in headers]
+
+    def test_the_interview_is_two_rounds(self):
+        # d-86: five rounds took seven developer turns before one file was written.
+        interview = self.section("1. Interview")
+        heads = re.findall(r"^### Round (\d) of (\d): (.+)$", interview, flags=re.M)
+        self.assertEqual([(n, m) for n, m, _ in heads], [("1", "2"), ("2", "2")])
+        self.assertIn("at most four questions", heads[0][2])
+        self.assertIn("one yes", heads[1][2])
+
+    def test_round_1_asks_at_most_four_questions_and_always_the_pace_and_design(self):
+        questions = self.table(self.subsection("Round 1's questions"))
+        self.assertLessEqual(len(questions), 4, f"round 1 asks {len(questions)} questions")
+        self.assertEqual([q[0] for q in questions], [str(n) for n in range(1, len(questions) + 1)])
+        pace, design = questions[0], questions[1]
+        self.assertIn(self.PACE_QUESTION, pace[1])
+        self.assertIn("a week is the default, and is labelled as one", pace[1])
+        self.assertIn(self.DESIGN_QUESTION, design[1])
+        self.assertEqual([pace[-1], design[-1]], ["always", "always"])
+        self.assertTrue(all(q[-1] == "only if needed" for q in questions[2:]))
+        self.assertIn("never asks more than four", " ".join(self.round_1().split()))
+
+    @staticmethod
+    def placeholders_in(rows):
+        return {p for row in rows for p in re.findall(r"`([A-Z][A-Z_]+)`", " ".join(row[1:]))}
+
+    def fills(self):
+        """{placeholder: [rows that fill it]}, over every table of round 1."""
         where = {}
-        for name, rows in self.rounds().items():
-            for _, fills in rows:
-                for placeholder in set(re.findall(r"`([A-Z][A-Z_]+)`", fills)):
-                    where.setdefault(placeholder, []).append(name)
+        for heading in ("What round 1 shows", "Round 1's questions",
+                        "What only the summary shows", "The account facts"):
+            for row in self.table(self.subsection(heading)):
+                for placeholder in self.placeholders_in([row]):
+                    where.setdefault(placeholder, []).append(row[0])
+        return where
+
+    def test_round_1_shows_only_the_idea_and_the_product(self):
+        # The critic: round 1 showed about 18 lines, and the summary repeated them all.
+        shows = self.subsection("What round 1 shows")
+        self.assertEqual(re.findall(r"^\*\*(.+)\*\*$", shows, flags=re.M),
+                         ["The idea", "The product"])
+        self.assertEqual(self.placeholders_in(self.table(shows)), self.ROUND_1_SHOWS)
+        later = self.table(self.subsection("What only the summary shows"))
+        self.assertIn("HARDEST_TECHNICAL_QUESTION", self.placeholders_in(later))
+        items = " ".join(row[0] for row in later).lower()
+        for jargon in ("technical question", "work queue"):
+            self.assertNotIn(jargon, items, "summary lines are in plain words")
+        summary = " ".join(self.section("1. Interview").split("### Round 2 of 2", 1)[1].split())
+        self.assertIn('once, every item of "What only the summary shows", in plain words', summary)
+
+    def test_every_placeholder_the_interview_fills_is_in_exactly_one_row(self):
+        where = self.fills()
         twice = {p: r for p, r in where.items() if len(r) > 1}
-        self.assertFalse(twice, f"filled in more than one round: {twice}")
+        self.assertFalse(twice, f"filled in more than one row: {twice}")
         shipped = {name for _, _, src, _ in ENTRIES for name in PLACEHOLDER.findall(text(src))}
         missing = sorted(shipped - EXAMPLES - self.FILLED_LATER - set(where))
-        self.assertFalse(missing, f"no round fills: {missing}")
+        self.assertFalse(missing, f"the interview fills none of: {missing}")
+
+    def test_the_account_facts_are_read_from_the_machine_not_asked(self):
+        facts = self.table(self.subsection("The account facts"))
+        filled = {p for row in facts for p in re.findall(r"`([A-Z][A-Z_]+)`", row[-1])}
+        self.assertEqual(filled, {"REPO_SLUG", "GH_ACCOUNT", "GIT_EMAIL", "REPO_VISIBILITY"})
+        account = " ".join(self.subsection("The account facts").split())
+        self.assertIn("never asked as a round", account)
+        self.assertIn("**Never take the machine's default when it is a work account.**", account)
+        asked = " ".join(" ".join(q) for q in self.table(self.subsection("Round 1's questions")))
+        for placeholder in filled:
+            self.assertNotIn(placeholder, asked)
+
+    def test_the_pace_and_the_design_reach_claude_md_for_the_architect(self):
+        # The architect reads these two lines; setup fills them with a cite.
+        claude = text("template/CLAUDE.md")
+        self.assertIn("**Pace.** {{PACE}}", claude)
+        self.assertIn("**The developer's design.** {{DEVELOPER_DESIGN}}", claude)
+        fill = " ".join(self.section("2. Fill the placeholders").split())
+        for value in ("`a week` or `a month`", "docs/direction.md#d-", "A-N",
+                      "a project without a `**Pace.**` line as a week",
+                      "exactly `none given: the architect decides`"):
+            self.assertIn(value, fill)
+        self.assertNotIn("only two ADRs", fill)
+        self.assertIn("first ADR is the deployment model; after it, the pace sets how many more", fill)
+        record = " ".join(self.section("1. Interview").split("### Then record it", 1)[1].split())
+        self.assertIn("pace and to the developer's design are recorded there too, word for word",
+                      record)
 
     def test_follow_ups_name_their_trigger_and_the_summary_comes_first(self):
         interview = self.section("1. Interview")
         follow = interview.split("### Follow-up questions", 1)[1].split("\n### ", 1)[0]
-        for trigger in ("**Vague:**", "**Contradiction:**", "**Costly guess:**", "say which one"):
+        for trigger in ("costly if wrong", "**Vague:**", "**Contradiction:**",
+                        "**Costly guess:**", "say which one"):
             self.assertIn(trigger, follow)
-        summary = interview.split("### The summary", 1)[1]
+        summary = interview.split("### Round 2 of 2", 1)[1]
         self.assertLess(summary.index("Write nothing"), summary.index("docs/direction.md"))
         self.assertIn('marked "drafted"', " ".join(summary.split()))
-        board = next(fills for rows in self.rounds().values() for nums, fills in rows if 20 in nums)
+        board = next(row[-1] for row in self.table(self.subsection("What only the summary shows"))
+                     if "board" in row[0])
         self.assertIn("step 4b", board)
 
     def test_every_path_shows_the_summary_and_asks_one_yes(self):
@@ -242,15 +313,18 @@ class SetupGuide(unittest.TestCase):
         # and pushed the GitHub repo, with no summary and no yes.
         interview = self.section("1. Interview")
         self.assertLess(interview.index("### When the developer skips the questions"),
-                        interview.index("### The summary"))
+                        interview.index("### Round 2 of 2"))
         skip = " ".join(interview.split("### When the developer skips the questions", 1)[1]
                         .split("\n### ", 1)[0].split())
         for step in ("Fill what can be derived", "Make every other answer a default",
                      "working assumption", "docs/assumptions.md", "Show the one summary below",
-                     "account setup", "Ask for one yes", "answers part of the interview"):
+                     "account setup", "Ask for one yes", "answers part of the interview",
+                     "the pace is a week", "so the architect decides"):
             self.assertIn(step, skip)
-        summary = " ".join(interview.split("### The summary", 1)[1].split("\n### ", 1)[0].split())
-        for line in ("after a skip", "**Owner:**", "**Remote:**", "**Email:**", "**Visibility:**",
+        summary = " ".join(interview.split("### Round 2 of 2", 1)[1].split("\n### ", 1)[0].split())
+        for line in ("after a skip", "**[you]**", "**[working assumption]**", "**[default]**",
+                     "The pace and the developer's design are on their own lines",
+                     "**Owner:**", "**Remote:**", "**Email:**", "**Visibility:**",
                      "ask for one yes", "gh repo create", "No path reaches step 2 or step 4"):
             self.assertIn(line, summary)
         self.assertLess(summary.index("ask for one yes"), summary.index("gh repo create"))

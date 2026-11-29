@@ -335,3 +335,38 @@ create`.
 **Still open:** whether Phase 0 needs a lighter path for a developer who asked for
 defaults. Opening it cost about $7 in the same run; the README and setup's last step now
 say so, and agent behaviour is unchanged.
+
+## 18. Setup interviews in two rounds, and asks the pace and the developer's design
+
+Problem. Five rounds (entry 14) took seven developer turns before one file was written,
+in a real run on a small app, and the fifth round asked for what the session had already
+read from the machine: the account, the address, the repo name. The maintainer, on
+2026-11-29: "the interview is taking too much turns". The same day he asked for "the
+option to release something in a week or build it for a month", and for the architect
+to build on a design the developer gives, or decide one when none is given.
+
+Choice. Step 1 of `SETUP.md` is two rounds. Round 1 shows what setup understood of the
+idea and the product only, one line per item, tagged [you], [working assumption] or
+[default], and asks at most four questions: always the pace ("something real you can use
+in about a week, or a fuller build over about a month", worded so neither sounds better;
+a week by default) and the developer's design ("do you already know how it should be built?"),
+plus at most two more, the guesses that would most change the plan. Round 2 is the one
+summary and one yes. The account facts are read from the machine and shown in the
+summary, never asked; a work account is never taken as the default. The follow-up rule
+(vague, contradiction, costly guess) and the skip path (entry 17) are kept. Two
+placeholders carry the answers to the architect: `**Pace.**` and `**The developer's
+design.**` in the template `CLAUDE.md`, each citing its `docs/direction.md` entry; a
+default pace cites its `A-N`, and no design reads `none given: the architect decides`.
+The limits and the shape appear once, in the summary, in plain words, as defaults or
+working assumptions unless the developer said them. A project without a `**Pace.**`
+line is read as a week. Keeping five rounds with fewer questions each was the
+alternative: still five turns.
+
+**Consequence:** setup takes two developer turns when nothing needs a follow-up. Round
+1 shows about eight lines, and the summary carries the rest once. The 20 numbered questions are gone: a test now keeps two rounds,
+round 1's question table at four rows at most with the pace and design first, round 1
+showing only the idea and the product, every placeholder in exactly one row, and the account facts out of the questions. The
+`README.md` still describes five rounds until it is rewritten.
+
+**Still open:** what the pace changes in Phase 0 belongs with the architect's changes,
+in their own entry.

@@ -3,6 +3,18 @@
 Each entry says what changes in your project when you sync to that version.
 Run `majles sync` to preview it, and `majles sync --apply` to write it.
 
+## Unreleased
+
+- **Setup interviews in two rounds, not five.** `SETUP.md` (in a project not yet set up)
+  shows what it understood of the idea and the product, and asks at most four
+  questions, always the pace (something real you can use in about a week, or a fuller
+  build over about a month) and whether you already know how it should be built. Then one summary and one yes. The GitHub account, the
+  commit address and the repo name are read from your machine and shown in the summary,
+  not asked. The template `CLAUDE.md` gains two lines setup fills, **Pace.** and **The
+  developer's design.**, for the architect to read. A project already set up is not
+  changed: both files are the project's own, and a project without a **Pace.** line is
+  read as a week.
+
 ## 0.1.0: the launch release, 14 November 2026
 
 The first public release. (On PyPI, 0.0.1 is only a placeholder that reserves the name.)

@@ -82,15 +82,17 @@ own: a row is asked only when it is one of round 1's questions.
 
 #### Round 1's questions
 
-Round 1 always asks the first three. It asks the fourth only when it is
-needed, so it never asks more than four.
+Round 1 always asks the first two. It asks the third only when no account is
+signed in to `gh`; otherwise GitHub is the default, stated in the summary, where
+the developer can change it. It asks the rest only when needed, so it never asks
+more than four.
 
 | # | Question | Fills | When |
 |---|---|---|---|
 | 1 | **The pace:** "Do you want something real you can use in about a week, or a fuller build over about a month?" A choice; a week is the default, and is labelled as one | `PACE` | always |
 | 2 | **The developer's design:** "Do you already know how it should be built (stack, hosting, data)? If yes, tell me. If not, the architect will decide and explain." | `DEVELOPER_DESIGN` | always |
-| 3 | **Where the code lives:** "Where should your code be kept? On GitHub, online, where you see each change before it goes in; on another site you use, such as GitLab, where you make an empty project and paste its address; or only on this computer, with a backup folder if you like." A choice; the default is GitHub when `gh auth status` shows an account signed in, else this computer only, and is labelled as the default | `CODE_HOST`, and the account lines ("Where the code lives", below) | always |
-| 4 | The item, in either table, whose wrong guess would most change the plan. With no description at all: "What is it, and who is it for?" | that item's | only if needed |
+| 3 | **Where the code lives:** "Where should your code be kept? On GitHub, online, where you see each change before it goes in; on another site you use, such as GitLab, where you make an empty project and paste its address; or only on this computer, with a backup folder if you like." A choice; the default is GitHub when `gh auth status` shows an account signed in, else this computer only, and is labelled as the default | `CODE_HOST`, and the account lines ("Where the code lives", below) | only when `gh auth status` shows no account; else GitHub, shown in the summary |
+| 4 | The item, in either table, whose wrong guess would most change the plan; when 3 was not asked, also the item with the next most costly guess. With no description at all: "What is it, and who is it for?" | those items' | only if needed |
 
 A guess that would not change the plan is not a question: it is a
 **[working assumption]** line, which the developer corrects in the summary.
@@ -148,7 +150,8 @@ hard to move.
 
 #### Where the code lives
 
-Round 1's third question picks one of three, and the account lines follow it:
+Round 1's third question, or the default stated in the summary, picks one of
+three, and the account lines follow it:
 
 - **GitHub:** everything above. `CODE_HOST` is `GitHub`.
 - **Another host** (GitLab, Gitea, Bitbucket, a server of their own): no `gh`

@@ -9,10 +9,13 @@ Otherwise, this project was just created from the Majles template and is not set
 up yet. Before any other work, follow `SETUP.md` in this project. In short:
 
 1. Get the project description from the developer.
-2. Interview them in five short rounds; if they skip the questions, draft
-   labelled defaults instead. Either way, show one summary with the account
-   setup (owner, remote, email, visibility), and get their yes before writing
-   any file or creating the repo. Then fill every `{{PLACEHOLDER}}`.
+2. Interview them in two rounds. Round 1: what you understood, and at most
+   four questions, always the pace (a week or a month) and whether they already
+   know how it should be built. Round 2: one summary, with the account setup
+   (owner, remote, email, visibility) read from this machine, and their yes
+   before writing any file or creating the repo. If they skip the questions,
+   draft labelled defaults instead; the summary and its yes still come. Then
+   fill every `{{PLACEHOLDER}}`.
 3. Turn modules on or off with `majles`.
 4. Create the repo, unless the project was adopted and has one.
 5. Publish the decision log.
@@ -54,6 +57,10 @@ the developer's yes (`.claude/rules/asking.md`).
 {{OUT_OF_SCOPE_BUT_KEEP_POSSIBLE}}
 
 **Constraints.** {{CONSTRAINTS}}
+
+**Pace.** {{PACE}}
+
+**The developer's design.** {{DEVELOPER_DESIGN}}
 
 **Languages.** {{LANGUAGES}}
 

@@ -3,7 +3,7 @@
 Each entry says what changes in your project when you sync to that version.
 Run `majles sync` to preview it, and `majles sync --apply` to write it.
 
-## Unreleased
+## 0.2.1: safer sync, clearer commands, a yes on each decision, 29 November 2026
 
 - **`majles --help` explains every command and flag** in one plain line each, as does
   `majles <command> --help`. Nothing changes in your project.

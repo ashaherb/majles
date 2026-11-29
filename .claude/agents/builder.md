@@ -50,6 +50,16 @@ calls at about 500,000 tokens of context each. Waves keep each agent small. But
 screens filled blank by blank passed every unit test while the screen was
 broken, and a fill-in mounted on a live page before its parts existed broke it.
 
+## Ready to ship
+
+Slice 1 ships past the developer's machine (`.claude/rules/done.md`), so keep
+the app ready for ops's deploy runbook (`ops/deploy.md`) from the start: it
+runs locally from one command written in `README.md`, the build the runbook
+calls passes on your machine, and every setting the deployed app needs is read
+from the environment and named, with a placeholder, in `.env.example`. What the
+runbook needs from the code (a build step, a health check, a production
+setting) comes from ops as a request; build it like any other change.
+
 ## Standing rules
 
 Follow the existing patterns in the codebase over the ones you would otherwise

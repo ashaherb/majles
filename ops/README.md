@@ -10,6 +10,7 @@ holds only this file. Hosting itself is the architect's ADR; ops implements it.
 
 ```
 ops/
+  deploy.md         the deploy runbook: how slice 1 gets live, in plain words, before its gate
   environments.md   each environment: what runs where, how it differs, how it is reached
   monitoring.md     what is watched, what alerts, who hears it, and how the one number is measured
   backups.md        what is backed up, how often, where, and the last restore that was run
@@ -72,6 +73,43 @@ than repeating the checks.
 GitHub Free gives a private repository 2,000 Actions minutes a month, with a
 spending limit of zero (checked 2026-10-26). Keep the estimate here: minutes
 per run, runs per week, and the month's total against the allowance.
+
+## The deploy runbook
+
+Written from the deployment-model ADR before slice 1's gate, for a developer
+who may not write code. Slice 1 is not shipped until it is followed and the
+tester's live check passes (`.claude/rules/done.md`).
+
+```markdown
+# Deploy
+
+What this puts live, where, and the address it ends up at.
+
+## Your part, by hand
+
+Numbered steps only the developer can do: an account, a plan, a sign-in, a
+token pasted into the platform (never into the chat), the yes to deploy. Each
+says where to click or what to type, and what they should see.
+
+## What the session does
+
+Numbered steps, exact commands, run after their yes.
+
+## Check it worked
+
+The address to open and what it should show. The tester's live check starts here.
+
+## Undo a bad deploy
+
+The exact rollback, and how to confirm it.
+
+## What it costs a month
+
+From the ADR: the price, the free tier's limits, and what happens past them.
+```
+
+For a local-only product, the same file says how to start it with one
+command, open it from a phone on the same network, and stop it.
 
 ## A runbook
 

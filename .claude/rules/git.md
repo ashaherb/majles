@@ -50,6 +50,13 @@ about 2,400 Actions minutes, more than the free plan's month, on the second day.
 GitHub Free does not enforce branch protection on a private repo, so the guard
 has to be local.
 
+## A deploy goes out from main
+
+A deploy is made from `main`'s last commit, after the merge, never from a
+branch, following the deploy runbook (`ops/deploy.md`). The live check names
+the commit it found running (`done.md`). **Why:** a deploy from a branch puts
+work live that never passed the gate, and then nobody can say what is running.
+
 ## "Verified" means the gate passed on the pull request
 
 Not a local run. A local run is progress; the pull request's CI run on its last

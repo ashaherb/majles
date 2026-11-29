@@ -3,6 +3,19 @@
 Each entry says what changes in your project when you sync to that version.
 Run `majles sync` to preview it, and `majles sync --apply` to write it.
 
+## Unreleased
+
+- **Slice 1 ships past your machine.** Before slice 1's gate, ops writes a deploy runbook,
+  `ops/deploy.md`, in plain words, with your own steps (an account, a token, the yes to
+  deploy) listed first, then the rollback and what it costs a month; for a local-only
+  product, how to run it and open it from your phone. At the end of each slice the tester
+  gives you three to six things to try, with what you should see, and the slice is done
+  once you have tried them or parked that. After the first deploy the tester checks the
+  live address, and only then is slice 1 called shipped. The slice template gains a
+  `Ships when:` line; `template/CLAUDE.md` is your project's own, so add the line to
+  your phase plan by hand. Changes `.claude/rules/done.md`, `git.md`, `autonomy.md`, the
+  ops, tester and builder agents, and `ops/README.md`.
+
 ## 0.2.1: safer sync, clearer commands, a yes on each decision, 29 November 2026
 
 - **`majles --help` explains every command and flag** in one plain line each, as does

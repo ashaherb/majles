@@ -5,6 +5,12 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it.
 
 ## Unreleased
 
+- **Other agent tools.** `majles new --tools claude,cursor,copilot,codex` and `majles tools
+  add|remove <name>` record the tools a project is worked in, in `.majles.json`. For any
+  tool besides Claude Code, the next `majles sync` renders `AGENTS.md` and copies the skills
+  to `.agents/skills/`, marked as generated; an edit to them is a conflict, as with a shared
+  file. `gemini` is accepted and gets those files only. Nothing changes in a project that
+  names no other tool. Each tool's own agent files come in later releases.
 - **Setup knows a benchmark run.** When `MAJLES_BENCH` is set, `SETUP.md` creates no
   GitHub repo, pushes nothing to GitHub and does not ask about the owner; it pushes to
   the local folder in `MAJLES_BENCH_REMOTE`, if any. Nothing changes otherwise. `SETUP.md`

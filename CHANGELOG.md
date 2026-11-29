@@ -36,6 +36,12 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it.
 - **Setup keeps an existing decision log page.** An adopted project that already publishes
   a decision log or status page keeps its link, and setup publishes no second page with
   the same title. Changes `SETUP.md` in a project not yet set up.
+- **Sync refuses a tampered lock.** `majles sync`, `enable` and `disable` now refuse, and
+  change nothing, when `.majles.json` lists a path that is absolute, uses `.` or `..`, points
+  into `.git`, names a folder, or leads outside the project or into `.git` through a symlink
+  (or a symlink loop), or records a commit that is not a hex commit id.
+  Before, a lock changed in a pull request could make `sync --apply` delete a file outside
+  the project. A normal project sees no difference.
 
 ## 0.2.0: a shorter setup, a pace, and an autonomous mode, 29 November 2026
 

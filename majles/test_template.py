@@ -230,7 +230,8 @@ class SetupGuide(unittest.TestCase):
         self.assertIn(self.DESIGN_QUESTION, design[1])
         self.assertEqual([pace[-1], design[-1]], ["always", "always"])
         self.assertIn("**Where the code lives:**", questions[2][1])  # DECISIONS.md entry 31
-        self.assertEqual(questions[2][-1], "always")
+        # Asked only when gh has no account, so round 1 always asks just two (d-86).
+        self.assertTrue(questions[2][-1].startswith("only when `gh auth status` shows no account"))
         self.assertTrue(all(q[-1] == "only if needed" for q in questions[3:]))
         self.assertIn("never asks more than four", " ".join(self.round_1().split()))
 

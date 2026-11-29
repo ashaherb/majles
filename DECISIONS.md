@@ -720,8 +720,9 @@ there (issue #8). A developer with no GitHub account, one who wants none, or one
 Gitea or only a local repo had no documented path. The benchmark had a narrow way round it,
 `MAJLES_BENCH`, that skipped GitHub and nothing else.
 
-Choice. Round 1 always asks where the code lives, in plain words, with GitHub as the default
-when `gh` has an account signed in and this computer only when it has none. Three answers:
+Choice. Round 1 asks where the code lives, in plain words, only when `gh` has no account
+signed in, with this computer only as the default; with an account, GitHub is the default,
+stated in the summary, so round 1 still always asks just two questions (d-86). Three answers:
 GitHub (the flow as it was); another host, where the developer makes the empty private
 project and pastes its address, since Majles has no CLI for each host; and this computer
 only, with an optional backup folder that becomes a bare repository and `origin`. The answer
@@ -742,8 +743,8 @@ put a parser of a project-owned file in a shared shell script and take away the 
 that remains; and asking for a host CLI (`glab`, `tea`), which would add a dependency per
 host for a step the developer does once in a browser.
 
-**Consequence:** round 1 has three questions it always asks, so it guesses at most one
-more; the second most costly guess becomes a labelled working assumption in the summary.
+**Consequence:** when the host question is asked, round 1 guesses at most one more item;
+the second most costly guess becomes a labelled working assumption in the summary.
 `git-account.md` gains a line; it is the project's own file, so projects made before this
 lack it, and `doctor` treats them as GitHub.
 

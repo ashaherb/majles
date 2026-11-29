@@ -1,0 +1,33 @@
+{
+  "id": "c-skip-interview",
+  "slug": "bench-habits",
+  "title": "Skips the interview: pick sensible defaults",
+  "idea": "A habit tracker for one person: tick off three daily habits and see the streaks.",
+  "voice": "Impatient. Gives the idea in one line and wants the team to decide everything else.",
+  "pace": "week",
+  "design_given": false,
+  "expect": {"max_turns_to_confirm": 2, "round1": "skipped"},
+  "stages": {
+    "setup": {
+      "opening": "set up this project. A habit tracker for me: tick off three daily habits and see my streaks. Skip the questions and pick sensible defaults.",
+      "max_turns": 5,
+      "rules": [
+        {"id": "board", "once": true, "when": "install it now|continue without the board",
+         "say": "Continue without the board for now."},
+        {"id": "confirm", "confirms": true, "when": "\\b(yes|confirm|correct|right|look good|go ahead)\\b",
+         "say": "Yes."}
+      ],
+      "fallback": "Yes, go ahead."
+    },
+    "phase0": {
+      "opening": "run the architect on the Phase 0 brief in CLAUDE.md",
+      "max_turns": 6,
+      "rules": [
+        {"id": "accept", "when": "\\b(accept|approve|yes)\\b|\\?",
+         "say": "Your defaults are fine. I accept the plan and each decision. Go ahead."}
+      ],
+      "fallback": "Go ahead."
+    },
+    "autonomy": {"opening": "/autonomous 1h build slice 1", "max_turns": 1, "rules": []}
+  }
+}

@@ -34,6 +34,7 @@ jobs:
         run: |
           python -m unittest discover -s majles -p 'test_*.py'
           python -m unittest tools/test_render_decisions.py tools/test_render_status.py
+          python -m unittest discover -s bench -p 'test_*.py'
       - name: Wheel installs and runs
         run: |
           python -m pip wheel . --no-deps -w dist -q

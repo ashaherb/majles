@@ -285,7 +285,18 @@ optional/content/         editor agent and content/README.md template
 optional/ai/              ai agent, its rule and evals/README.md, for products that call a model
 optional/legal/           legal agent and docs/legal/README.md
 optional/beads/           the work-queue rule, for Beads (bd) and its local board
+bench/                    the benchmark: personas, a runner and scores; never shipped
 ```
+
+## The benchmark
+
+`bench/` checks the template's behaviour on a real session: it makes a fresh project
+from this checkout, plays a scripted developer through setup, Phase 0 and optionally
+`/autonomous`, and scores the interview, the ADRs, the plain-words rule and the pull
+request sizes. A real run spends Claude usage (about $10 at list price to the end of
+Phase 0) and never touches GitHub: setup honours `MAJLES_BENCH`. `bench/README.md` says
+how to run one, what each check means, and how the dry mode replays a recording in the
+tests.
 
 ## Changing the template
 
@@ -390,6 +401,7 @@ To add a file, put it in `majles/manifest.txt` under the right module, as
 ```bash
 python3 -m unittest discover -s majles -p 'test_*.py'
 python3 -m unittest tools/test_render_decisions.py tools/test_render_status.py
+python3 -m unittest discover -s bench -p 'test_*.py'
 ```
 
 `test_template.py` fails in any of these cases:

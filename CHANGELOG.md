@@ -3,6 +3,26 @@
 Each entry says what changes in your project when you sync to that version.
 Run `majles sync` to preview it, and `majles sync --apply` to write it.
 
+## Unreleased
+
+- **`majles --help` explains every command and flag** in one plain line each, as does
+  `majles <command> --help`. Nothing changes in your project.
+- **`majles new` refuses to make a project inside another one,** and names the project
+  it would land in. Run it from the folder that holds your projects, or pass `--root`.
+- **`majles adopt` says when the folder is not a git repo yet,** and that setup creates one
+  (or run `git init -b main` first).
+- **`majles adopt` sums up what your own `.gitignore` and `README.md` lack:** a count per
+  file, the first five lines (`--diff` lists all), and a note that setup adds them.
+- **`majles adopt` adds the session-start hook to your own `.claude/settings.json`,**
+  keeping every entry already in it. If the file is not valid JSON, it prints the hook to
+  add by hand instead. Before, an adopted project with its own settings never got update
+  notices.
+- **The session-start hook finds majles on `PYTHONPATH`,** by running `python3 -m majles
+  check`, and when majles is nowhere it says in one line that update notices are off.
+  New and adopted projects get it. `.claude/settings.json` is your project's own file,
+  so sync does not change it: to get this in an existing project, copy the
+  `SessionStart` command from the template's `.claude/settings.json`.
+
 ## 0.2.0: a shorter setup, a pace, and an autonomous mode, 29 November 2026
 
 - **Fixes from a real run.** Autonomous mode now splits its goal into pull requests of

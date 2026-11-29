@@ -50,8 +50,9 @@ that version in `.majles.json`. To track `main` instead, run it from a checkout
 of this repository: put a `majles` on your PATH that runs `python3 -m majles`
 from it (for example a one-line shell script), or run `python3 -m majles` from
 the checkout itself. Run from a checkout, it reads the checkout's committed
-HEAD and records the commit. The SessionStart hook calls `majles check`, and
-stays silent when `majles` is not on PATH.
+HEAD and records the commit. The SessionStart hook calls `majles check`, or
+`python3 -m majles check` when majles is only on `PYTHONPATH`. With neither, it
+says in one line that update notices are off.
 
 ## Keeping projects up to date
 
@@ -178,8 +179,11 @@ is a git repo, so `git diff` shows exactly what adoption changed.
 
 A project's own `CLAUDE.md` is kept, and the template goes beside it as
 `CLAUDE.majles.md`; setup merges the two (`SETUP.md`, "An adopted project").
-For a kept `.gitignore` and `README.md`, adopt lists the template's patterns and
-sections each one lacks. Then say "set up this project from SETUP.md" in Claude.
+For a kept `.gitignore` and `README.md`, adopt counts the template's patterns and
+sections each one lacks and lists the first few (`--diff` lists all). A kept
+`.claude/settings.json` gets the session-start hook added, its own entries kept;
+if the file is not valid JSON, adopt prints the hook to add by hand. Adopt also says
+when the folder is not a git repo yet. Then say "set up this project from SETUP.md" in Claude.
 
 ## What setup does
 

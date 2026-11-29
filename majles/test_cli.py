@@ -113,6 +113,17 @@ class New(Base):
         with self.assertRaises(bp.MajlesError):
             bp.cmd_new(self.bp, str(self.project))
 
+    def test_refuses_to_create_a_project_inside_another(self):
+        # Issue #10: run inside a project, `new` made a second project within it.
+        for target, root in (("inner", self.project), (str(self.project / "sub" / "inner"), None)):
+            with self.subTest(target=target):
+                with self.assertRaises(bp.MajlesError) as caught:
+                    bp.cmd_new(self.bp, target, root)
+                self.assertIn(bp.shown(self.project), str(caught.exception))
+                self.assertIn("--root", str(caught.exception))
+        self.assertFalse((self.project / "inner").exists())
+        self.assertFalse((self.project / "sub").exists())
+
     def test_uses_committed_content_not_the_working_tree(self):
         (self.bp / "rules/a.md").write_text("uncommitted\n")
         other = pathlib.Path(self.tmp.name) / "other"
@@ -599,6 +610,90 @@ class Adopt(Base):
     def test_lacking_reads_only_the_compared_files(self):
         self.assertEqual(bp.lacking("docs/direction.md", b"", b"## A section\n"), [])
         self.assertEqual(bp.lacking(".gitignore", b"  node_modules/\n", b"node_modules/\ndist/\n"), ["dist/"])
+
+    def test_says_when_the_folder_is_not_a_git_repo(self):
+        # Issue #11: adopt on a folder with no git repo said nothing about it.
+        p = self.existing()
+        out = quiet(bp.cmd_adopt, self.bp, p, ["core"], False, False)[1]
+        self.assertIn("not a git repo yet", out)
+        self.assertIn("git init -b main", out)
+        out = quiet(bp.cmd_adopt, self.bp, p, ["core"], True, False)[1]
+        self.assertNotIn("git diff", out)  # there is nothing for git to show yet
+        (p / bp.LOCK).unlink()
+        run("git", "init", "-q", "-b", "main", cwd=p)
+        out = quiet(bp.cmd_adopt, self.bp, p, ["core"], True, False)[1]
+        self.assertNotIn("not a git repo", out)
+        self.assertIn("git diff", out)
+
+    def test_summarises_what_a_kept_file_lacks(self):
+        # Issue #12: a long list of lacks: lines with no count and no next step.
+        patterns = [f"pattern-{n}/" for n in range(12)]
+        self.put("majles/manifest.txt", MANIFEST.replace("once   CLAUDE.md", "once   CLAUDE.md\nonce   .gitignore"),
+                 commit=False)
+        self.put(".gitignore", "\n".join(patterns) + "\n", commit=False)
+        self.commit("gitignore")
+        p = self.existing()
+        (p / ".gitignore").write_text("pattern-0/\n")
+        out = quiet(bp.cmd_adopt, self.bp, p, ["core"], False, False)[1]
+        self.assertIn("it lacks 11 of the template's lines", out)
+        self.assertEqual(out.count("lacks: "), bp.LACKS_SHOWN)
+        self.assertIn(f"and {11 - bp.LACKS_SHOWN} more (add --diff to list them all)", out)
+        self.assertIn("Missing from your own files: 11 lines in .gitignore.", out)
+        self.assertIn("Setup adds the ones that apply", out)
+        out = quiet(bp.cmd_adopt, self.bp, p, ["core"], False, True)[1]
+        self.assertEqual(out.count("lacks: "), 11)
+        self.assertNotIn("more (add --diff", out)
+
+    TEMPLATE_SETTINGS = {"permissions": {"deny": ["Read(./.env)"]}, "hooks": {"SessionStart": [
+        {"hooks": [{"type": "command", "command": "majles check here; exit 0", "timeout": 10}]}]}}
+
+    def with_settings(self, ours):
+        if not (self.bp / bp.SETTINGS).exists():
+            self.put("majles/manifest.txt", MANIFEST.replace(
+                "once   CLAUDE.md", "once   CLAUDE.md\nonce   .claude/settings.json"), commit=False)
+            self.put(".claude/settings.json", json.dumps(self.TEMPLATE_SETTINGS, indent=2) + "\n", commit=False)
+            self.commit("settings")
+        p = self.existing()
+        (p / ".claude").mkdir()
+        (p / bp.SETTINGS).write_text(ours)
+        return p
+
+    def test_merges_the_session_hook_into_a_kept_settings_file(self):
+        # Issue #14: adopt kept the project's settings.json, so the hook never arrived.
+        own = {"model": "opus", "permissions": {"allow": ["Bash(make:*)"]},
+               "hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "echo hi"}]}],
+                         "Stop": [{"hooks": [{"type": "command", "command": "echo bye"}]}]}}
+        p = self.with_settings(json.dumps(own))
+        out = quiet(bp.cmd_adopt, self.bp, p, ["core"], False, False)[1]
+        self.assertIn(f"merge   {bp.SETTINGS}", out)
+        self.assertEqual(json.loads((p / bp.SETTINGS).read_text()), own)  # the dry run writes nothing
+        quiet(bp.cmd_adopt, self.bp, p, ["core"], True, False)
+        merged = json.loads((p / bp.SETTINGS).read_text())
+        self.assertEqual(merged["model"], "opus")
+        self.assertEqual(merged["permissions"], own["permissions"])  # the template's deny list is not forced in
+        self.assertEqual(merged["hooks"]["Stop"], own["hooks"]["Stop"])
+        self.assertEqual(merged["hooks"]["SessionStart"],
+                         own["hooks"]["SessionStart"] + self.TEMPLATE_SETTINGS["hooks"]["SessionStart"])
+
+    def test_a_settings_file_with_the_hook_or_no_hooks_at_all(self):
+        p = self.with_settings(json.dumps({"hooks": {"SessionStart": [
+            {"hooks": [{"type": "command", "command": "majles check x"}]}]}}))
+        before = (p / bp.SETTINGS).read_text()
+        out = quiet(bp.cmd_adopt, self.bp, p, ["core"], True, False)[1]
+        self.assertIn(f"keep    {bp.SETTINGS}  (project-owned)", out)
+        self.assertEqual((p / bp.SETTINGS).read_text(), before)
+        merged = bp.merge_session_hook(b'{"model": "opus"}', json.dumps(self.TEMPLATE_SETTINGS).encode())
+        self.assertEqual(json.loads(merged), {"model": "opus", "hooks": self.TEMPLATE_SETTINGS["hooks"]})
+
+    def test_a_settings_file_it_cannot_merge_gets_the_snippet_instead(self):
+        for bad in ("{not json", '{"hooks": []}', '{"hooks": {"SessionStart": {"x": 1}}}', "[]"):
+            with self.subTest(bad=bad):
+                shutil.rmtree(pathlib.Path(self.tmp.name) / "existing", ignore_errors=True)
+                p = self.with_settings(bad)
+                out = quiet(bp.cmd_adopt, self.bp, p, ["core"], True, False)[1]
+                self.assertIn("Add this to it by hand", out)
+                self.assertIn('"command": "majles check here; exit 0"', out)
+                self.assertEqual((p / bp.SETTINGS).read_text(), bad)
 
     def lock_of(self, project):
         return json.loads((project / bp.LOCK).read_text())
@@ -1245,6 +1340,63 @@ class Assumptions(Base):
             self.assertEqual(bp.main(["lint", str(self.project)]), 0)
             self.assertEqual(bp.main(["lint", "--strict", str(self.project)]), 1)
             self.assertEqual(bp.main(["assumptions", str(self.project)]), 0)
+
+
+class Help(unittest.TestCase):
+    def test_every_command_and_flag_has_one_line_of_help(self):
+        # Issue #15: `majles --help` listed the commands with no description.
+        parser = bp.build_parser()
+        sub = next(a for a in parser._actions if isinstance(a, bp.argparse._SubParsersAction))
+        described = {a.dest for a in sub._choices_actions if a.help}
+        self.assertEqual(described, set(sub.choices))
+        for name, p in sub.choices.items():
+            for action in p._actions:
+                if action.help == bp.argparse.SUPPRESS or isinstance(action, bp.argparse._HelpAction):
+                    continue
+                with self.subTest(command=name, option=action.dest):
+                    self.assertTrue(action.help, f"majles {name}: {action.dest} has no help")
+                    self.assertNotIn("\n", action.help)
+
+
+class SessionHook(unittest.TestCase):
+    """The SessionStart hook command, run in a shell the way Claude Code runs it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = pathlib.Path(self.tmp.name)
+        self.bin, self.lib, self.cwd = root / "bin", root / "lib", root / "cwd"
+        for d in (self.bin, self.lib / "majles", self.cwd):
+            d.mkdir(parents=True)
+        (self.bin / "python3").symlink_to(sys.executable)
+        # A stand-in majles that only says how it was called.
+        (self.lib / "majles/__init__.py").write_text("")
+        (self.lib / "majles/__main__.py").write_text("import sys; print('module', *sys.argv[1:])\n")
+
+    def hook(self, **env):
+        env = {"PATH": f"{self.bin}{os.pathsep}/bin", "CLAUDE_PROJECT_DIR": "/the/project", **env}
+        r = subprocess.run(["/bin/sh", "-c", bp.HOOK_COMMAND], cwd=self.cwd, env=env,
+                           capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, "the hook must never fail a session")
+        return r.stdout.strip()
+
+    def test_the_template_settings_carry_this_hook(self):
+        settings = json.loads((bp.BP_ROOT / bp.SETTINGS).read_text())
+        self.assertEqual(settings["hooks"]["SessionStart"][0]["hooks"][0]["command"], bp.HOOK_COMMAND)
+
+    def test_runs_the_majles_command_when_it_is_on_the_path(self):
+        (self.bin / "majles").write_text("#!/bin/sh\necho command \"$@\"\n")
+        (self.bin / "majles").chmod(0o755)
+        self.assertEqual(self.hook(PYTHONPATH=str(self.lib)), "command check /the/project")
+
+    def test_runs_the_module_when_majles_is_only_on_pythonpath(self):
+        # Issue #9: from a clone on PYTHONPATH, the hook said nothing at all.
+        self.assertEqual(self.hook(PYTHONPATH=str(self.lib)), "module check /the/project")
+
+    def test_says_why_notices_are_off_when_majles_is_nowhere(self):
+        msg = json.loads(self.hook())["systemMessage"]
+        self.assertEqual(msg, bp.HOOK_NOT_FOUND)
+        self.assertIn("update notices are off", msg)
 
 
 class Hooks(Base):

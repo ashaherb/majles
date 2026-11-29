@@ -103,6 +103,11 @@ ROOT_ENV = "MAJLES_ROOT"
 # A project's folder name: it becomes the repo name and a path people paste into a shell.
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 LEGACY_ROOT_ENV = "MAJLIS_ROOT"  # still read when the new one is not set
+# The refs a lock may record (DECISIONS.md, entry 23). A commit is what `head` wrote: a hex
+# object id. A version is a release number. Nothing else reaches git, and nothing that
+# starts with "-", so a tampered lock cannot pass git an option.
+COMMIT_REF = re.compile(r"[0-9a-f]{7,64}")
+VERSION_REF = re.compile(r"[0-9]+(?:\.[0-9]+)*(?:[.+!-]?[0-9A-Za-z]+)*")
 
 
 class MajlesError(Exception):
@@ -123,13 +128,15 @@ def head(bp):
     return git(bp, "rev-parse", "HEAD").decode().strip()
 
 
+# `--end-of-options`, not `--`: for these commands `--` would make the revision a path.
 def read_at(bp, commit, path):
-    return git(bp, "show", f"{commit}:{path}")
+    return git(bp, "show", "--end-of-options", f"{commit}:{path}")
 
 
 def has_commit(bp, commit):
     return subprocess.run(
-        ["git", "-C", str(bp), "cat-file", "-e", f"{commit}^{{commit}}"], capture_output=True
+        ["git", "-C", str(bp), "cat-file", "-e", "--end-of-options", f"{commit}^{{commit}}"],
+        capture_output=True,
     ).returncode == 0
 
 
@@ -204,7 +211,7 @@ class PackageSource:
         if ref != self.version:
             raise MajlesError(f"this project is on Majles {ref}, and the installed Majles is {self.version}. "
                               f"Run `{SELF} sync --apply` first, or install majles=={ref}.")
-        return (self.root / path).read_bytes()
+        return inside(self.root, path, "the Majles template").read_bytes()
 
     def manifest(self, ref):
         return parse_manifest(self.read(ref, MANIFEST).decode())
@@ -239,10 +246,17 @@ def default_source():
 
 
 def recorded(lock):
-    """(kind, ref) of what the project last synced to: a version, or a commit."""
+    """(kind, ref) of what the project last synced to: a version, or a commit. A ref of any
+    other shape is refused here, before it can reach git (DECISIONS.md, entry 23)."""
     if "version" in lock:
-        return "version", lock["version"]
-    return "commit", lock.get("commit")
+        kind, ref, shape = "version", lock["version"], VERSION_REF
+    else:
+        kind, ref, shape = "commit", lock.get("commit"), COMMIT_REF
+    if ref is not None and not (isinstance(ref, str) and shape.fullmatch(ref)):
+        raise MajlesError(f"{LOCK} records {kind} {ref!r}, which is not a valid Majles {kind} "
+                          f"(expected {'a hex commit id' if kind == 'commit' else 'a release number'}). "
+                          "Nothing was changed. Check the lock in git history and restore it.")
+    return kind, ref
 
 
 def lock_ref(src, lock):
@@ -297,6 +311,41 @@ def load_lock(project):
     if not path.exists():
         raise MajlesError(f"{project} has no {LOCK}: it was not created with Majles")
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def inside(root, rel, where="the project"):
+    """`root / rel` for a path read from the lock or a manifest, or a MajlesError if it could
+    reach outside `root`: an absolute path, a `..` part, or a symlink (the file itself or a
+    folder on the way) that resolves outside. Checked before any read, write or unlink, so a
+    tampered lock cannot touch files elsewhere (DECISIONS.md, entry 23)."""
+    def refuse(why):
+        return MajlesError(f"refused the path {rel!r} from {LOCK} or the manifest: {why}. "
+                           f"Nothing was changed. Fix or remove that entry.")
+    if not isinstance(rel, str) or not rel.strip():
+        raise refuse("it names no file")
+    if os.path.isabs(rel) or pathlib.PurePath(rel).anchor:
+        raise refuse(f"it is absolute, so it can point outside {where}")
+    if ".." in pathlib.PurePosixPath(rel).parts or ".." in pathlib.PurePath(rel).parts:
+        raise refuse(f"it uses '..', so it can point outside {where}")
+    base = pathlib.Path(root).resolve()
+    try:
+        target = (base / rel).resolve()
+    except (OSError, ValueError, RuntimeError) as e:  # a NUL byte, a symlink loop
+        raise refuse(f"it cannot be resolved ({e})") from None
+    if target == base:
+        raise refuse(f"it names {where} itself, not a file in it")
+    if base not in target.parents:
+        raise refuse(f"a symlink on its way leads outside {where}, to {target}")
+    return pathlib.Path(root) / rel
+
+
+def check_lock_paths(project, lock, entries=()):
+    """Refuse the whole command if any path in the lock or in these manifest entries could
+    reach outside the project. Run before anything is read or written."""
+    paths = [*lock.get("files", {}), *lock.get("once", []), *lock.get("detached", [])]
+    paths += [dest for _, _, _, dest in entries]
+    for rel in paths:
+        inside(project, rel)
 
 
 def save_lock(project, lock):
@@ -377,6 +426,7 @@ def cmd_enable(bp, module, project):
         return 0
     ref = ref_for_modules(source, lock)
     entries = [e for e in source.manifest(ref) if e[0] == module]
+    check_lock_paths(project, lock, entries)
     if not entries:
         raise MajlesError(f"no module '{module}' in the Majles version this project is on "
                       f"(@{source.label(ref)}). Sync first, or check the name.")
@@ -410,6 +460,7 @@ def cmd_disable(bp, module, project):
         return 0
     source = as_source(bp)
     entries = [e for e in source.manifest(ref_for_modules(source, lock)) if e[0] == module]
+    check_lock_paths(project, lock, entries)
     edited = [d for _, k, _, d in entries if k == "shared" and d in lock["files"]
               and (project / d).exists() and digest((project / d).read_bytes()) != lock["files"][d]]
     if edited:
@@ -507,6 +558,7 @@ def plan_sync(bp, project, lock, commit, take=()):
     hashes recorded in the lock, so it works when the old version's files are gone."""
     source = as_source(bp)
     entries = [e for e in source.manifest(commit) if e[0] in lock["modules"]]
+    check_lock_paths(project, lock, entries)
     detached = set(lock.get("detached", []))
     actions, conflicts = [], []
     wanted = set()

@@ -515,3 +515,30 @@ retarget line, and run the CI scope step against a scratch repository.
 
 **Still open:** whether the autonomous mode's main session needs its own call cap, as
 `tokens.md` gives agents (the run took 45 tool turns and $11.27 for 37 minutes).
+
+## 23. Sync refuses a lock that reaches outside the project or hands git an option
+
+Problem. `.majles.json` is a file in the project's repo, so a pull request can change it,
+and sync trusted it. A `files` entry of `../victim.txt` with a matching hash made
+`sync --apply` delete a file outside the project; an absolute path, or a path through a
+symlinked folder, did the same, and a shared file symlinked outside would have been
+overwritten through the link. The lock's `commit` also went into git's argv unchecked, so a
+value starting with `-` reached git as an option.
+
+Choice. Every path from the lock (`files`, `once`, `detached`) and every manifest `dest` is
+checked before sync, enable or disable reads, writes or unlinks anything: refused when it is
+empty, absolute, has any `..` part (even one that would stay inside), or resolves, symlinks
+followed, to the project root itself or outside it. A packaged template's `src` gets the same
+check against the template root. One bad entry refuses the whole command with the entry
+named, and nothing is touched, rather than skipping that entry and syncing the rest: a lock
+that was tampered with should be looked at, not half-applied. The lock's ref must be a hex
+commit id (7 to 64 characters) or a release number, checked where the lock is read
+(`recorded`). A strict pattern was chosen over `git check-ref-format`, because sync only
+ever writes a full commit id or a version, so a branch name in the lock is already wrong.
+Git gets the ref after `--end-of-options`, not `--`: for `git show` and `git cat-file`, `--`
+would turn the revision into a path.
+
+**Consequence:** a project with a symlinked shared file that points outside the project, or
+a hand-edited lock with a branch name, now fails to sync until it is fixed by hand. Needs git
+2.24 or later (2019) for `--end-of-options`. Tests in `LockSafety` build each tampered lock
+and check the outside file survives.

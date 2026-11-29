@@ -481,6 +481,90 @@ class Sync(Base):
         self.assertEqual(self.read("rules/a.md"), "ours now\n")
 
 
+class LockSafety(Base):
+    """A lock is a file in the project's repo, so a pull request can change it. Sync must
+    never let one touch a file outside the project, or pass git an option (#16, #17)."""
+
+    def setUp(self):
+        super().setUp()
+        self.outside = pathlib.Path(self.tmp.name) / "outside"
+        self.outside.mkdir()
+        self.victim = self.outside / "victim.txt"
+        self.victim.write_text("keep me\n")
+
+    def tamper(self, **changes):
+        lock = self.lock()
+        for key, value in changes.items():
+            lock[key] = value
+        (self.project / bp.LOCK).write_text(json.dumps(lock))
+        return lock
+
+    def track(self, rel):
+        """Record `rel` in the lock as a synced file with the victim's hash, so sync, finding
+        it gone from Majles and unedited, would remove it."""
+        files = dict(self.lock()["files"], **{rel: bp.digest(self.victim.read_bytes())})
+        return self.tamper(files=files)
+
+    def assert_refused(self, rel):
+        before = (self.project / bp.LOCK).read_text()
+        with self.assertRaisesRegex(bp.MajlesError, "refused the path") as caught:
+            self.sync()
+        self.assertIn(repr(rel), str(caught.exception))
+        self.assertEqual(self.victim.read_text(), "keep me\n")
+        self.assertEqual((self.project / bp.LOCK).read_text(), before)  # nothing written
+
+    def test_a_dotdot_path_is_refused_and_the_outside_file_survives(self):
+        self.track("../outside/victim.txt")
+        self.assert_refused("../outside/victim.txt")
+
+    def test_an_absolute_path_is_refused_and_the_outside_file_survives(self):
+        self.track(str(self.victim))
+        self.assert_refused(str(self.victim))
+
+    def test_a_symlinked_folder_leading_outside_is_refused(self):
+        (self.project / "linked").symlink_to(self.outside, target_is_directory=True)
+        self.track("linked/victim.txt")
+        self.assert_refused("linked/victim.txt")
+
+    def test_a_symlinked_file_leading_outside_is_refused(self):
+        # sync would read and then overwrite it, writing through the link
+        (self.project / "rules/a.md").unlink()
+        (self.project / "rules/a.md").symlink_to(self.victim)
+        self.put("rules/a.md", "rule a v2\n")
+        self.assert_refused("rules/a.md")
+
+    def test_disable_refuses_a_path_outside_too(self):
+        self.track("../outside/victim.txt")
+        with self.assertRaisesRegex(bp.MajlesError, "refused the path"):
+            bp.cmd_disable(self.bp, "ui", self.project)
+        self.assertTrue(self.victim.exists())
+
+    def test_a_symlink_inside_the_project_is_still_fine(self):
+        (self.project / "docs").mkdir(exist_ok=True)
+        (self.project / "here").symlink_to(self.project / "docs", target_is_directory=True)
+        self.assertEqual(bp.inside(self.project, "here/x.md"), self.project / "here/x.md")
+
+    def test_an_option_shaped_ref_is_refused_before_git(self):
+        self.tamper(commit="--output=" + str(self.outside / "made.txt"))
+        with self.assertRaisesRegex(bp.MajlesError, "not a valid Majles commit"):
+            self.sync()
+        with self.assertRaisesRegex(bp.MajlesError, "not a valid Majles commit"):
+            bp.cmd_enable(self.bp, "i18n", self.project)
+        self.assertFalse((self.outside / "made.txt").exists())
+
+    def test_a_ref_that_is_not_a_commit_id_or_version_is_refused(self):
+        for ref in ("main", "HEAD~1", "abc", "a" * 40 + ":x"):
+            with self.subTest(ref=ref):
+                self.tamper(commit=ref)
+                with self.assertRaises(bp.MajlesError):
+                    self.sync()
+        for ref in ("-1.0", "0.2.0/../x"):
+            with self.subTest(version=ref):
+                self.assertRaises(bp.MajlesError, bp.recorded, {"version": ref})
+        self.assertEqual(bp.recorded({"version": "0.2.0rc1"}), ("version", "0.2.0rc1"))
+        self.assertEqual(bp.recorded({"commit": "a" * 40}), ("commit", "a" * 40))
+
+
 class Modules(Base):
     def test_enable_adds_shared_and_template_files(self):
         quiet(bp.cmd_enable, self.bp, "i18n", self.project)

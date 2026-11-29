@@ -3,6 +3,14 @@
 Each entry says what changes in your project when you sync to that version.
 Run `majles sync` to preview it, and `majles sync --apply` to write it.
 
+## Unreleased
+
+- **Sync refuses a tampered lock.** `majles sync`, `enable` and `disable` now refuse, and
+  change nothing, when `.majles.json` lists a path that is absolute, uses `..`, or leads
+  outside the project through a symlink, or records a commit that is not a hex commit id.
+  Before, a lock changed in a pull request could make `sync --apply` delete a file outside
+  the project. A normal project sees no difference.
+
 ## 0.2.0: a shorter setup, a pace, and an autonomous mode, 29 November 2026
 
 - **Fixes from a real run.** Autonomous mode now splits its goal into pull requests of

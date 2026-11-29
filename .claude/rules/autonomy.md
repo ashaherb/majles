@@ -57,8 +57,8 @@ At the deadline, or when nothing is ready, set `ended` in the state file and
 write one report under 300 words:
 
 - what got done, with links to the pull requests and commits;
-- what was decided for the developer to confirm or lift (each `A-N` and record since
-  `start_commit`);
+- what was decided for the developer to confirm or lift (each `A-N` and
+  record since `start_commit`);
 - what is parked, and what each item waits on;
 - what is next.
 

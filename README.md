@@ -4,36 +4,206 @@
 
 **Your idea. Your team. Your call.**
 
-A full team of AI agents for your idea, working in front of you, step by step.
+You ask an AI agent to build your idea. It guesses what you meant, writes a lot of code,
+and keeps its reasons in a chat you will never find again.
 
-A majles is the room where people sit together to talk something through
-before anyone acts. Majles gives each new Claude Code project one: an
-architect, a product lead, a builder, a tester, a critic and others, each with
-a narrow job, a set of rules with the reason behind each one, and a decision
-log you can publish as a page. It ships no stack and no product code. Those are
-the first decisions your project makes, with the team.
+**Majles gives your Claude Code project a team that asks you first, decides in writing,
+proves what must not break, and leaves every call that matters to you.**
 
-## Quick start
-
-You need Python 3.10 or later, Git, [Claude Code](https://docs.claude.com/en/docs/claude-code),
-and the GitHub CLI (`gh`), signed in. Setup uses `gh` to create a private
-GitHub repo for the project.
-
-For [the board](#the-board), one of Majles's core features, you also need
-Beads (`bd`), Node 22 or later, and the board view, beads-ui. Setup checks for
-them, and if any is missing it stops and asks you whether to install it now.
-
-### 1. Install
+In a recorded test run, the developer played someone who does not write code and wants a
+reading-list app "in a week". Three messages set the project up. In all, eight messages
+and 77 minutes after `majles new`, the first slice was built and tested, waiting on a
+deploy only they can approve. It used about $21 of Claude plan usage, at list price.
 
 ```bash
-pipx install majles
-# or
-uv tool install majles
+pipx install majles          # or: uv tool install majles
+majles new my-idea
+cd my-idea && claude
 ```
 
-`majles --version` confirms it is on your path.
+Then say **"set up this project"** and describe your idea in a sentence or two. You need
+Python 3.10 or later, Git, [Claude Code](https://docs.claude.com/en/docs/claude-code) and
+the GitHub CLI (`gh`), signed in ([requirements](#requirements)).
 
-### 2. Create the project
+## What you get
+
+Here is that run, from the first prompt to the first slice. The quotes are its real
+output, cut short.
+
+### 1. Two rounds of questions, then one yes
+
+The developer typed "set up this project" and nothing else. Claude read the GitHub
+account, the commit address and the repo name from the machine, and showed them instead
+of asking. It skipped a work account rather than take it as the default. Then round 1
+asked three questions. Two are always asked: the pace ("something real you can use in
+about a week, or a fuller build over about a month") and "do you already know how it
+should be built".
+
+> A simple reading list. I want to keep track of books I want to read, books I'm reading
+> now, and books I finished. It's for me, and maybe friends who read a lot. A week
+> please, I want to use it soon. I don't know how it should be built, you decide.
+
+Round 2 was one summary. Each line was tagged **[you]**, **[working assumption]** or
+**[default]**, and the guess most worth checking (friends out of scope for now) was
+flagged. Nothing was written to disk before the yes.
+
+> Yes, that's right. Just me for now.
+
+That one yes created the private GitHub repo, recorded the developer's words verbatim,
+set up the board and pushed the first commit. Three messages, about three minutes, $1.10.
+
+### 2. The architect decides where it runs, in plain words
+
+At "a week", Phase 0 is light: one short research request and two decisions. The first
+is always the deployment model: where it runs, how it ships, what it costs a month, how
+it is backed up. With no design given, the architect chose one and explained it:
+
+> In plain words: the reading list is a small web page, kept on Google's Firebase
+> service for free...
+
+The second decision was the stack and the data. Had the developer named a design, it
+would have been the starting point, argued with in writing where it was wrong, and never
+silently replaced.
+
+The plan named slice 1's riskiest unknown (sign-in inside the iPhone home-screen app,
+tried on day one with a throwaway page) and the one thing that must never break, in the
+user's words: "A book I add is never lost...". The board showed five cards, two of them
+waiting on the developer.
+
+### 3. The critic catches what the architect got wrong
+
+The architect had justified React partly with "the developer knows React". The developer
+never said so. The critic blocked it, quoting the developer back: "I don't know how it
+should be built". Both decisions were fixed before they were accepted.
+
+The critic also refused to count "I approve" as a review: you argue with at least two
+decisions before any feature code. So Claude asked two real questions, a backup button
+now or later, and React or something plainer.
+
+> Yes, put the export button in the first version. I'd hate to lose my list.
+
+When Claude tried to merge and the permission check refused, it said: "I didn't try to
+get around it." It merged once the developer said yes. Phase 0: four messages, about 33
+minutes, $8.95, including the scaffold and the critic's review.
+
+### 4. The must-not-break test is shown failing first
+
+Before slice 1's build counts, the tester plants a bug and shows the test catch it. Here
+the bug saved a book moved to Finished as "want to read". The tester's note records:
+
+```text
+With the bug: Test Files 1 failed (1) / Tests 2 failed (2)
+```
+
+Without the bug, both tests passed. The critic reran it to confirm. The planted bug is
+never committed.
+
+### 5. An hour on its own
+
+```text
+/autonomous 1h build slice 1
+```
+
+Claude filed slice 1's cards on the board and took them in order: the spec and the
+design, the build and the tests, then the critic, security and ops. Security found a
+title padded with spaces that slipped past the 200-character cap, and it was fixed. Small
+choices were made by default and logged for the developer to keep or lift.
+
+It parked what was the developer's: who owns the Firebase project ("which account owns it
+is your call") and the deploy ("you still approve the deploy"). It merged nothing, spent
+nothing and published nothing. It stopped after 37 minutes, with one report ending:
+
+```text
+To continue: /autonomous continue 2h
+```
+
+It left 35 tests of the database's access rules, 18 unit tests and 12 browser tests at
+phone and laptop size, all passing against local emulators. $11.27. The report also named
+its two misses: the pull request was about 4,100 lines and "needs splitting", and nobody
+had yet used the app as a real user on the real services. That step is still yours.
+
+## What goes wrong, and what Majles does
+
+| Without it | With Majles |
+| --- | --- |
+| The agent guesses what you meant. | Two rounds: every guess shown and tagged, one yes before anything is written. |
+| The reasons live in a chat. | Your words, verbatim and dated. Each hard-to-reverse choice is a decision record with the options it rejected, rendered as one page. |
+| A limit the agent made up reads like yours. | It is registered as an assumption, for you to keep or lift. |
+| "Done" means tests passed on a fake. | Done means the gate passed on the pull request, real calls, and someone used it as the user would. The must-not-break test fails on a planted bug first. |
+| Two sessions take the same task. | One board every session and agent shares, on your machine. |
+| Left alone, it does what you can't undo. | A stop list: no deleting, publishing, spending, reading secrets, or merging without green CI. |
+
+## Type this
+
+| Type this | Where | What it does |
+| --- | --- | --- |
+| "set up this project" | Claude Code, in a new project | Two rounds of questions, one summary, one yes. Then the repo, the board and the first commit. |
+| "a week" or "a month" | Your answer to round 1's pace question | A week (the default): short research, at most two decisions, a light first slice that ships within the week. A month: deep research, three decisions, a full first slice. |
+| "run the architect on the Phase 0 brief in CLAUDE.md" | Claude Code, a new session after setup | [Phase 0](#start-phase-0): the deployment model, the stack and data, the plan, the critic. |
+| `/autonomous 4h <goal>` | Claude Code | Works from the board until the deadline, never touches the stop list, ends with one report. The goal is optional. Or say "be autonomous for 4 hours". |
+| `/autonomous continue 2h` | Claude Code, after a run | Keeps going with the same goal. |
+| `majles board` | Terminal, in the project | Checks what the board needs and turns it on. |
+| `majles sync` | Terminal, after upgrading `majles` | Previews the template's updates. `--apply` writes them. |
+
+Every command is in [Commands](#commands).
+
+## What it costs, and how long it takes
+
+Majles is free and open source. The `majles` command makes no network calls of its own
+and sends nothing anywhere: there is no telemetry. The agents run in your Claude Code
+session, so they use your Claude plan, not a separate bill.
+
+To give a sense of size, here is what the run above used, at API list price. On a
+subscription plan, it is that much of the plan's usage.
+
+| Step | Your messages | Time | At list price |
+| --- | --- | --- | --- |
+| Setup | 3 | about 3 minutes | $1.10 |
+| Phase 0, at a week, with the scaffold and the critic | 4 | about 33 minutes | $8.95 |
+| `/autonomous 1h build slice 1` | 1 | 37 minutes | $11.27 |
+
+A longer run, a clinic booking app with the full Phase 0 that a month now gets, used about
+$28 for Phase 0.
+
+Autonomous mode spends fastest, about $11 for 37 minutes here, so weigh that before
+typing `4h`. The heavy agents are the Opus ones and the 100x-engineer, which runs rarely,
+before a release. On a smaller plan, move those to Sonnet: change the agent's `model:`
+line, which makes that file yours (`majles detach`).
+
+## Who it's for
+
+**If you don't write code.** The run above is you. Claude writes to you in plain words:
+the answer first, few questions, each with a default so a one-word reply works. You
+answer what is yours to decide, and everything else is a default you can lift later. You
+still need a terminal to install the tools, and the calls that cost money or can't be
+undone (accounts, deploys, spending) stay yours.
+
+**If you write code.** Tell round 1 how you want it built. The architect starts from your
+design, argues with it in writing where it is wrong, and builds it as given if you insist,
+with the risk recorded. You get decision records with their rejected options, pull
+requests under about 1,000 lines, a guard that keeps `main` for merged pull requests, and
+CI that runs only on ready ones.
+
+**Not for a one-off script.** Setup and Phase 0 used about $10 here before any feature
+code. Majles is built for a project you will keep building.
+
+---
+
+## Reference
+
+### Requirements
+
+Python 3.10 or later, Git, [Claude Code](https://docs.claude.com/en/docs/claude-code),
+and the GitHub CLI (`gh`), signed in. Setup uses `gh` to create a private GitHub repo for
+the project.
+
+For [the board](#the-board), one of Majles's core features, you also need Beads (`bd`),
+Node 22 or later, and the board view, beads-ui. Setup checks for them, and if any is
+missing it stops and asks you whether to install it now.
+
+`majles --version` confirms the install is on your path.
+
+### Creating a project
 
 ```bash
 majles new my-idea
@@ -46,73 +216,50 @@ Created ~/code/my-idea from Majles @0.1.0.
 Next: cd ~/code/my-idea && claude, then say "set up this project".
 ```
 
-A project's name is lowercase letters and digits, with single hyphens between
-words; `majles new` refuses anything else before it writes a file.
+A project's name is lowercase letters and digits, with single hyphens between words;
+`majles new` refuses anything else before it writes a file.
 
 The folder holds the agents, the rules, the `docs/` folders and a setup guide,
-`SETUP.md`. `.majles.json` records what was copied. It is not a git repo yet;
-setup makes it one.
+`SETUP.md`. `.majles.json` records what was copied. It is not a git repo yet; setup makes
+it one. The more your first message says about the idea, the fewer questions follow.
 
-### 3. Give Claude the first prompt
-
-```bash
-cd my-idea
-claude
-```
-
-Say **"set up this project"**, then describe the idea in a few sentences. For
-example:
-
-> Set up this project. It is a small web app where a running club posts its
-> weekly routes and members say whether they are coming. English only. No
-> payments and no AI features. I want it working for my own club first.
-
-The more the description says, the fewer questions follow.
-
-### 4. Answer five short rounds of questions
+### What setup does
 
 Claude follows `SETUP.md`, in order:
 
-1. It interviews you in **five short rounds**, each headed "Round N of 5":
-   - **the idea:** what it is, who it is for, why it should exist, its name;
-   - **the product:** the one thing a user does, what the first version must
-     do, what is out of scope, the number that says it is working;
-   - **the limits:** what must never be compromised, your team, budget and
-     timeline, whether it involves minors, payments, or health or financial
-     data, and the hardest technical question;
-   - **the shape:** languages, whether it has a screen, content or an AI
-     model, anything already made, and whether you want the board;
-   - **the setup facts:** the repo name and the GitHub account that owns it.
-
-   Each round first shows what Claude already understood from your
-   description, for you to correct, then asks at most four questions, as
-   choices where the answers are obvious. It does not ask what you already
-   said. It asks a follow-up only when an answer is too vague to check, when
-   two answers contradict, or when a wrong guess would be costly, and it says
-   which. Then it shows one summary, and writes nothing until you confirm it.
-2. It writes your own words, quoted and dated, in `docs/direction.md`. A rule
-   Claude drafted for you is marked "drafted", and never becomes a gate without
-   your yes.
+1. **It interviews you in two rounds.** Round 1 shows what it understood of the idea and
+   the product, one line each, tagged [you], [working assumption] or [default]. It asks
+   at most four questions: always the pace (a week or a month, a week by default) and
+   whether you already know how it should be built, plus at most two more, the guesses
+   that would most change the plan. It never asks what you already said. It asks a
+   follow-up only when an answer is too vague to check, when two answers contradict, or
+   when a wrong guess would be costly, and it says which. The GitHub account, the commit
+   address and the repo name are read from your machine, never asked, and a work account
+   is never taken as the default. Round 2 is one summary of everything, in plain words,
+   ending with the account lines, and one yes. Nothing is written until you give it. If
+   you skip the questions, you still get the summary and its yes.
+2. It writes your own words, quoted and dated, in `docs/direction.md`. A rule Claude
+   drafted for you is marked "drafted", and never becomes a gate without your yes. Your
+   pace and your design go in `CLAUDE.md` as **Pace.** and **The developer's design.**,
+   for the architect to read. A project without a **Pace.** line is read as a week.
 3. It turns [modules](#modules) on or off to match your answers.
-4. It runs `git init`, creates a private GitHub repo with `gh`, and turns on a
-   git hook that refuses pushes to `main`.
-5. It sets up [the board](#the-board). If `bd`, Node 22 or the board view is
-   missing, it stops, tells you what is missing and why it matters, gives you
-   the install commands, and asks: install now, or go on without the board for
-   now. It never decides that for you.
-6. It renders the decision log and a status page as HTML. Where your session
-   can publish claude.ai Artifacts, it publishes each as one, a private page
-   you can open on your phone. Where it cannot, it keeps them as files,
-   `docs/status/decisions.html` and `docs/status/status.html`, which git
-   ignores; open them in a browser.
-7. It deletes `SETUP.md`, makes the first commit, and pushes it. That is the
-   only push straight to `main`. Everything after goes through a branch and a
-   pull request.
+4. It runs `git init`, creates a private GitHub repo with `gh`, and turns on a git hook
+   that refuses pushes to `main`.
+5. It sets up [the board](#the-board). If `bd`, Node 22 or the board view is missing, it
+   stops, tells you what is missing and why it matters, gives you the install commands,
+   and asks: install now, or go on without the board for now. It never decides that for
+   you.
+6. It renders the decision log and a status page as HTML. Where your session can publish
+   claude.ai Artifacts, it publishes each as one, a private page you can open on your
+   phone. Where it cannot, it keeps them as files, `docs/status/decisions.html` and
+   `docs/status/status.html`, which git ignores; open them in a browser.
+7. It deletes `SETUP.md`, makes the first commit, and pushes it. That is the only push
+   straight to `main`. Everything after goes through a branch and a pull request.
 
-At the end it asks you to start a new Claude Code session, so the agents, the
-rules and the session-start hook load.
+At the end it asks you to start a new Claude Code session, so the agents, the rules and
+the session-start hook load.
 
-### 5. Start Phase 0
+### Start Phase 0
 
 In the new session, say:
 
@@ -120,20 +267,49 @@ In the new session, say:
 
 What happens next:
 
-- The architect writes research requests in `docs/research/` first: the stack
-  and hosting, the hardest technical question you named, and how the data model
-  can grow. Then it stops and hands back.
-- Claude, in your session, puts the architect's questions to you, then runs a
-  researcher on each request and saves each reply, unedited, as `findings.md`.
-- The architect writes a `decision.md` for each research task, then two
-  architecture decisions (the stack and the core data model), a phase plan cut
-  into slices a user could try, `docs/open-questions.md`, and only the
-  scaffolding the stack needs. No feature code.
-- The critic reviews it. Then it is your turn: argue with at least two of the
-  decisions before any feature code is written.
+- The architect's first decision is the deployment model: where the product runs, who
+  runs it, how it ships and is updated, what it costs a month, and how it is backed up.
+  The stack and the core data model follow from it.
+- It reads **The developer's design.** in `CLAUDE.md`. A design you gave is its starting
+  point, argued with in writing where it is wrong, never silently replaced or ignored.
+  With none, it decides the design and explains it in plain words.
+- **Pace.** sets the depth. At a week: Shallow research, at most one request unless the
+  riskiest unknown needs more, and at most two decisions. At a month: Deep research on
+  the deployment model and the hardest part to build, and three decisions (the
+  deployment model, the stack, the core data model).
+- The architect writes its research requests in `docs/research/` and hands back. Claude,
+  in your session, puts the architect's questions to you, runs a researcher on each
+  request and saves each reply, unedited, as `findings.md`. The research requests are
+  what drive Phase 0's cost.
+- It writes a `decision.md` for each research task, the decisions, a phase plan cut into
+  slices a user could try, `docs/open-questions.md`, and only the scaffolding the stack
+  needs. No feature code. The plan names slice 1's riskiest unknown and the one thing
+  that must not break, in the user's words. The tester shows that test failing on a
+  planted bug, then passing, before slice 1's build counts.
+- The critic reviews it. Then it is your turn: argue with at least two of the decisions
+  before any feature code is written.
 
-Each later phase is one slice, end to end. The **Next:** line in `CLAUDE.md`
-always says what comes next.
+Each later phase is one slice, end to end. At a week, slice 1 is light (one spec, the
+designer once, the critic once) and names what it leaves for slice 2. The **Next:** line
+in `CLAUDE.md` always says what comes next.
+
+### Autonomous mode
+
+`/autonomous 4h <goal>` (or "be autonomous for 4 hours") hands Claude a block of time.
+It writes the deadline, the goal and the starting commit to `.majles/autonomy.json`,
+which git ignores, and says once what it will and will not do. Then it takes ready work
+from the board, skipping anything that waits on you, decides instead of asking, and logs
+every call where you will see it. It starts nothing new after the deadline.
+
+The stop list is always yours: deleting anything the run did not make, force-pushing,
+publishing or making anything public, spending money, reading secrets, merging unless CI
+is green on that pull request, closing a slice gate, approving the phase plan, and
+anything your rules say needs your yes. When the next step needs one, it parks that item
+with a note and moves on. You get one report at the end, and the continue phrase. The
+detail is in `.claude/rules/autonomy.md` and [MAINTAINING.md](MAINTAINING.md).
+
+To leave it truly unattended, run the session in a permission mode that does not stop to
+ask before each tool call. In manual mode, a permission prompt waits for you.
 
 ### Where decisions land
 
@@ -146,19 +322,18 @@ always says what comes next.
 | Choices made from research, beside the request and findings | `docs/research/<task>/decision.md` |
 | How the team works | `.claude/rules/` |
 | The critic's reviews | `docs/reviews/` |
-| The phase, the status and the next step | `CLAUDE.md` |
+| The phase, the pace, the status and the next step | `CLAUDE.md` |
 
 `python3 tools/render_decisions.py <out.html>` renders them as one page.
 
 ### What we assumed for you
 
-Agents set limits as they work: "never", "must", "only", "at most". A limit you
-did not state is an assumption, and it is never written down as if it were
-yours. The agent registers it first in `docs/assumptions.md`, as `A-1`, `A-2`
-and so on: the limit, why, who assumed it and when, what it costs you, every
-place it is enforced, and how to lift it. Every limit in a rule, ADR, spec, test
-or gate then cites either your words (`d-N`) or its `A-N`, and every agent's
-report ends with the assumptions it added.
+Agents set limits as they work: "never", "must", "only", "at most". A limit you did not
+state is an assumption, and it is never written down as if it were yours. The agent
+registers it first in `docs/assumptions.md`, as `A-1`, `A-2` and so on: the limit, why,
+who assumed it and when, what it costs you, every place it is enforced, and how to lift
+it. Every limit in a rule, ADR, spec, test or gate then cites either your words (`d-N`)
+or its `A-N`, and every agent's report ends with the assumptions it added.
 
 Each session opens with the ones you have not answered, with their age:
 
@@ -168,16 +343,16 @@ Each session opens with the ones you have not answered, with their age:
 List them: majles assumptions
 ```
 
-Claude brings them to you two at a time. Keep one, and it is marked
-`confirmed`. Lift one, and every place that enforced it goes in the same pull
-request. `majles lint` reports a limit that cites no source (`--strict` fails on
-it), and both rendered pages show the list.
+Claude brings them to you by name, not by number, one question at a time, with keeping
+as the default. Keep one, and it is marked `confirmed`. Lift one, and every place that
+enforced it goes in the same pull request. `majles lint` reports a limit that cites no
+source (`--strict` fails on it), and both rendered pages show the list.
 
 ### The board
 
-The board is one of Majles's core features. It is one queue of work that every
-session and agent shares, with a page on your machine that shows who has what
-and what blocks what. It runs on your machine only, and costs nothing.
+The board is one of Majles's core features. It is one queue of work that every session
+and agent shares, with a page on your machine that shows who has what and what blocks
+what. It runs on your machine only, and costs nothing.
 
 It needs three things, all open source:
 
@@ -187,62 +362,60 @@ It needs three things, all open source:
 | Node 22 or later | The board view runs on it | macOS: `brew install node`. Linux: your package manager, if it has 22 or later. Either: [nodejs.org/en/download](https://nodejs.org/en/download) |
 | beads-ui (`bdui`) | The board view | `npm i -g beads-ui` |
 
-Without Homebrew or Node, setup can install `bd` as the release binary instead,
-checked against the release's checksums.
+Without Homebrew or Node, setup can install `bd` as the release binary instead, checked
+against the release's checksums.
 
-> **Without the board,** sessions and agents cannot see each other's work: two
-> of them can take the same task, and a new session has to piece together what
-> is in flight from git history. You also lose the one page that shows it all.
-> Without Node or beads-ui, the queue still works but you have no page to see
-> it on.
+> **Without the board,** sessions and agents cannot see each other's work: two of them
+> can take the same task, and a new session has to piece together what is in flight
+> from git history. You also lose the one page that shows it all. Without Node or
+> beads-ui, the queue still works but you have no page to see it on.
 
-If something is missing, setup asks before it goes on without it. While the
-board is off, every new session opens with one line that says so, for example:
+If something is missing, setup asks before it goes on without it. While the board is
+off, every new session opens with one line that says so, for example:
 
 ```text
 The board is off: bd is not installed. Turn it on: majles board
 ```
 
-Install what is missing, then run `majles board`. It lists what is present and
-what is still missing, with the install commands for macOS or Linux, and turns
-the `beads` module back on once `bd` is there. The session line goes away once
-the board works.
+Install what is missing, then run `majles board`. It lists what is present and what is
+still missing, with the install commands for macOS or Linux, and turns the `beads`
+module back on once `bd` is there. The session line goes away once the board works.
 
 If you go without the board on purpose, saying no in setup or running
-`majles board --off` records that choice, with the date, in `.majles.json`. The
-line then shows once a week instead of every session, and `majles board` still
-turns the board on any time.
+`majles board --off` records that choice, with the date, in `.majles.json`. The line
+then shows once a week instead of every session, and `majles board` still turns the
+board on any time.
 
-## What you get
+### The team and the rules
 
 **The team.** Ten agents in `.claude/agents/`, each with one job:
 
 | Agent | Job | Model |
 |---|---|---|
-| architect | Stack, data model, structure; writes the ADRs | Opus |
+| architect | The deployment model, stack, data model, structure; writes the ADRs | Opus |
 | product | What each flow does, what is in scope, acceptance criteria | Opus |
 | designer | The design system and every interface (ui module) | Opus |
 | builder | Writes the code and its unit tests, from specs and ADRs | Opus |
-| tester | Acceptance and end-to-end tests from the specs | Sonnet |
+| tester | Acceptance and end-to-end tests from the specs, and the must-not-break test | Sonnet |
 | critic | Adversarial review at every phase gate | Opus |
 | security | The threat model; reviews changes to auth, data, secrets | Opus |
 | ops | Deployment, CI, monitoring, backups, runbooks | Sonnet |
 | researcher | Answers research requests at a set depth, with sources | Sonnet |
 | 100x-engineer | Whole-codebase review before a release; writes the builder's specs | Opus |
 
-**The rules.** Short working rules in `.claude/rules/`, each with the reason it
-exists: research only what blocks the next step; record each decision in
-exactly one place; keep pull requests reviewable; never call work done until
-someone has used it as the user would; a limit you did not set is registered as
-an assumption, for you to keep or lift.
+**The rules.** Short working rules in `.claude/rules/`, each with the reason it exists:
+research only what blocks the next step; record each decision in exactly one place; keep
+pull requests reviewable; never call work done until someone has used it as the user
+would; a limit you did not set is registered as an assumption, for you to keep or lift;
+write to you in plain words, the answer first.
 
-You stay the decision-maker. An agent that hits a choice it cannot settle from
-the project's own documents asks you.
+You stay the decision-maker. An agent that hits a choice it cannot settle from the
+project's own documents asks you.
 
-## Modules
+### Modules
 
-New projects start with `ui` and `beads` on. Setup changes them from your
-answers, or you can later: `majles enable <module>`, `majles disable <module>`.
+New projects start with `ui` and `beads` on. Setup changes them from your answers, or you
+can later: `majles enable <module>`, `majles disable <module>`.
 
 | Module | For |
 | --- | --- |
@@ -253,19 +426,18 @@ answers, or you can later: `majles enable <module>`, `majles disable <module>`.
 | `ai` | Products that call a model at runtime: an ai agent, its rule, and evals. |
 | `legal` | Minors, payments, health or financial data, or regulated clients. |
 
-## Keeping it current
+### Keeping it current
 
 Majles records what each project received, and splits the files in two:
 
-- **Shared** files (the agents, most rules, the docs READMEs, the renderers)
-  belong to Majles. When a newer Majles changes them, your next session opens
-  with a one-line notice.
+- **Shared** files (the agents, most rules, the docs READMEs, the renderers, the
+  `/autonomous` skill) belong to Majles. When a newer Majles changes them, your next
+  session opens with a one-line notice.
 - **Owned** files (`CLAUDE.md`, `README.md`, your settings and constraints, and
   everything you create) belong to the project. Sync never touches them.
 
-The notice compares your project with the `majles` installed on your
-machine. Majles never checks PyPI by itself, so a new release shows up only
-after you upgrade it:
+The notice compares your project with the `majles` installed on your machine. Majles
+never checks PyPI by itself, so a new release shows up only after you upgrade it:
 
 ```bash
 pipx upgrade majles    # or: uv tool upgrade majles
@@ -278,12 +450,11 @@ majles sync            # preview: what changes, with line counts
 majles sync --apply    # write it; review with git diff, commit on a branch
 ```
 
-If you edited a shared file, sync calls it a conflict and leaves it alone
-while the rest updates. Take Majles's version with `--take <path>`, or keep
-yours for good with `majles detach <path>`. Each release's changes are in
-[CHANGELOG.md](CHANGELOG.md).
+If you edited a shared file, sync calls it a conflict and leaves it alone while the rest
+updates. Take Majles's version with `--take <path>`, or keep yours for good with
+`majles detach <path>`. Each release's changes are in [CHANGELOG.md](CHANGELOG.md).
 
-## An existing project
+### An existing project
 
 ```bash
 cd my-existing-project
@@ -291,18 +462,17 @@ majles adopt --modules core,ui,i18n           # dry run: lists every file it add
 majles adopt --modules core,ui,i18n --apply
 ```
 
-`adopt` sets every shared file to the Majles version, so move anything
-project-specific out of the files the dry run marks `update` first. It never
-overwrites a file the project owns. The dry run also lists what your own
-`.gitignore` and `README.md` lack. Your `CLAUDE.md` stays, with the template
-beside it as `CLAUDE.majles.md` for setup to merge. Without `--modules` it uses
-`core,ui,beads`. Then open Claude Code and say "set up this project from
-SETUP.md".
+`adopt` sets every shared file to the Majles version, so move anything project-specific
+out of the files the dry run marks `update` first. It never overwrites a file the
+project owns. The dry run also lists what your own `.gitignore` and `README.md` lack.
+Your `CLAUDE.md` stays, with the template beside it as `CLAUDE.majles.md` for setup to
+merge. Without `--modules` it uses `core,ui,beads`. Then open Claude Code and say "set up
+this project from SETUP.md".
 
-A project made under one of Majles's earlier names moves over with
-`majles migrate`, then `majles sync --apply`, on a branch.
+A project made under one of Majles's earlier names moves over with `majles migrate`,
+then `majles sync --apply`, on a branch.
 
-## Commands
+### Commands
 
 ```text
 majles new <slug>             create a project in the current directory
@@ -322,33 +492,23 @@ majles adopt                  bring an existing project in
 majles migrate                move a project made under an earlier name onto Majles
 ```
 
-Commands that act on one project use the current directory, or take its path
-as a last argument. The root, where `new` creates projects and `--all` and
-`research-find` look, is `--root <dir>`, else `$MAJLES_ROOT`, else the current
-directory. `majles --version` prints the version.
+Commands that act on one project use the current directory, or take its path as a last
+argument. The root, where `new` creates projects and `--all` and `research-find` look,
+is `--root <dir>`, else `$MAJLES_ROOT`, else the current directory. `majles --version`
+prints the version.
 
-## What it costs
+### Secrets
 
-Majles is free. The agents run in your Claude Code session, so they use your
-Claude plan. The `majles` command makes no network calls of its own and sends
-nothing anywhere: there is no telemetry. The heavy agents are the Opus ones and
-the 100x-engineer, which runs rarely, before a release. On a smaller plan, move
-those to Sonnet: change the agent's `model:` line, which makes that file yours
-(`majles detach`).
-
-## Secrets
-
-A project's `.claude/settings.json` denies Claude's Read tool on `.env` files,
-`*.pem` and `*.key` files and service-account JSON. A deny rule cannot stop a
-shell command, a script or a test from reading the same file. Past the Read
-tool, the guard is the rule that only your main session reads secrets, and a
-rule is an instruction, not a lock. Keep real secrets out of the project folder
-where you can.
+A project's `.claude/settings.json` denies Claude's Read tool on `.env` files, `*.pem`
+and `*.key` files and service-account JSON. A deny rule cannot stop a shell command, a
+script or a test from reading the same file. Past the Read tool, the guard is the rule
+that only your main session reads secrets, and a rule is an instruction, not a lock.
+Keep real secrets out of the project folder where you can.
 
 ## Contributing
 
-Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md)
-first; the maintainer guide is [MAINTAINING.md](MAINTAINING.md).
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; the
+maintainer guide is [MAINTAINING.md](MAINTAINING.md).
 
 If Majles saves you time, you can [sponsor the project](https://github.com/sponsors/ashaherb).
 

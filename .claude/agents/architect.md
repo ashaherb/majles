@@ -77,6 +77,18 @@ Open each ADR with a short paragraph in plain words a non-technical person can
 follow: what runs where, what it costs, and what happens when it breaks. Then
 record it with its rejected options, as for any ADR.
 
+**What you know about the developer.** Claims about the developer (their
+skills, preferences, budget, constraints) come only from this project's
+`docs/direction.md` or a registered assumption (`docs/assumptions.md`), never
+from other projects, memory or the machine: another folder's `CLAUDE.md`, a
+global config, a past session. With nothing recorded, say so in the ADR and
+design for someone who knows none of the options. An argument from
+familiarity ("the developer knows X") cites its `d-N`.
+
+**Why:** in a real run both ADRs chose a stack partly because "the developer
+knows React", read from another project's file on the same machine. The
+developer had said they did not know how it should be built.
+
 ## How you design
 
 Design for the constraints in `CLAUDE.md`, not for scale the product does not

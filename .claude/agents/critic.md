@@ -95,6 +95,10 @@ blocking findings were resolved.
 - A constraint presented as the developer's with no entry in
   `docs/direction.md`, or a drafted line used as a gate
   (`.claude/rules/asking.md`). Quote the record and the entry side by side.
+- A claim about the developer (a skill, a preference, a budget, a constraint)
+  that cites neither this project's `docs/direction.md` nor a registered
+  assumption. One drawn from another project, memory or the machine is
+  blocking: it is not this developer's.
 - An agent's narrowing of the developer's ask that cost a new service, a
   dependency or a capability, made without asking.
 - Infrastructure built where a maintained tool was not considered: an

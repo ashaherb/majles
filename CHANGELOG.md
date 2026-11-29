@@ -5,6 +5,16 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it.
 
 ## Unreleased
 
+- **Fixes from a real run.** Autonomous mode now splits its goal into pull requests of
+  under about 1,000 added lines before it starts, and ends with a four-part report (done,
+  decided for you, parked, next) with a word budget for each. A skipped CI check no longer
+  counts as green. The CI starter in `ops/README.md` no longer ignores docs paths: a
+  docs-only pull request gets a check that passes in seconds, so it can merge; a `ci.yml`
+  your ops agent already wrote is yours and is not changed. The architect takes facts about
+  you only from your project's `docs/direction.md`, never from other projects on your
+  machine, and the critic checks it. `git.md` retargets stacked pull requests before their
+  base branch is deleted. Changes `autonomy.md`, the `/autonomous` skill, `git.md`,
+  `architect.md`, `critic.md`, `ops.md` and `ops/README.md`.
 - **Setup interviews in two rounds, not five.** `SETUP.md` (in a project not yet set up)
   shows what it understood of the idea and the product, and asks at most four
   questions, always the pace (something real you can use in about a week, or a fuller

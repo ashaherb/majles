@@ -29,7 +29,11 @@ ready to merge, not on every push (`.claude/rules/git.md`). The workflow:
 - triggers on `pull_request` (`opened`, `reopened`, `ready_for_review` and
   `synchronize`) and `workflow_dispatch`, never on `push`, and skips draft
   pull requests in the job's `if`, so a draft costs nothing;
-- skips changes to documentation only (`paths-ignore`);
+- runs on every ready pull request, a docs-only one too, so each gets a check
+  that can pass: a first step finds whether code changed, and for docs only
+  the later steps skip and the check passes in seconds. Never filter the
+  trigger by path (`paths`, `paths-ignore`): a skipped workflow reports no
+  check, and a pull request waiting on green CI never merges;
 - cancels a run when a newer one starts on the same branch (`concurrency`);
 - is one job: each job pays its own setup, and its own rounding up to the
   minute, so the services start and the dependencies install once;

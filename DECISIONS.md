@@ -471,3 +471,47 @@ pointers, and `SETUP.md`'s messages free of an assumption number shown without w
 
 **Still open:** whether a hook or lint check can catch a bare id in a message, rather than
 the rule alone.
+
+## 22. A real run's five slips are fixed where each one lives
+
+Problem. A run on a fresh project, by a developer who said they did not know how it should
+be built, found five slips in the template. The autonomous mode built a whole slice on one
+branch, a pull request of +4,111 lines against `git.md`'s limit of about 1,000, because only
+the main session splits work and nobody was there to do it. Its end report ran 478 words
+against a cap of 300. The CI ops writes from `ops/README.md` ignored docs paths, so a
+docs-only pull request got no check at all, and under the stop list's "merge only on green
+CI" it could never merge; Phase 0's whole record was such a pull request. The architect
+justified the stack with "the developer knows React", read from another project's file on
+the same machine. And `gh pr merge --squash --delete-branch` on the base of a stacked pull
+request closed the child, which needed a new pull request and another CI run.
+
+Choice. Each fix goes where the slip came from. The autonomy rule and the `/autonomous`
+skill split the goal into pull requests before any work starts (per card, per module, or
+tests apart from code), open them in order, and never let a branch grow past the limit. The
+report has four parts (done, decided for you, parked, next) under the plain-words rule, and
+the skill gives a word budget to each, 285 in all, with "count the words before sending".
+The stop list now says a check that was skipped or never ran is not green. For CI, the
+starter block in `ops/README.md` drops `paths-ignore`: one job always runs on a ready pull
+request, and its first step finds whether anything outside `docs/`, `plan/` and `*.md`
+changed; for docs only the later steps skip and the check passes in seconds. A diff that
+fails (no base to compare) fails the check rather than skipping the tests. The ops agent
+says never to filter the trigger by path. This was chosen over keeping `paths-ignore` and
+teaching the autonomy rule when a docs-only pull request may merge without a check: that
+puts a judgement on "CI skips this by design" into an unattended mode, while a check that
+always reports keeps "green" meaning one thing. It costs one billed minute per docs-only
+pull request, and keeps one job, so a code change pays no extra setup. The architect takes
+claims about the developer (skills, preferences, budget, constraints) only from this
+project's `docs/direction.md` or a registered assumption, never from other projects,
+memory or the machine, and the critic treats one drawn from elsewhere as blocking.
+`git.md` retargets every open pull request based on a branch to `main` before merging it
+with `--delete-branch`, or merges without deleting until they are retargeted.
+
+**Consequence:** a project's existing `ci.yml` is ops' own file and does not change on
+sync; its ops agent reads the new instruction, and a project that wants docs-only pull
+requests merged has ops rewrite the trigger. The autonomy rule is at about 4.9 KB, close to
+the 5 KB limit, so the report's detail lives in the skill. Tests check the split, the
+report's shape and budgets, the skipped-check line, the architect's and critic's lines, the
+retarget line, and run the CI scope step against a scratch repository.
+
+**Still open:** whether the autonomous mode's main session needs its own call cap, as
+`tokens.md` gives agents (the run took 45 tool turns and $11.27 for 37 minutes).

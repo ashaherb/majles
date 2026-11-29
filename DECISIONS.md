@@ -335,3 +335,33 @@ create`.
 **Still open:** whether Phase 0 needs a lighter path for a developer who asked for
 defaults. Opening it cost about $7 in the same run; the README and setup's last step now
 say so, and agent behaviour is unchanged.
+
+## 20. "Autonomous for N hours" is a named mode, with a deadline and a stop list
+
+Problem. Developers already hand a session a block of time in chat ("be autonomous for 4
+hours"), but nothing defined what that means: no clock, no rule for deciding without
+asking, nothing that said what stays theirs, and no report at the end. In a trial without
+a terminal, a turn that ended with a builder in the background cut the builder off; a
+session asked not to reply until done worked unattended for 14 minutes and finished.
+
+Choice. A shared rule, `.claude/rules/autonomy.md`, and a project skill,
+`.claude/skills/autonomous/SKILL.md`, so `/autonomous 4h <goal>` starts it. It writes a
+git-ignored state file (`.majles/autonomy.json`: deadline, goal, start commit), takes
+work from the board, decides by default and logs each call where the developer sees it,
+keeps the turn alive while background work runs, and ends with one report and a continue
+phrase. A stop list stays the developer's: deleting what the run did not make,
+force-pushing, publishing, spending money, reading secrets, merging without the gate, and
+anything the project's rules reserve. The command is a skill rather than a
+`.claude/commands/` file because Claude Code's skills page says commands were merged into
+skills and recommends skills for new work; the skill sets `disable-model-invocation` so
+only the developer starts it. A scheduled nudge (`/goal`, `/loop`) is optional and only
+mentioned; the mode must work without it.
+
+**Consequence:** the rule loads into every session and agent, so it stays short and the
+procedure lives in the skill. The template's `.gitignore` ignores `.majles/`; projects
+own their `.gitignore`, so the rule has the first run add the line where it is missing.
+A test keeps the files in the manifest, the stop list in the rule and the ignore line.
+
+**Still open:** whether a hook should enforce the deadline and the stop list, instead of
+the rule alone; and whether `/goal` or a Stop hook should be wired by default once tried
+in a real run.

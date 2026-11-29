@@ -1,0 +1,70 @@
+# Autonomous mode: on your own for N hours
+
+The developer can hand the main session a block of time: `/autonomous 4h <goal>`,
+or in words, "be autonomous for 4 hours". Only the main session runs the mode;
+the agents it briefs work as they always do.
+
+## Start
+
+1. Write `.majles/autonomy.json`: `started` and `deadline` (ISO 8601 with the
+   offset, from `date`), `goal` (the developer's words, or empty for "the
+   board"), and `start_commit` (`git rev-parse HEAD`). If `.gitignore` does not
+   cover `.majles/`, add it.
+2. Say once, in a few lines, what will happen (the goal, the deadline, where
+   the work comes from) and what will not (the stop list). Then start.
+
+## During
+
+- Take the next work from the board (`bd ready`), or from **Next:** in
+  `CLAUDE.md` where there is no board. Run independent lanes in parallel, each
+  agent on its own branch, and read only their reports (`tokens.md`).
+- Decide by default instead of asking. Every call is written where the
+  developer sees it: a limit as a registered assumption (`assumptions.md`), a
+  choice in the record `decisions.md` names for it. A question only the
+  developer can answer parks that item, not the session.
+- Before each new item, check `date` against the deadline. Past it, stop at a
+  coherent point: commit, push the branch, stop what you started.
+- Keep going until the deadline or until nothing is ready. Never end a turn
+  while an agent or a background command is still running: wait for it.
+
+**Why:** a session asked not to reply until the work was done kept working
+unattended for 14 minutes and finished it. In a trial without a terminal, the
+main turn ended with a builder still running in the background, and the
+builder was cut off mid-task.
+
+## The stop list: always the developer's
+
+Never done in this mode, whatever the goal says:
+
+- deleting anything this run did not make (a branch, a file, a repository,
+  data), force-pushing, or rewriting pushed history;
+- publishing or making anything public: a release, a package, a deploy, a
+  repository's visibility;
+- spending money, or any paid call the developer did not approve;
+- reading secrets or `.env` files;
+- merging to `main` without the project's gate passing;
+- anything the project's rules or `constraints.md` say needs the developer's yes.
+
+When the next step needs one, park the item with a note saying what it waits
+on (a comment on its card, or in the report), and move to the next.
+
+**Why:** nobody is there to say no. Each of these is costly or impossible to
+take back, so a wrong guess cannot be fixed by reading the report.
+
+## End
+
+At the deadline, or when nothing is ready, set `ended` in the state file and
+write one report under 300 words:
+
+- what got done, with links to the pull requests and commits;
+- what was decided for the developer to confirm or lift (each `A-N` and record since
+  `start_commit`);
+- what is parked, and what each item waits on;
+- what is next.
+
+Then the continue phrase: `/autonomous continue 2h`, or "continue for 2h".
+Continuing keeps the goal from the state file and writes a new start, deadline
+and `start_commit`.
+
+**Why:** one report is what gets read on return, and a call nobody can find
+is a call nobody can undo.

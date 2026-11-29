@@ -185,6 +185,51 @@ The setup procedure ships with every project as `SETUP.md` (its source is
 `template/SETUP.md`), so a project made from the installed package has it too. The
 template `CLAUDE.md` points a new session at it, and setup deletes it when done.
 
+## Autonomous mode
+
+When you want Claude to work on its own for a few hours, type this in the project's
+Claude Code session:
+
+```
+/autonomous 4h finish the sign-in slice
+```
+
+The goal is optional; without one, Claude takes whatever the board says is ready. You
+can also say it in words: "be autonomous for 4 hours". The mode is defined in
+`.claude/rules/autonomy.md`, and `/autonomous` is a project skill,
+`.claude/skills/autonomous/SKILL.md`.
+
+What it does. Claude writes the deadline, the goal and the commit it started from to
+`.majles/autonomy.json` (git ignores it), and says once what it will and will not do.
+Then it takes the next ready work from the board, runs independent pieces in parallel,
+and decides instead of asking you. Every call it makes is written where you will see it:
+a limit as an assumption in `docs/assumptions.md`, a choice in the decision record the
+rules name for it. It keeps going until the deadline or until nothing is ready, and it
+does not end its turn while an agent is still working in the background.
+
+What it never does. Delete anything it did not make in the run, force-push, publish or
+make anything public, spend money or make a paid call you did not approve, read secrets,
+merge to `main` without the project's gate passing, or do anything your rules say needs
+your yes. When the next step needs one of these, it parks that item with a note and moves
+on.
+
+At the end you get one short report: what got done, with links; what it decided for you
+to confirm or lift; what is parked and what each item waits on; and what is next. To keep
+going, type `/autonomous continue 2h`, or say "continue for 2h".
+
+To leave it truly unattended, run the session in a permission mode that does not stop to
+ask before each tool call (Claude Code's auto mode, or the permissions you are happy to
+allow). In manual mode a permission prompt waits for you. Two Claude Code features can
+keep a session taking turns, and the mode works without either: `/goal`, which starts
+another turn until a condition holds (the skill suggests
+`/goal the autonomous-mode end report has been posted`), and `/loop`, which sends a
+prompt on an interval while the session is open and idle. Both are described in Claude
+Code's documentation (skills, `/goal` and scheduled tasks); Majles does not test them.
+
+A project made before this mode gets the rule and the skill at its next `majles sync`.
+Its `.gitignore` belongs to the project, so the first run adds `.majles/` to it if the
+line is missing.
+
 ## What is in here
 
 ```
@@ -208,8 +253,9 @@ CHANGELOG.md              what changes in a project at each release
                           security, ops, researcher
 .claude/rules/            decisions, done, asking, assumptions, tokens,
                           code-organization, ownership, research, agents,
-                          working-style, git, majles (shared); constraints,
-                          git-account (template)
+                          working-style, git, majles, autonomy (shared);
+                          constraints, git-account (template)
+.claude/skills/           autonomous: the `/autonomous` command (shared)
 .claude/settings.json     template: the fallback model, the read-deny for secret
                           files, and the update-notice hook
 docs/                     adr, specs, reviews, security, research and status, each

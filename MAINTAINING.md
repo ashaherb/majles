@@ -26,9 +26,11 @@ slug or the path's last part, must be lowercase letters and digits with single
 hyphens between words; `new` refuses anything else before it writes a file.
 
 Then say **"set up this project"** and describe it, in as much or as little
-detail as you have. Claude shows what it understood from what you said, asks
-for the rest in five short rounds, confirms one summary with you, and does the
-setup below.
+detail as you have. Claude shows what it understood from what you said and
+asks at most four questions, always including the pace (a week or a month) and
+whether you already know how it should be built. Then it confirms one summary
+with you, with the account facts it read from your machine, and does the setup
+below.
 
 `majles new` copies only what a project ships with. This file, `majles/`
 and `optional/` stay here. It also writes `.majles.json`, which records what
@@ -212,9 +214,11 @@ minutes past it.
 What it never does. Delete anything it did not make in the run, force-push, publish or
 make anything public, spend money or make a paid call you did not approve, or read
 secrets. It merges a pull request only when CI on that pull request is green, never on
-a local gate it ran itself, and with CI off it merges nothing. It never closes a slice
-gate, approves the phase plan, accepts an ADR that limits what the user gets, narrows
-what you asked for at the cost of a capability, a service, a dependency or money, or
+a local gate it ran itself, and with CI off it merges nothing. It marks the pull request
+ready when the work is done, then waits once for CI (`gh pr checks <n> --watch`). It never closes a slice
+gate, approves the phase plan, accepts an ADR that limits what the user gets, settles
+anything `asking.md` says to ask you about (an instruction with two readings, a narrowing
+that costs a capability, a service, a dependency or money, or a "this is not useful"), or
 does anything else your rules say needs your yes. When the next step needs one of these,
 it parks that item with a note and moves on.
 

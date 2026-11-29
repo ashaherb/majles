@@ -51,11 +51,15 @@ Never done in this mode, whatever the goal says:
 - reading secrets or `.env` files;
 - merging a pull request whose CI is not green on that pull request. A local
   gate the run ran itself never counts; where the project has CI off, the run
-  merges nothing and parks the pull request;
+  merges nothing and parks the pull request. When the unit of work is done,
+  mark the pull request ready (`git.md`), then wait once for CI with a blocking
+  call (`gh pr checks <n> --watch`), never by polling;
 - closing or passing a slice gate, approving the phase plan, or accepting an
   ADR that limits what the user gets;
-- every trigger in `asking.md`: narrowing what the developer asked for at the
-  cost of a capability, a new service, a dependency or money;
+- every case where `asking.md` says to ask: an instruction with two readings
+  that lead to different work; a narrowing of what the developer asked for
+  that costs the user a capability, or costs a new service, dependency or
+  money; and the developer saying something is not useful;
 - anything the project's rules or `constraints.md` say needs the developer's yes.
 
 When the next step needs one, park the item with a note saying what it waits

@@ -3,6 +3,16 @@
 Each entry says what changes in your project when you sync to that version.
 Run `majles sync` to preview it, and `majles sync --apply` to write it.
 
+## Unreleased
+
+- **`majles doctor` checks your machine, and your project when run in one.** Python, which
+  `majles` is on your PATH and whether a second or stale install hides behind it, Claude
+  Code, git, `gh` and which accounts it is signed in to, the board's tools, and in a project
+  the guard on `main`, the remote and commit email against what the project records, the
+  template version and the session-start hook. Each line says pass, warn or fail, each
+  problem comes with the command that fixes it, and it exits non-zero only on a fail.
+  `SETUP.md` points to it in a project not yet set up; nothing else changes in a project.
+
 ## 0.2.1: safer sync, clearer commands, a yes on each decision, 29 November 2026
 
 - **`majles --help` explains every command and flag** in one plain line each, as does

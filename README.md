@@ -201,7 +201,8 @@ For [the board](#the-board), one of Majles's core features, you also need Beads 
 Node 22 or later, and the board view, beads-ui. Setup checks for them, and if any is
 missing it stops and asks you whether to install it now.
 
-`majles --version` confirms the install is on your path.
+`majles --version` confirms the install is on your path, and `majles doctor` checks all of
+the above, saying for each problem the command that fixes it.
 
 ### Creating a project
 

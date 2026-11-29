@@ -35,7 +35,8 @@ project" (and, in an adopted project, its old `CLAUDE.md`). Then:
 1. **Read the account facts from the machine**, without asking: the slug given
    to `majles new` (or, in an adopted project, the `origin` remote),
    `gh auth status`, and `git config user.email`. They are shown in the summary
-   to confirm, never asked as a round ("The account facts", below).
+   to confirm, never asked as a round ("The account facts", below). If anything
+   fails, run `majles doctor`: it names each problem with the command that fixes it.
 2. **Show what you understood so far, for the idea and the product only:** one
    short line for each item in "What round 1 shows" below. These are the lines a
    developer can correct at a glance. Tag each line:

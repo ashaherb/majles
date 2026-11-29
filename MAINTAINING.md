@@ -248,7 +248,8 @@ line is missing.
 ```
 MAINTAINING.md            this guide; stays here
 majles/cli.py             new, adopt, enable, disable, sync, check, board,
-                          detach, lint, assumptions, research-find, migrate;
+                          detach, lint, assumptions, research-find, migrate,
+                          doctor;
                           `python3 -m majles`
 majles/manifest.txt       every shipped file, as shared or once, by module
 majles/test_*.py          tests for the CLI, and checks on the template itself

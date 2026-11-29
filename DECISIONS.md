@@ -596,3 +596,40 @@ would turn the revision into a path.
 a hand-edited lock with a branch name, now fails to sync until it is fixed by hand. Needs git
 2.24 or later (2019) for `--end-of-options`. Tests in `LockSafety` build each tampered lock
 and check the outside file survives.
+
+## 28. `majles doctor` checks the environment, and compares accounts only with what the project records
+
+Problem. A real run's sharpest first-hour failures were all in the environment, not in
+Majles: a stale install that reported the right version but lacked a command, a second
+install from another tool behind it, a machine whose default GitHub account and git email
+were a work identity, `core.hooksPath` not pointing at `.githooks`, and `bd`, beads-ui or
+Node missing. Each was found by hand, one at a time, and `majles board` and `lint` each
+covered only a corner.
+
+Choice. One read-only command, `majles doctor`, run anywhere and checking more inside a
+project (the nearest folder with a lock, so a subfolder works). Each check prints one line,
+pass, warn or fail, and each problem the command that fixes it (`talking.md`); a check whose
+tool is missing is skipped with the reason. It exits 1 only on a fail: something that breaks
+setup, sync or a push guard (an old Python or git, no Claude Code, no `gh` or no sign-in, a
+stale build of the same version, a lock that does not read, the guard on `main` off, `bd`
+missing or the release published by accident while the board is on). A different version, a
+second install, more than one signed-in account, an identity mismatch, an untested `bd`, and
+a missing Node or beads-ui are warnings. The stale build is found by comparing the commands
+the `majles` first on the PATH lists in its `--help` with this one's; a second install, by
+every distinct `majles` on the PATH and by `uv tool list` and `pipx list`, which are local.
+The board's tools are checked only while the beads module is on. Only `gh auth status`
+reaches the network; it reads `--json hosts`, and the plain text on a `gh` too old for it.
+
+It never names an account or an address. The remote's owner is compared with the account a
+writing `gh` command runs as: the one `git-account.md` records (`--user <name>` in its `gh`
+line), else the active account. The remote and the commit email are compared with
+`git-account.md`'s, and a noreply email with the remote's owner. Without a record, an email
+inherited from the global git config warns only while more than one account is signed in,
+since that is when the wrong identity is likely. Rejected: calling `ssh -T` to see which key
+the remote's host authenticates as, which costs a network round trip and can prompt; a check
+against a list of known work domains, which would hard-code someone's accounts.
+
+**Consequence:** a stale install that lacks `doctor` itself cannot run it; it is caught when
+`doctor` runs from a checkout or a newer install, and `majles --help` lacking `doctor` is the
+sign. An owner that is an organisation the account belongs to is a false warning, said so in
+its line. Tests in `Doctor` put stand-in tools on a PATH that holds only them.

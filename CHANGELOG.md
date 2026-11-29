@@ -6,8 +6,9 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it.
 ## Unreleased
 
 - **Sync refuses a tampered lock.** `majles sync`, `enable` and `disable` now refuse, and
-  change nothing, when `.majles.json` lists a path that is absolute, uses `..`, or leads
-  outside the project through a symlink, or records a commit that is not a hex commit id.
+  change nothing, when `.majles.json` lists a path that is absolute, uses `.` or `..`, points
+  into `.git`, names a folder, or leads outside the project or into `.git` through a symlink
+  (or a symlink loop), or records a commit that is not a hex commit id.
   Before, a lock changed in a pull request could make `sync --apply` delete a file outside
   the project. A normal project sees no difference.
 

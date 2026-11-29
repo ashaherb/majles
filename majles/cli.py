@@ -105,9 +105,12 @@ SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 LEGACY_ROOT_ENV = "MAJLIS_ROOT"  # still read when the new one is not set
 # The refs a lock may record (DECISIONS.md, entry 23). A commit is what `head` wrote: a hex
 # object id. A version is a release number. Nothing else reaches git, and nothing that
-# starts with "-", so a tampered lock cannot pass git an option.
+# starts with "-", so a tampered lock cannot pass git an option. Both patterns are linear
+# (no nested quantifiers), and the length is capped before matching, so a long value in a
+# tampered lock cannot hang the session-start hook.
+REF_MAX = 64
 COMMIT_REF = re.compile(r"[0-9a-f]{7,64}")
-VERSION_REF = re.compile(r"[0-9]+(?:\.[0-9]+)*(?:[.+!-]?[0-9A-Za-z]+)*")
+VERSION_REF = re.compile(r"[0-9][0-9A-Za-z.+!-]{0,63}")
 
 
 class MajlesError(Exception):
@@ -252,7 +255,7 @@ def recorded(lock):
         kind, ref, shape = "version", lock["version"], VERSION_REF
     else:
         kind, ref, shape = "commit", lock.get("commit"), COMMIT_REF
-    if ref is not None and not (isinstance(ref, str) and shape.fullmatch(ref)):
+    if ref is not None and not (isinstance(ref, str) and len(ref) <= REF_MAX and shape.fullmatch(ref)):
         raise MajlesError(f"{LOCK} records {kind} {ref!r}, which is not a valid Majles {kind} "
                           f"(expected {'a hex commit id' if kind == 'commit' else 'a release number'}). "
                           "Nothing was changed. Check the lock in git history and restore it.")
@@ -314,10 +317,11 @@ def load_lock(project):
 
 
 def inside(root, rel, where="the project"):
-    """`root / rel` for a path read from the lock or a manifest, or a MajlesError if it could
-    reach outside `root`: an absolute path, a `..` part, or a symlink (the file itself or a
-    folder on the way) that resolves outside. Checked before any read, write or unlink, so a
-    tampered lock cannot touch files elsewhere (DECISIONS.md, entry 23)."""
+    """`root / rel` for a path read from the lock or a manifest, or a MajlesError if it is
+    unsafe: empty, absolute, with a `.`, `..` or empty part, into `.git` (any case, as written
+    or once resolved), through a symlink loop or a file, onto a folder, or resolving, symlinks
+    followed, outside `root`. Checked before any read, write or unlink, so a tampered lock
+    cannot touch files elsewhere, and a sync never fails halfway through (DECISIONS.md, entry 23)."""
     def refuse(why):
         return MajlesError(f"refused the path {rel!r} from {LOCK} or the manifest: {why}. "
                            f"Nothing was changed. Fix or remove that entry.")
@@ -325,18 +329,43 @@ def inside(root, rel, where="the project"):
         raise refuse("it names no file")
     if os.path.isabs(rel) or pathlib.PurePath(rel).anchor:
         raise refuse(f"it is absolute, so it can point outside {where}")
-    if ".." in pathlib.PurePosixPath(rel).parts or ".." in pathlib.PurePath(rel).parts:
+    parts = rel.replace("\\", "/").split("/")
+    if ".." in parts:
         raise refuse(f"it uses '..', so it can point outside {where}")
+    if "." in parts or "" in parts:
+        raise refuse("it has a '.' or an empty part, so it does not name one file plainly")
+    if parts[0].lower() == ".git":
+        raise refuse("it is inside .git, which Majles never writes")
     base = pathlib.Path(root).resolve()
+    candidate = base / rel
     try:
-        target = (base / rel).resolve()
-    except (OSError, ValueError, RuntimeError) as e:  # a NUL byte, a symlink loop
-        raise refuse(f"it cannot be resolved ({e})") from None
+        target = candidate.resolve(strict=True)
+    except FileNotFoundError:
+        target = candidate.resolve()  # not there yet (or a dangling link): nothing to loop
+    except (OSError, ValueError, RuntimeError) as e:  # a symlink loop, a file used as a folder, a NUL
+        raise refuse(f"it cannot be resolved ({e.__class__.__name__})") from None
     if target == base:
         raise refuse(f"it names {where} itself, not a file in it")
     if base not in target.parents:
         raise refuse(f"a symlink on its way leads outside {where}, to {target}")
+    if target.relative_to(base).parts[0].lower() == ".git" or in_git_dir(root, target):
+        raise refuse("a symlink on its way leads into .git, which Majles never writes")
+    if target.is_dir():
+        raise refuse("it is a folder, not a file")
     return pathlib.Path(root) / rel
+
+
+def in_git_dir(root, target):
+    """True when `target` (resolved) is inside the git directory of the repo at `root`,
+    wherever that directory is (a worktree's `.git` file points elsewhere)."""
+    try:
+        found = git_dir(pathlib.Path(root))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return False
+    if found is None:
+        return False
+    found = found.resolve()
+    return target == found or found in target.parents
 
 
 def check_lock_paths(project, lock, entries=()):
@@ -1474,11 +1503,15 @@ def placeholders(project):
     """`path:line: {{NAME}}` for every placeholder left in a file the project owns.
 
     Only the files Majles installed as the project's own (the lock's "once" list) are
-    read, never footage, generated files or anything else in the repo."""
+    read, never footage, generated files or anything else in the repo. A path `inside`
+    refuses is skipped here; sync reports it."""
     lock = load_lock(project) if has_lock(project) else {"once": ["CLAUDE.md", "README.md"]}
     out = []
     for rel in sorted(set(lock.get("once", [])) - {SETUP_GUIDE}):
-        f = project / rel
+        try:
+            f = inside(project, rel)
+        except MajlesError:
+            continue
         if not f.is_file():
             continue
         for n, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):

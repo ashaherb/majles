@@ -527,13 +527,20 @@ value starting with `-` reached git as an option.
 
 Choice. Every path from the lock (`files`, `once`, `detached`) and every manifest `dest` is
 checked before sync, enable or disable reads, writes or unlinks anything: refused when it is
-empty, absolute, has any `..` part (even one that would stay inside), or resolves, symlinks
-followed, to the project root itself or outside it. A packaged template's `src` gets the same
-check against the template root. One bad entry refuses the whole command with the entry
+empty, absolute, has any `..` part (even one that would stay inside), a `.` or an empty part,
+starts with `.git` in any letter case, cannot be resolved (a symlink loop, a file used as a
+folder), names a folder, or resolves, symlinks followed, to the project root, outside it, or
+into `.git` or the repo's git directory wherever it is. Refusing `.git` keeps a lock from
+deleting `.git/HEAD` or overwriting `.git/config` (and with it `core.hooksPath`, the guard on
+`main`). Refusing what cannot be resolved or is a folder means a sync fails before its first
+write, never halfway with the lock unsaved. A packaged template's `src` gets the same check
+against the template root, and lint's placeholder scan skips a `once` path the check refuses. One bad entry refuses the whole command with the entry
 named, and nothing is touched, rather than skipping that entry and syncing the rest: a lock
 that was tampered with should be looked at, not half-applied. The lock's ref must be a hex
 commit id (7 to 64 characters) or a release number, checked where the lock is read
-(`recorded`). A strict pattern was chosen over `git check-ref-format`, because sync only
+(`recorded`), with the length capped at 64 before a linear pattern runs: the first version of
+this fix used nested quantifiers, which a security review showed doubling in time per
+character, enough for a 40-character version to hang the session-start hook. A strict pattern was chosen over `git check-ref-format`, because sync only
 ever writes a full commit id or a version, so a branch name in the lock is already wrong.
 Git gets the ref after `--end-of-options`, not `--`: for `git show` and `git cat-file`, `--`
 would turn the revision into a path.

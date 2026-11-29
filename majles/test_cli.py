@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -505,9 +506,9 @@ class LockSafety(Base):
         files = dict(self.lock()["files"], **{rel: bp.digest(self.victim.read_bytes())})
         return self.tamper(files=files)
 
-    def assert_refused(self, rel):
+    def assert_refused(self, rel, why="refused the path"):
         before = (self.project / bp.LOCK).read_text()
-        with self.assertRaisesRegex(bp.MajlesError, "refused the path") as caught:
+        with self.assertRaisesRegex(bp.MajlesError, why) as caught:
             self.sync()
         self.assertIn(repr(rel), str(caught.exception))
         self.assertEqual(self.victim.read_text(), "keep me\n")
@@ -543,6 +544,66 @@ class LockSafety(Base):
         (self.project / "docs").mkdir(exist_ok=True)
         (self.project / "here").symlink_to(self.project / "docs", target_is_directory=True)
         self.assertEqual(bp.inside(self.project, "here/x.md"), self.project / "here/x.md")
+
+    def test_a_path_into_git_is_refused_and_git_survives(self):
+        run("git", "init", "-q", cwd=self.project)
+        head = self.project / ".git/HEAD"
+        before = head.read_bytes()
+        for rel in (".git/HEAD", ".GIT/HEAD", ".Git/config"):
+            with self.subTest(rel=rel):
+                files = dict(self.lock()["files"], **{rel: bp.digest(before)})
+                self.tamper(files=files)
+                with self.assertRaisesRegex(bp.MajlesError, r"inside \.git"):
+                    self.sync()
+                self.assertEqual(head.read_bytes(), before)
+                self.tamper(files={k: v for k, v in files.items() if k != rel})
+
+    def test_a_file_symlinked_into_git_is_refused_and_the_config_survives(self):
+        run("git", "init", "-q", cwd=self.project)
+        run("git", "config", "core.hooksPath", ".githooks", cwd=self.project)
+        config = self.project / ".git/config"
+        before = config.read_text()
+        (self.project / "rules/a.md").unlink()
+        (self.project / "rules/a.md").symlink_to(config)
+        self.put("rules/a.md", "rule a v2\n")
+        self.assert_refused("rules/a.md", r"leads into \.git")
+        self.assertEqual(config.read_text(), before)
+
+    def test_a_symlink_loop_is_refused_before_anything_is_written(self):
+        (self.project / "loop").symlink_to(self.project / "loop")
+        self.put("rules/a.md", "rule a v2\n")  # would be written first, if validation came late
+        self.track("loop/victim.txt")
+        self.assert_refused("loop/victim.txt", "cannot be resolved")
+        self.assertEqual(self.read("rules/a.md"), "rule a v1\n")
+
+    def test_dot_and_empty_parts_and_folders_are_refused_before_anything_is_written(self):
+        self.put("rules/a.md", "rule a v2\n")
+        for rel in ("rules/.", "./rules/b.md", "rules//b.md", "rules/", "rules"):
+            with self.subTest(rel=rel):
+                files = dict(self.lock()["files"], **{rel: "0" * 64})
+                self.tamper(files=files)
+                self.assert_refused(rel)
+                self.assertEqual(self.read("rules/a.md"), "rule a v1\n")
+                self.tamper(files={k: v for k, v in files.items() if k != rel})
+
+    def test_placeholders_never_reads_a_once_path_outside(self):
+        (self.outside / "x.md").write_text("{{SECRET}}\n")
+        self.tamper(once=["../outside/x.md", str(self.outside / "x.md"), "CLAUDE.md"])
+        found = bp.placeholders(self.project)
+        self.assertFalse([f for f in found if "SECRET" in f])
+        self.assertTrue([f for f in found if f.startswith("CLAUDE.md:")])
+
+    def test_a_long_version_is_refused_fast(self):
+        # A run of letters ending in a character the pattern refuses is the worst case for a
+        # pattern with nested quantifiers: each extra letter doubled the time.
+        for ref in ("1" + "a" * 198 + "/", "1" + "a" * 62 + "/"):
+            with self.subTest(length=len(ref)):
+                start = time.monotonic()
+                self.assertRaises(bp.MajlesError, bp.recorded, {"version": ref})
+                self.assertLess(time.monotonic() - start, 0.1)
+        start = time.monotonic()
+        self.assertIsNone(bp.VERSION_REF.fullmatch("1" + "a" * 62 + "/"))  # under the cap, matched
+        self.assertLess(time.monotonic() - start, 0.1)
 
     def test_an_option_shaped_ref_is_refused_before_git(self):
         self.tamper(commit="--output=" + str(self.outside / "made.txt"))

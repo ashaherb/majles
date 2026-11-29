@@ -180,8 +180,10 @@ the ADR that depends on it.
 
 Stop there. The critic then reviews, including whether the research went deep
 enough for the pace and whether the decisions follow from it. Then the
-developer argues with at least two decisions; accepting the whole plan
-outsources the learning. No feature code is written until that is done.
+developer reads each ADR with the options it rejected, explained in plain
+words (`.claude/rules/talking.md`), and says yes to it or argues. An ADR moves
+from proposed to accepted only with that yes. No feature code is written until
+every ADR Phase 0 rests on is accepted and the critic has reviewed.
 
 When Phase 0 closes, delete this Phase 0 brief section and rewrite **Next:** to
 point at slice 1.

@@ -3,6 +3,23 @@
 Each entry says what changes in your project when you sync to that version.
 Run `majles sync` to preview it, and `majles sync --apply` to write it.
 
+## Unreleased
+
+- **A yes on each Phase 0 decision.** Phase 0 no longer closes when you have "argued
+  with at least two decisions". Each architecture decision moves from proposed to
+  accepted only with your yes, given after reading the options it turned down in plain
+  words, and no feature code starts until all of them are accepted and the critic has
+  reviewed. Autonomous mode parks that yes for you. Changes `.claude/rules/agents.md`,
+  `autonomy.md`, `architect.md`, `critic.md` and `docs/adr/README.md`; a new project
+  also gets it in the Phase 0 brief of its `CLAUDE.md`.
+- **Decisions about running a project, and a project's own folders.** `decisions.md` says
+  where decisions about running the project (a launch date, which repo holds what) go: one
+  log the project names in `constraints.md`. `ownership.md` says a project lists its own
+  folders and their owners in a rule file it owns, such as `constraints.md`.
+- **Setup keeps an existing decision log page.** An adopted project that already publishes
+  a decision log or status page keeps its link, and setup publishes no second page with
+  the same title. Changes `SETUP.md` in a project not yet set up.
+
 ## 0.2.0: a shorter setup, a pace, and an autonomous mode, 29 November 2026
 
 - **Fixes from a real run.** Autonomous mode now splits its goal into pull requests of

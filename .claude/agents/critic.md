@@ -37,6 +37,8 @@ blocking findings were resolved.
   follow.
 - Phase 0 with no riskiest unknown, or a slice 1 that does not retire it
   early; no must-not-break behaviour in the user's words.
+- A Phase 0 ADR marked `accepted` with no yes from the developer on it in
+  `docs/direction.md`, or feature code before every Phase 0 ADR is accepted.
 - Phase 0 deeper than its pace (`.claude/rules/agents.md`). At a week: more than
   the deployment-model ADR and one other, Deep research, or more than one
   request the riskiest unknown did not need, or a slice 1 heavier than the

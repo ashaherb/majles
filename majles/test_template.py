@@ -1039,6 +1039,68 @@ class TrialRunFixes(unittest.TestCase):
         self.assertNotEqual(scope("missing")[0], 0)  # no base to diff: the check fails
 
 
+class DecidingAndAsking(unittest.TestCase):
+    # DECISIONS.md entry 24 and issues #2, #4, #5, #7, #13.
+    HISTORY = {"DECISIONS.md", "CHANGELOG.md"}  # they quote the old wording on purpose
+
+    def test_the_old_phase_0_gate_is_gone_everywhere(self):
+        # Issue #7: "argue with at least two decisions" counted arguments, not a yes.
+        old = re.compile(r"argu\w*\s+with\s+at\s+least\s+two", re.I)
+        hits = [rel for rel in repo_files() - self.HISTORY
+                if rel.endswith(".md") and old.search(" ".join(text(rel).split()))]
+        self.assertFalse(hits, hits)
+
+    def test_each_phase_0_adr_waits_for_the_developers_yes(self):
+        rule = " ".join(text(".claude/rules/agents.md").split("## Phase 0 is the foundation only\n", 1)[1]
+                        .split("\n## ", 1)[0].split())
+        for part in ("the developer's yes on each ADR", "rejected options in plain words (`talking.md`)",
+                     "Only that yes moves an ADR from proposed to accepted", "No feature code until all are"):
+            self.assertIn(part, rule, part)
+        brief = " ".join(text("template/CLAUDE.md").split("## Phase 0 brief\n", 1)[1]
+                         .split("\n---\n", 1)[0].split())
+        for part in ("the options it rejected", "`.claude/rules/talking.md`",
+                     "from proposed to accepted only with that yes",
+                     "every ADR Phase 0 rests on is accepted and the critic has reviewed"):
+            self.assertIn(part, brief, part)
+        self.assertIn("never accept one yourself", flat(".claude/agents/architect.md"))
+        self.assertIn("A Phase 0 ADR marked `accepted` with no yes", flat(".claude/agents/critic.md"))
+        stop = " ".join(text(".claude/rules/autonomy.md").split("## The stop list", 1)[1]
+                        .split("\n## ", 1)[0].split())
+        self.assertIn("accepting a Phase 0 ADR", stop)
+
+    def test_the_readme_says_what_asking_md_says(self):
+        # Issue #13: the README promised a team that "asks you first"; the rule says decide
+        # by default and ask only the developer's calls.
+        readme = flat("README.md")
+        self.assertNotIn("asks you first", readme)
+        for part in ("decides in writing", "asks you only the calls that are yours",
+                     "shows you every default it chose"):
+            self.assertIn(part, readme, part)
+        self.assertIn("Make the call, and state it as a default", flat(".claude/rules/asking.md"))
+        self.assertIn("They ask you only the calls that are yours", readme)
+
+    def test_setup_reuses_an_existing_decision_log_page(self):
+        # Issue #2: an adopted project with its own log page got a second one, same title.
+        step = " ".join(text("template/SETUP.md").split("\n## 5. Decision log\n", 1)[1]
+                        .split("\n## ", 1)[0].split())
+        self.assertTrue(step.startswith("**A project that already publishes a decision log page**"))
+        for part in ("reuse that link", "publish no new page for the log",
+                     "a page for the project's own log stays as it is", "`STATUS_PAGE_URL`"):
+            self.assertIn(part, step, part)
+
+    def test_the_rules_have_a_place_for_a_projects_own_log_and_folders(self):
+        # Issues #4 and #5: decisions about running a project, and folders the template
+        # does not know, are named in a rule file the project owns.
+        decisions = flat(".claude/rules/decisions.md")
+        self.assertIn("Decisions about running the project rather than building it", decisions)
+        self.assertIn("names that file and who writes it in `constraints.md`", decisions)
+        ownership = flat(".claude/rules/ownership.md")
+        self.assertIn("A project's own folders", ownership)
+        self.assertIn("in a rule file the project owns, such as `constraints.md`", ownership)
+        for rel in (".claude/rules/decisions.md", ".claude/rules/ownership.md",
+                    ".claude/rules/agents.md", ".claude/rules/autonomy.md"):
+            self.assertLessEqual(len((ROOT / rel).read_bytes()), bp.MAX_RULE_BYTES, rel)
+
 class TheUsersWords(unittest.TestCase):
     def test_no_shipped_rule_attributes_dated_words_to_the_developer(self):
         # Issue #37: in a project, "the developer" is its user. A dated quote of "the

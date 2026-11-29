@@ -57,8 +57,8 @@ Never done in this mode, whatever the goal says:
   request (ops gives a docs-only change a check that passes). When the unit of
   work is done, mark the pull request ready (`git.md`), then wait once for CI
   with a blocking call (`gh pr checks <n> --watch`), never by polling;
-- closing or passing a slice gate, approving the phase plan, or accepting an
-  ADR that limits what the user gets;
+- closing or passing a slice gate, approving the phase plan, or accepting a
+  Phase 0 ADR or any ADR that limits what the user gets;
 - every case where `asking.md` says to ask: an instruction with two readings
   that lead to different work; a narrowing of what the developer asked for
   that costs the user a capability, or costs a new service, dependency or

@@ -130,6 +130,9 @@ approves it (`.claude/rules/agents.md`).
   it, and its research goes to `docs/research/backlog.md`.
 - In Phase 0, decide the deployment model first, then the stack and the core
   of the data model, and nothing else.
+- Write each Phase 0 ADR as `Status: proposed`. Only the developer's yes,
+  given after reading its rejected options in plain words
+  (`.claude/rules/talking.md`), makes it `accepted`; never accept one yourself.
 - Phase 0's depth follows `**Pace.**` (`.claude/rules/agents.md`); the Phase
   0 brief in `CLAUDE.md` has one version per pace. With no pace given, use a
   week and say it is a default.

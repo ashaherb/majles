@@ -7,8 +7,8 @@
 You ask an AI agent to build your idea. It guesses what you meant, writes a lot of code,
 and keeps its reasons in a chat you will never find again.
 
-**Majles gives your Claude Code project a team that asks you first, decides in writing,
-proves what must not break, and leaves every call that matters to you.**
+**Majles gives your Claude Code project a team that decides in writing, asks you only the
+calls that are yours, shows you every default it chose, and proves what must not break.**
 
 In a recorded test run, the developer played someone who does not write code and wants a
 reading-list app "in a week". Three messages set the project up. In all, eight messages
@@ -76,9 +76,9 @@ The architect had justified React partly with "the developer knows React". The d
 never said so. The critic blocked it, quoting the developer back: "I don't know how it
 should be built". Both decisions were fixed before they were accepted.
 
-The critic also refused to count "I approve" as a review: you argue with at least two
-decisions before any feature code. So Claude asked two real questions, a backup button
-now or later, and React or something plainer.
+Then each decision needs your yes, given after reading the options it turned down, before
+any feature code. Here Claude asked two real questions before Phase 0 closed: a backup
+button now or later, and React or something plainer.
 
 > Yes, put the export button in the first version. I'd hate to lose my list.
 
@@ -252,7 +252,8 @@ Claude follows `SETUP.md`, in order:
 6. It renders the decision log and a status page as HTML. Where your session can publish
    claude.ai Artifacts, it publishes each as one, a private page you can open on your
    phone. Where it cannot, it keeps them as files, `docs/status/decisions.html` and
-   `docs/status/status.html`, which git ignores; open them in a browser.
+   `docs/status/status.html`, which git ignores; open them in a browser. An adopted
+   project that already has such a page keeps its link, and gets no second page.
 7. It deletes `SETUP.md`, makes the first commit, and pushes it. That is the only push
    straight to `main`. Everything after goes through a branch and a pull request.
 
@@ -286,8 +287,9 @@ What happens next:
   needs. No feature code. The plan names slice 1's riskiest unknown and the one thing
   that must not break, in the user's words. The tester shows that test failing on a
   planted bug, then passing, before slice 1's build counts.
-- The critic reviews it. Then it is your turn: argue with at least two of the decisions
-  before any feature code is written.
+- The critic reviews it. Then it is your turn: Claude shows you each decision with the
+  options it turned down, in plain words, and it is accepted only when you say yes. No
+  feature code is written until every decision Phase 0 rests on is accepted.
 
 Each later phase is one slice, end to end. At a week, slice 1 is light (one spec, the
 designer once, the critic once) and names what it leaves for slice 2. The **Next:** line
@@ -409,8 +411,10 @@ pull requests reviewable; never call work done until someone has used it as the 
 would; a limit you did not set is registered as an assumption, for you to keep or lift;
 write to you in plain words, the answer first.
 
-You stay the decision-maker. An agent that hits a choice it cannot settle from the
-project's own documents asks you.
+You stay the decision-maker. Agents make the routine calls in writing and show each one
+as a default you can overrule. They ask you only the calls that are yours: an instruction
+with two readings, a cut that costs you a capability, a new service or money, and a yes
+on each Phase 0 decision.
 
 ### Modules
 

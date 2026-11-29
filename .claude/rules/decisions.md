@@ -1,7 +1,7 @@
 # Recording decisions
 
-Every settled decision is written down before the work continues. It goes in
-exactly one of four places.
+Every settled decision is written down before the work continues. A decision
+about building the product goes in exactly one of four places.
 
 | Kind | Where | Written by | Changes by |
 |---|---|---|---|
@@ -9,6 +9,12 @@ exactly one of four places.
 | What the user gets: the experience, a flow's behaviour | `docs/specs/*.md` | product | editing the spec in place |
 | A choice made from research | `docs/research/<task>/decision.md` | the agent that asked | a new research task |
 | How the team works | `.claude/rules/*.md` | the main session, at the developer's direction | editing the rule in place (shared rules: in the Majles repository, see `majles.md`) |
+
+Decisions about running the project rather than building it (a launch date,
+which repository holds what, a marketing plan) fit none of the four. A project
+that has them keeps one numbered, append-only log for them, and names that
+file and who writes it in `constraints.md`. It is a record, not a second
+orientation document (below).
 
 The developer's own words go in `docs/direction.md`, verbatim
 (`.claude/rules/asking.md`). Records cite them; they never paraphrase them as

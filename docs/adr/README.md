@@ -24,6 +24,10 @@ write a new one that says what changed and why, with `Supersedes: NNNN` in its
 header, and set the old one's status to `superseded by NNNN`. That status line
 is the only edit an accepted ADR ever gets.
 
+An ADR starts as `proposed`. A Phase 0 ADR becomes `accepted` only with the
+developer's yes, given after reading its rejected options in plain words and
+recorded in `docs/direction.md` (`.claude/rules/agents.md`).
+
 Commit an ADR in the same commit as the code it explains. If the decision comes
 first, commit it alone.
 

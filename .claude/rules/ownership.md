@@ -24,6 +24,11 @@
 | `tools/` | anyone | Standalone scripts with no product dependency |
 | `.claude/rules/` | main session, at the developer's direction | These rules; shared ones change in the Majles repository |
 
+A project's own folders (a brand folder, media, marketing) are listed, each
+with its owner and what it holds, in a rule file the project owns, such as
+`constraints.md`. A folder in neither list has no owner yet: ask the main
+session before writing there.
+
 Read a directory's `README.md` before writing there. An agent asked to write
 outside its own directory says so and stops. A new top-level directory needs a
 `README.md` naming its owner before anything goes in it.

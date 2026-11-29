@@ -536,3 +536,29 @@ majles is not found, instead of staying silent.
 **Consequence:** `adopt` is the one command that edits a project-owned file in place, and
 only this one entry in it. Tests cover the merge, a file that already has the hook, and
 four shapes it refuses.
+
+## 24. Each Phase 0 ADR is accepted only with the developer's yes
+
+Problem. Phase 0 closed once the developer had "argued with at least two decisions". On a
+real project the developer had challenged the architect all through Phase 0, so counting
+two arguments at the end measured nothing and held up work already argued. It also let
+the other ADRs through without anyone saying yes to them. Separately, the README promised
+a team that "asks you first", while `asking.md` tells agents to make the call, state it
+as a default, and ask only the calls that are the developer's (issue #13).
+
+Choice. A yes on each ADR (issue #7). Each Phase 0 ADR is written `proposed` and moves to
+`accepted` only with the developer's explicit yes, given after reading its rejected
+options in plain words (`talking.md`). No feature code is written until every ADR the
+phase rests on is accepted and the critic has reviewed. `agents.md`, the Phase 0 brief in
+`template/CLAUDE.md`, the architect, the critic, `docs/adr/README.md` and the README say
+so; the autonomy stop list parks accepting a Phase 0 ADR for that yes. The README now
+matches `asking.md`: a team that decides in writing, asks only the calls that are yours,
+and shows every default it chose. Rejected: keeping the count and adding the yes, which
+keeps a test that measured nothing; a yes on the whole plan at once, which lets one ADR
+through unread.
+
+**Consequence:** Phase 0 ends with one yes per ADR, so a week-paced project asks for two
+and a month-paced one for three; the main session records each in `docs/direction.md`.
+`agents.md` is at about 5.0 KB, at the limit, so a later line there needs a cut. A test
+fails if "argue with at least two" comes back in any shipped or repo file but this log and
+the changelog.

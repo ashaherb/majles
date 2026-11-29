@@ -72,7 +72,7 @@ import subprocess
 import sys
 import textwrap
 
-from . import __version__
+from . import __version__, whatsnew
 
 BP_ROOT = pathlib.Path(__file__).resolve().parent.parent  # the checkout, when run from one
 PACKAGED = pathlib.Path(__file__).resolve().parent / "template"  # the template, in a built wheel
@@ -796,19 +796,29 @@ def cmd_sync(bp, project, apply, show_diff, take):
     actions, conflicts = plan_sync(source, project, lock, commit, take)
     visible = [a for a in actions if a[0] not in ("track", "forget")]
     print(f"{project.name}: @{recorded_label(lock)} -> majles @{source.label(commit)}")
-    if not visible and not conflicts:
+    news = whatsnew.news(source, lock)  # what changed for this project, from the CHANGELOG
+    hook, step = whatsnew.hook_offer(project, source, commit, actions)
+    steps = [step] if step else []
+    told = whatsnew.told(news, "What's new for your project", steps)
+    if told:
+        print("\n".join(told + (["  Files:"] if visible or conflicts or hook else [])))
+    if not visible and not conflicts and not told and not hook:
         print("  up to date")
     for action, dest, data, old in actions:
         describe(project, action, dest, data, show_diff, old)
+    if hook:
+        print(f"  merge   {SETTINGS}  (adds the session-start hook that brings update notices; your own settings stay)")
     for dest, why in conflicts:
         print(f"  CONFLICT {dest}: {why}. Left untouched.")
     if conflicts:
         print(f"  Resolve each one: `--take {conflicts[0][0]}` replaces it with the Majles "
               f"version, or `majles detach {conflicts[0][0]}` keeps this project's version for good.")
     if not apply:
-        if visible:
+        if visible or hook or (news and news.sections):
             print("  (dry run: nothing written. Add --apply to write.)")
         return 1 if conflicts else 0
+    if hook:
+        write(project, SETTINGS, hook)
     for action, dest, data, old in actions:
         if action == "move":
             write(project, dest, data)
@@ -836,6 +846,8 @@ def cmd_sync(bp, project, apply, show_diff, take):
         state = "synced" if not conflicts else "partly synced; the recorded version stays until conflicts are resolved"
         print(f"  {state}. Review with `git diff`, then: "
               f"git add -A && git commit -m \"sync majles @{source.label(commit)}\"")
+    for line in whatsnew.done(news, steps):
+        print(line)
     return 1 if conflicts else 0
 
 
@@ -868,9 +880,11 @@ def update_notice(bp, project):
         changed = [d for a, d, _, _ in actions if a not in ("track", "forget")] + [d for d, _ in conflicts]
     if not changed:
         return None
-    n = len(changed)
-    return (f"Majles update available: {n} shared file{'s' if n != 1 else ''} changed "
-            f"since this project last synced. Preview with: {SELF} sync")
+    n, news = len(changed), whatsnew.news(source, lock)
+    releases = news.releases if news else 0
+    versions = f"{releases} new version{'s' if releases != 1 else ''} since {news.since}, " if releases else ""
+    return (f"Majles update available: {versions}{n} shared file{'s' if n != 1 else ''} changed "
+            f"since this project last synced. `{SELF} sync` shows what's new for you.")
 
 
 def lint_notice(project):

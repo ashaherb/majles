@@ -454,9 +454,15 @@ pipx upgrade majles    # or: uv tool upgrade majles
 Then, in the project:
 
 ```bash
-majles sync            # preview: what changes, with line counts
+majles sync            # preview: what's new for you, your own steps, then the files
 majles sync --apply    # write it; review with git diff, commit on a branch
 ```
+
+The preview opens with what changed for your project since its version, one line per
+change, and then **Steps only you can do**: the few changes sync cannot make for you,
+such as a line in your own `CLAUDE.md`, with the exact text. If your own
+`.claude/settings.json` lacks the session-start hook that brings update notices, sync
+offers to add it, keeping everything else in the file, and writes it only with `--apply`.
 
 If you edited a shared file, sync calls it a conflict and leaves it alone while the rest
 updates. Take Majles's version with `--take <path>`, or keep yours for good with

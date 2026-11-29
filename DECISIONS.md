@@ -712,3 +712,34 @@ against a list of known work domains, which would hard-code someone's accounts.
 `doctor` runs from a checkout or a newer install, and `majles --help` lacking `doctor` is the
 sign. An owner that is an organisation the account belongs to is a false warning, said so in
 its line. Tests in `Doctor` put stand-in tools on a PATH that holds only them.
+
+## 30. Sync tells a project what changed for it, from the CHANGELOG, and names the steps it cannot take
+
+Problem. Projects made on 0.1.x and 0.2.0 got the shared files from `majles sync`, but not
+what the changes meant for them, and some changes need a hand step in a file the project
+owns (the session-start hook, a `Ships when:` line in its `CLAUDE.md`) that only the
+CHANGELOG mentioned. A developer does not read the CHANGELOG.
+
+Choice. The CHANGELOG is the one source. `majles sync` opens its preview with the sections
+after the project's recorded version, up to the installed one, each entry cut to its bold
+lead, then "Steps only you can do", then the files; `--apply` repeats it at the end. A step
+is a `Your step:` line, last in its entry, listed word for word (MAINTAINING.md says how to
+write one). The project's version is the lock's `version`, or `__version__` at the lock's
+commit in a checkout; a version this Majles cannot read is said to be unknown, and the
+files still sync. From a checkout, `## Unreleased` is shown while the project is behind
+HEAD, since its next sync brings those changes too. The wheel carries `CHANGELOG.md` in its
+template folder, which the manifest never lists, so no project receives it. The one fix
+sync makes in a project-owned file is the hook: when `.claude/settings.json` lacks it, sync
+offers `adopt`'s merge (entry 23, the same function) and writes it only with `--apply`; a
+file it cannot merge becomes a step. `CLAUDE.md` is never edited. The session notice counts
+the new versions. The logic is in `majles/whatsnew.py`; `cli.py` only calls it.
+
+Rejected: a separate upgrade notes file per release, which would drift from the
+CHANGELOG; comparing entries between the old and new CHANGELOG text, which re-shows any
+entry whose wording was edited; editing `CLAUDE.md` with a text splice, since the project
+writes it in its own words.
+
+**Consequence:** a CHANGELOG entry's bold lead must stand alone, and a manual step must be a
+`Your step:` line or sync never shows it. From a checkout between releases, a project
+synced after part of `## Unreleased` landed sees that part again; the files list is still
+exact. Entry 23's "sync never touches the file" no longer holds for the hook.

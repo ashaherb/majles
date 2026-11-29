@@ -888,6 +888,52 @@ class AutonomousMode(unittest.TestCase):
         self.assertEqual(found.returncode, 0, f"{self.STATE} is not git-ignored")
 
 
+class TalkingToTheDeveloper(unittest.TestCase):
+    # DECISIONS.md entry 21: a developer had to learn the team's ids to answer ("A-5: lift it").
+    RULE = ".claude/rules/talking.md"
+    BARE_ID = re.compile(r"\bA-(?:N|\d+)\b")
+
+    def test_the_rule_ships_in_core_and_sync_and_fits_the_size_limit(self):
+        self.assertIn(("core", "shared", self.RULE), {(m, k, d) for m, k, _, d in ENTRIES})
+        self.assertLessEqual(len((ROOT / self.RULE).read_bytes()), bp.MAX_RULE_BYTES)
+
+    def test_the_rule_keeps_its_six_parts(self):
+        rule = flat(self.RULE)
+        for part in ("The first line is the answer", "At most three points",
+                     "Ask one question, last, with the default", "one-word reply",
+                     "say in plain words what it is, then give the id",
+                     "Anything irreversible or costly is written out",
+                     "does not write code, can act on the message", "**Why:**"):
+            self.assertIn(part, rule, part)
+
+    def test_it_is_pointed_to_from_working_style_and_the_rules_list(self):
+        self.assertIn("`.claude/rules/talking.md`", text(".claude/rules/working-style.md"))
+        self.assertIn("- `talking.md`:", text("template/CLAUDE.md"))
+
+    def test_the_assumptions_rule_never_brings_one_by_its_id_alone(self):
+        confirm = flat(".claude/rules/assumptions.md").split(
+            "## The developer confirms or lifts each one", 1)[1]
+        self.assertIn("`talking.md`", confirm)
+        self.assertIn("never the id alone", confirm)
+
+    def setup_messages(self):
+        """What SETUP.md has Claude show the developer: round 1, the skip path, the summary."""
+        guide = text("template/SETUP.md")
+        interview = guide.split("\n## 1. Interview\n", 1)[1].split("\n## ", 1)[0]
+        return {name: interview.split(f"\n### {name}", 1)[1].split("\n### ", 1)[0]
+                for name in ("Round 1 of 2", "When the developer skips the questions",
+                             "Round 2 of 2")}
+
+    def test_setup_never_shows_an_assumption_number_without_words(self):
+        for name, body in self.setup_messages().items():
+            for m in self.BARE_ID.finditer(body):
+                before = body[max(0, m.start() - 60):m.start()]
+                self.assertTrue(before.endswith("(") and re.search(r"[a-z]{3,}", before),
+                                f"{name}: a bare {m.group()} near ...{before}")
+        self.assertIn("`.claude/rules/talking.md`", self.setup_messages()["Round 2 of 2"])
+        self.assertIn("`.claude/rules/talking.md`", self.setup_messages()["Round 1 of 2"])
+
+
 class TheUsersWords(unittest.TestCase):
     def test_no_shipped_rule_attributes_dated_words_to_the_developer(self):
         # Issue #37: in a project, "the developer" is its user. A dated quote of "the

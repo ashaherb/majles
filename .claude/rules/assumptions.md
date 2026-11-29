@@ -39,8 +39,12 @@ Every agent's report ends with one line, `Assumptions I added: A-N, A-M` or
 
 Each session opens with a notice of the assumptions still `assumed`, with their
 age in days; `majles assumptions` lists them all by status. The main session
-brings the open ones to the developer two at a time, oldest first, and asks:
-keep it, or lift it?
+brings the open ones to the developer two at a time, oldest first, in one
+question that a short reply answers (`talking.md`). Each is named in plain
+words, what it limits and what it costs the user, with its id after ("the
+assumption that sessions last under an hour (A-N)"), never the id alone. The
+question is keep or lift, with keeping as the default: "Keep both, or lift
+one? (default: keep both)".
 
 - **Confirm:** record their words in `docs/direction.md` as `d-N`, set the entry
   to `confirmed`, with `Decided: d-N`.

@@ -441,3 +441,33 @@ A test keeps the files in the manifest, the stop list in the rule and the ignore
 **Still open:** whether a hook should enforce the deadline and the stop list, instead of
 the rule alone; and whether `/goal` or a Stop hook should be wired by default once tried
 in a real run.
+
+## 21. Messages to the developer put the answer first, in plain words
+
+Problem. In a real run the developer had to learn the team's ids to answer at all:
+replies such as "lift" or "keep" came with bare assumption numbers, because the
+questions named assumptions, decisions and board issues by id alone. Answers sat under
+the context that led to them, and several questions arrived in one message with no
+default, so no short reply worked. Nothing in the template said how to write to the
+developer; each rule only said what to bring them.
+
+Choice. A shared rule, `.claude/rules/talking.md`, for every message written for the
+developer: the answer or result on the first line, at most three points after it, at
+most one question, last, with a default or a guess so a one-word reply works, no
+internal id or file name without plain words saying what it is the first time, and
+anything irreversible or costly written out in full. The test is that someone who does
+not write code can act on it. Agents reporting to the main session may keep their ids;
+the main session translates, so the agent definitions do not change. `working-style.md`
+points to it in one line, and the template's rules list names it. The assumptions rule's
+"two at a time" step now asks one question with keeping as the default and names each
+assumption in words, and `SETUP.md`'s round 1, skip path and summary say the same for
+assumptions, placeholders, files and modules. Setup's first round still asks up to four
+questions in one message; the rule allows a procedure that must gather several answers
+at once to number them, each with its default.
+
+**Consequence:** one more rule loads into every session and agent, about 2.3 KB. A test
+keeps the rule in the manifest and under the size limit, its parts in it, the two
+pointers, and `SETUP.md`'s messages free of an assumption number shown without words.
+
+**Still open:** whether a hook or lint check can catch a bare id in a message, rather than
+the rule alone.

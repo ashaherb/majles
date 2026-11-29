@@ -468,7 +468,8 @@ majles adopt --modules core,ui,i18n --apply
 
 `adopt` sets every shared file to the Majles version, so move anything project-specific
 out of the files the dry run marks `update` first. It never overwrites a file the
-project owns. The dry run also lists what your own `.gitignore` and `README.md` lack.
+project owns. The dry run also lists what your own `.gitignore` and `README.md` lack, and
+adds the session-start hook to your own `.claude/settings.json`, keeping everything else in it.
 Your `CLAUDE.md` stays, with the template beside it as `CLAUDE.majles.md` for setup to
 merge. Without `--modules` it uses `core,ui,beads`. Then open Claude Code and say "set up
 this project from SETUP.md".

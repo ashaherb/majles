@@ -516,6 +516,27 @@ retarget line, and run the CI scope step against a scratch repository.
 **Still open:** whether the autonomous mode's main session needs its own call cap, as
 `tokens.md` gives agents (the run took 45 tool turns and $11.27 for 37 minutes).
 
+## 23. Adopt merges the session-start hook into a project's own settings, and nothing else
+
+Problem. `.claude/settings.json` is a file the project owns, so `adopt` kept a project's
+own copy untouched, and the session-start hook never arrived: an adopted project got no
+update, lint or assumption notice, and nothing said so.
+
+Choice. `adopt` parses the project's `settings.json` and, when no `SessionStart` hook runs
+`majles check`, appends the template's hook group and writes the file back, keeping every
+other key and hook as it was. It merges nothing else: the template's deny list and
+fallback model are not forced on a project that chose its own. When the file is not valid
+JSON, or its hooks are not lists of objects, adopt leaves it alone and prints the hook to
+add by hand. Rewriting the file normalises its indentation to two spaces; with `git diff`
+before the commit, that was judged better than a text splice that could break JSON.
+`sync` still never touches the file, so an existing project's hook changes only by hand.
+The same change makes the hook fall back to `python3 -m majles` and say in one line when
+majles is not found, instead of staying silent.
+
+**Consequence:** `adopt` is the one command that edits a project-owned file in place, and
+only this one entry in it. Tests cover the merge, a file that already has the hook, and
+four shapes it refuses.
+
 ## 24. Each Phase 0 ADR is accepted only with the developer's yes
 
 Problem. Phase 0 closed once the developer had "argued with at least two decisions". On a

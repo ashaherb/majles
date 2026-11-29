@@ -334,7 +334,7 @@ def inside(root, rel, where="the project"):
         raise refuse(f"it uses '..', so it can point outside {where}")
     if "." in parts or "" in parts:
         raise refuse("it has a '.' or an empty part, so it does not name one file plainly")
-    if parts[0].lower() == ".git":
+    if any(part.lower() == ".git" for part in parts):
         raise refuse("it is inside .git, which Majles never writes")
     base = pathlib.Path(root).resolve()
     candidate = base / rel
@@ -348,7 +348,7 @@ def inside(root, rel, where="the project"):
         raise refuse(f"it names {where} itself, not a file in it")
     if base not in target.parents:
         raise refuse(f"a symlink on its way leads outside {where}, to {target}")
-    if target.relative_to(base).parts[0].lower() == ".git" or in_git_dir(root, target):
+    if any(part.lower() == ".git" for part in target.relative_to(base).parts) or in_git_dir(root, target):
         raise refuse("a symlink on its way leads into .git, which Majles never writes")
     if target.is_dir():
         raise refuse("it is a folder, not a file")

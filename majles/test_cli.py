@@ -549,7 +549,7 @@ class LockSafety(Base):
         run("git", "init", "-q", cwd=self.project)
         head = self.project / ".git/HEAD"
         before = head.read_bytes()
-        for rel in (".git/HEAD", ".GIT/HEAD", ".Git/config"):
+        for rel in (".git/HEAD", ".GIT/HEAD", ".Git/config", "vendor/x/.git/config"):
             with self.subTest(rel=rel):
                 files = dict(self.lock()["files"], **{rel: bp.digest(before)})
                 self.tamper(files=files)

@@ -29,6 +29,7 @@ shared .claude/rules/done.md
 shared .claude/rules/git.md
 shared .claude/rules/ownership.md
 shared .claude/rules/research.md
+shared .claude/rules/talking.md
 shared .claude/rules/tokens.md
 shared .claude/rules/working-style.md
 shared .claude/skills/autonomous/SKILL.md

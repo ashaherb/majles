@@ -44,6 +44,8 @@ project" (and, in an adopted project, its old `CLAUDE.md`). Then:
    - **[default]:** nothing they said bears on it, so you took the default.
 
    Keep it short: the developer reads it to correct it, not to admire it.
+   Write it in plain words (`.claude/rules/talking.md`): never show a
+   placeholder's name, a file name or an id the developer has not been told.
    Everything else waits for the summary ("What only the summary shows").
 3. **Ask at most four questions,** the ones in "Round 1's questions" below, in
    one message. Never ask for what the developer already said. Where a question
@@ -172,8 +174,11 @@ summary and its yes. Then:
 2. **Make every other answer a default,** labelled **[default]** or
    **[working assumption]** in the summary: the pace is a week, and the
    developer's design is none given, so the architect decides. One that limits
-   anything (never, must, only, at most) is listed with the `A-N` it will get,
-   and registered in `docs/assumptions.md` after the yes ("Then record it").
+   anything (never, must, only, at most) is listed in plain words, what it
+   limits and what it costs, with the assumption number it will get after
+   them, for example "sessions last under an hour (A-N)", never the number
+   alone. It is registered in `docs/assumptions.md` after the yes ("Then
+   record it").
 3. **Show the one summary below,** in full, with the account setup shown
    plainly.
 4. **Ask for one yes,** in one question, before writing a file or creating
@@ -190,7 +195,14 @@ It lists round 1's lines, with the developer's answers in them, and, once,
 every item of "What only the summary shows", in plain words. Each line is
 tagged **[you]**, **[working assumption]** or **[default]**. The pace and the
 developer's design are on their own lines; the non-negotiables are each marked
-as theirs or drafted; and the modules that will be turned on and off are listed.
+as theirs or drafted; and the modules that will be turned on and off are listed,
+each by what it gives the developer, for example "a to-do board the agents
+share", not by its module name alone.
+
+Write it as `.claude/rules/talking.md` says, so someone who does not build
+software can check it: no placeholder name, file name or id without plain words
+saying what it is. An assumption is shown as "the assumption that sessions last
+under an hour (A-N)", never the number alone.
 
 It ends with the account setup, one line each, so a wrong account is caught
 before anything exists:

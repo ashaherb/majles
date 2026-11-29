@@ -31,6 +31,13 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it.
   ends with one report and a continue phrase.
   Sync adds `.claude/rules/autonomy.md` and `.claude/skills/autonomous/SKILL.md`; the first
   run adds `.majles/` to your `.gitignore` if it is missing.
+- **Plain words to you.** A new rule, `.claude/rules/talking.md`, says how every message
+  to you is written: the answer first, at most three points, at most one question with a
+  default so a one-word reply works, no internal id (an assumption number, a decision
+  number, a board issue, a file name) without saying in plain words what it is, and
+  anything irreversible or costly written out in full. Sync adds the rule, points to it
+  from `working-style.md`, and has `assumptions.md` bring open assumptions to you by name,
+  not by number. A new project's `CLAUDE.md` lists it, and its setup shows no bare ids.
 
 ## 0.1.0: the launch release, 14 November 2026
 

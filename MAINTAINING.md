@@ -260,7 +260,8 @@ CHANGELOG.md              what changes in a project at each release
                           security, ops, researcher
 .claude/rules/            decisions, done, asking, assumptions, tokens,
                           code-organization, ownership, research, agents,
-                          working-style, git, majles, autonomy (shared);
+                          working-style, talking, git, majles,
+                          autonomy (shared);
                           constraints, git-account (template)
 .claude/skills/           autonomous: the `/autonomous` command (shared)
 .claude/settings.json     template: the fallback model, the read-deny for secret

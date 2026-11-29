@@ -3,8 +3,8 @@
 Nothing here may reach GitHub. `bench_env` removes every GitHub token, points `gh` at an
 empty config folder (so it is signed in as nobody), gives git a config of its own that
 refuses every transport but local paths, and sets MAJLES_BENCH, which `SETUP.md` reads as
-"create no GitHub repo and push nothing". The project's `origin` is a bare repository in
-the run's temporary folder.
+"this computer only, asked nothing": no GitHub repo, no push but to the backup folder. The
+project's `origin` is that backup, a bare repository in the run's temporary folder.
 """
 
 import json

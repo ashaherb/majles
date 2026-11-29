@@ -11,7 +11,7 @@ refs=$(cat)
 if [ "${ALLOW_MAIN_PUSH:-}" != 1 ]; then
   printf '%s\n' "$refs" | while read -r _lref _lsha rref _rsha; do
     if [ "$rref" = refs/heads/main ]; then
-      echo "pre-push: refusing to push to main. Push a branch and open a pull request (.claude/rules/git.md)." >&2
+      echo "pre-push: refusing to push to main. Push a branch and open a pull request, or off GitHub merge it locally after the gate (.claude/rules/git.md)." >&2
       exit 1
     fi
   done || exit 1

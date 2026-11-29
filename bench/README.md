@@ -60,9 +60,10 @@ times out ends the run. Processes the session started may outlive it; check `ps`
 
 The runner seals the session's environment (`live.bench_env`):
 
-- `MAJLES_BENCH=1`, which `template/SETUP.md` reads as "create no GitHub repo, push
-  nothing to GitHub, do not ask about the owner", and `MAJLES_BENCH_REMOTE`, a bare
-  repository in the run's folder that setup adds as `origin`;
+- `MAJLES_BENCH=1`, which `template/SETUP.md` reads as its "this computer only" choice
+  for where the code lives, asked nothing: no GitHub repo, no owner question, no push to
+  GitHub; and `MAJLES_BENCH_REMOTE`, a bare repository in the run's folder that setup adds
+  as `origin`, the backup folder;
 - every GitHub token removed, and `GH_CONFIG_DIR` an empty folder, so `gh` is signed
   in as nobody and any `gh repo create` or `gh pr create` fails;
 - git's own config (`GIT_CONFIG_GLOBAL`, no system config) with a neutral identity and
@@ -76,7 +77,8 @@ today (unverified in its docs); the last two guards hold even if it did not. `HO
 kept, so Claude Code finds its sign-in, and so the maintainer's own user-level
 `CLAUDE.md` and settings still load into the session.
 
-With no GitHub, autonomous mode cannot open pull requests; `autonomy.pr_sizes` measures
+With no GitHub, autonomous mode merges locally after the gate (`git.md`, "Without pull
+requests"), so it opens no pull requests; `autonomy.pr_sizes` measures
 each branch the run made or moved instead, from the nearest branch it grew out of, so a
 stacked branch counts only its own lines.
 

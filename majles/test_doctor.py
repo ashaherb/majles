@@ -353,6 +353,63 @@ class Identity(Doctor):
         self.assertEqual(bp.recorded_account(self.project), {"remote": None, "email": None, "gh": None})
 
 
+class OffGitHub(Doctor):
+    """A project whose git-account.md says its code is not on GitHub (DECISIONS.md, entry 31)."""
+
+    def setUp(self):
+        super().setUp()
+        self.everything()
+
+    def record(self, host, remote="none"):
+        (self.project / bp.GIT_ACCOUNT).parent.mkdir(parents=True, exist_ok=True)
+        (self.project / bp.GIT_ACCOUNT).write_text(
+            f"- The code lives on: `{host}`.\n- The remote is `{remote}`.\n"
+            "- A `gh` command that writes runs as: `none: not on GitHub`.\n")
+
+    def test_recorded_host_reads_the_values_setup_writes(self):
+        values = (pathlib.Path(bp.__file__).resolve().parent.parent / "template" / "SETUP.md").read_text(
+            encoding="utf-8")
+        self.assertIn("`CODE_HOST` (`GitHub`, `another host: <its name>` or `this computer only`)",
+                      " ".join(values.split()))
+        for value, host in (("GitHub", "github"), ("another host: GitLab", "other"),
+                            ("this computer only", "local"), ("{{CODE_HOST}}", None)):
+            self.record(value)
+            self.assertEqual(bp.recorded_host(self.project), host, value)
+        (self.project / bp.GIT_ACCOUNT).unlink()
+        self.assertIsNone(bp.recorded_host(self.project))  # unrecorded reads as GitHub
+
+    def test_no_gh_is_info_not_a_fail(self):
+        self.record("this computer only")
+        (self.bin / "gh").unlink()
+        code, out = self.doctor()
+        self.assertEqual(code, 0, out)
+        self.assertIn("The GitHub CLI (gh): not needed, this project's code lives on this computer only",
+                      self.lines(out, "info"))
+        self.assertFalse([f for f in self.lines(out, "fail") if "gh" in f], out)
+
+    def test_two_accounts_are_info_not_a_warning(self):
+        self.record("another host: GitLab")
+        self.gh((WORK, True), (HOME, False))
+        out = self.doctor()[1]
+        self.assertFalse([w for w in self.lines(out, "warn") if "accounts are signed in" in w], out)
+        self.assertTrue([i for i in self.lines(out, "info") if "Not needed here" in i], out)
+
+    def test_the_remote_owner_is_not_compared_with_gh(self):
+        remote = f"git@gitlab.example:{HOME}/proj.git"
+        self.gh((WORK, True), (HOME, False))
+        self.repo(remote=remote, email=f"123+{WORK}@users.noreply.github.com")
+        self.record("another host: GitLab", remote)
+        out = self.doctor()[1]
+        self.assertFalse([w for w in self.lines(out, "warn") if "owner" in w or "Commits" in w], out)
+        self.assertIn("The remote's owner: not compared with gh, this project's code is on a host other "
+                      "than GitHub", self.lines(out, "info"))
+
+    def test_a_remote_unlike_the_record_still_warns(self):
+        self.repo(remote="/backups/elsewhere.git", email="me@example.com")
+        self.record("this computer only", "/backups/proj.git")
+        self.assertIn("fix: git remote set-url origin /backups/proj.git", self.doctor()[1])
+
+
 class InAProject(Doctor):
     def setUp(self):
         super().setUp()

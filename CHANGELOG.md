@@ -5,6 +5,15 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it.
 
 ## Unreleased
 
+- **Your code can live off GitHub.** Setup asks where the code lives: on GitHub, as
+  before; on another host such as GitLab, where you make the empty project and paste its
+  address; or on this computer only, with an optional backup folder. Off GitHub there are
+  no pull requests: `git.md` and `done.md` gain a short variant where the main session
+  squash-merges each branch locally after the local gate passes, and `talking.md` says how
+  to tell you your code is only on this machine. `majles doctor` shows its GitHub checks
+  as info in a project whose `git-account.md` records another host. `SETUP.md` and the new
+  line in `git-account.md` ship only with a new project; an existing one keeps GitHub and
+  sees only the rule changes. The benchmark now goes through the "this computer only" path.
 - **Setup knows a benchmark run.** When `MAJLES_BENCH` is set, `SETUP.md` creates no
   GitHub repo, pushes nothing to GitHub and does not ask about the owner; it pushes to
   the local folder in `MAJLES_BENCH_REMOTE`, if any. Nothing changes otherwise. `SETUP.md`

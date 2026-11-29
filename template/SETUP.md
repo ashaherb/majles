@@ -255,9 +255,9 @@ them, and a value with its own would come out doubled.
 - `CORE_FLOWS` names the flows the phase plan's slices are cut from. Phase 0's
   first ADR is the deployment model; after it, the pace sets how many more: a
   week allows at most one more, a month as the Phase 0 brief says. Any other
-  foundational decision the developer names goes in the Phase 0 brief's item 3,
-  as a decision under the slice that needs it.
-- When the i18n module is on, add to item 3 of the Phase 0 brief: "The i18n
+  foundational decision the developer names goes in the Phase 0 brief's
+  **phase plan** bullet, as a decision under the slice that needs it.
+- When the i18n module is on, add to the Phase 0 brief's **phase plan** bullet: "The i18n
   and RTL ADR goes under slice 1, `Needed by: slice 1`." Every screen is built
   on it.
 - In `constraints.md`, delete every section that does not apply, including

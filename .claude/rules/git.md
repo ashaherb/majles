@@ -50,6 +50,25 @@ about 2,400 Actions minutes, more than the free plan's month, on the second day.
 GitHub Free does not enforce branch protection on a private repo, so the guard
 has to be local.
 
+## Without pull requests
+
+When `git-account.md` says the code is not on GitHub, there are no pull
+requests and no CI. The rest holds: one branch per unit of work, and `main`
+changes only through a merge after the gate.
+
+1. Commit on the branch, and push it to `origin` if there is one.
+2. When the unit is done, run the local gate on the branch's last commit
+   (`done.md`).
+3. Once it passes, the main session squash-merges, and no one else:
+   `git switch main && git merge --squash <branch> && git commit`. The subject
+   follows the commit style; the body names the branch and the gate, for
+   example `Gate: npm run gate passed on 3f2a1c9`. Then `git branch -D <branch>`.
+4. With a remote, push `main` right after:
+   `ALLOW_MAIN_PUSH=1 git push origin main`. Only this step uses that variable.
+
+A host with its own merge requests (GitLab, Gitea) can take them instead, with
+the same local gate before the merge.
+
 ## A deploy goes out from main
 
 A deploy is made from `main`'s last commit, after the merge, never from a
@@ -60,4 +79,5 @@ work live that never passed the gate, and then nobody can say what is running.
 ## "Verified" means the gate passed on the pull request
 
 Not a local run. A local run is progress; the pull request's CI run on its last
-commit, or the local gate where CI is off, is the evidence.
+commit, or the local gate where CI is off, is the evidence. Without pull
+requests, it is the local gate on the branch's last commit, named in the merge.

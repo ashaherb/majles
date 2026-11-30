@@ -27,8 +27,9 @@ hyphens between words; `new` refuses anything else before it writes a file.
 
 Then say **"set up this project"** and describe it, in as much or as little
 detail as you have. Claude shows what it understood from what you said and
-asks at most four questions, always including the pace (a week or a month) and
-whether you already know how it should be built. Then it confirms one summary
+asks at most four questions, always including the pace (a week or a month),
+whether you already know how it should be built, and where the code lives (GitHub,
+another host, or this computer only). Then it confirms one summary
 with you, with the account facts it read from your machine, and does the setup
 below.
 
@@ -305,7 +306,7 @@ bench/                    the benchmark: personas, a runner and scores; never sh
 from this checkout, plays a scripted developer through setup, Phase 0 and optionally
 `/autonomous`, and scores the interview, the ADRs, the plain-words rule and the pull
 request sizes. A real run spends Claude usage (about $10 at list price to the end of
-Phase 0) and never touches GitHub: setup honours `MAJLES_BENCH`. `bench/README.md` says
+Phase 0) and never touches GitHub: setup reads `MAJLES_BENCH` as "this computer only". `bench/README.md` says
 how to run one, what each check means, and how the dry mode replays a recording in the
 tests.
 

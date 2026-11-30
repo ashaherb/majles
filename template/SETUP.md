@@ -35,8 +35,10 @@ project" (and, in an adopted project, its old `CLAUDE.md`). Then:
 1. **Read the account facts from the machine**, without asking: the slug given
    to `majles new` (or, in an adopted project, the `origin` remote),
    `gh auth status`, and `git config user.email`. They are shown in the summary
-   to confirm, never asked as a round ("The account facts", below). If anything
-   fails, run `majles doctor`: it names each problem with the command that fixes it.
+   to confirm, never asked as a round ("The account facts", below). No `gh`, or
+   no account signed in to it, only means GitHub is not the default for where
+   the code lives. If anything else fails, run `majles doctor`: it names each
+   problem with the command that fixes it.
 2. **Show what you understood so far, for the idea and the product only:** one
    short line for each item in "What round 1 shows" below. These are the lines a
    developer can correct at a glance. Tag each line:
@@ -80,15 +82,17 @@ own: a row is asked only when it is one of round 1's questions.
 
 #### Round 1's questions
 
-Round 1 always asks the first two. It asks the other two only when they are
-needed, so it never asks more than four.
+Round 1 always asks the first two. It asks the third only when no account is
+signed in to `gh`; otherwise GitHub is the default, stated in the summary, where
+the developer can change it. It asks the rest only when needed, so it never asks
+more than four.
 
 | # | Question | Fills | When |
 |---|---|---|---|
 | 1 | **The pace:** "Do you want something real you can use in about a week, or a fuller build over about a month?" A choice; a week is the default, and is labelled as one | `PACE` | always |
 | 2 | **The developer's design:** "Do you already know how it should be built (stack, hosting, data)? If yes, tell me. If not, the architect will decide and explain." | `DEVELOPER_DESIGN` | always |
-| 3 | The item, in either table, whose wrong guess would most change the plan. With no description at all: "What is it, and who is it for?" | that item's | only if needed |
-| 4 | The item with the next most costly guess | that item's | only if needed |
+| 3 | **Where the code lives:** "Where should your code be kept? On GitHub, online, where you see each change before it goes in; on another site you use, such as GitLab, where you make an empty project and paste its address; or only on this computer, with a backup folder if you like." A choice; the default is GitHub when `gh auth status` shows an account signed in, else this computer only, and is labelled as the default | `CODE_HOST`, and the account lines ("Where the code lives", below) | only when `gh auth status` shows no account; else GitHub, shown in the summary |
+| 4 | The item, in either table, whose wrong guess would most change the plan; when 3 was not asked, also the item with the next most costly guess. With no description at all: "What is it, and who is it for?" | those items' | only if needed |
 
 A guess that would not change the plan is not a question: it is a
 **[working assumption]** line, which the developer corrects in the summary.
@@ -132,7 +136,7 @@ asked as a round:
 | Fact | Read from | Fills |
 |---|---|---|
 | The repo name | the slug given to `majles new`, or the `origin` remote in an adopted project | `REPO_SLUG` |
-| The owner and how a writing `gh` command runs | `gh auth status`: the active account, and any others | the owner in step 4, `GH_ACCOUNT` |
+| The owner and how a writing `gh` command runs (GitHub only) | `gh auth status`: the active account, and any others | the owner in step 4, `GH_ACCOUNT` |
 | The commit address | `git config user.email` | `GIT_EMAIL` |
 | The visibility | private, unless the developer said otherwise | `REPO_VISIBILITY` |
 
@@ -145,14 +149,33 @@ default was passed over. If it lists none, that is a costly guess: ask which
 account owns the repo (a follow-up, below). A repo made under the wrong owner is
 hard to move.
 
-**A benchmark run** stays on this machine. When the environment variable
-`MAJLES_BENCH` is set (`printenv MAJLES_BENCH` prints a value), Majles's own
-benchmark is playing the developer from a script. Create no GitHub repo, push
-nothing to GitHub, and do not ask about the owner. The summary's Owner line reads
-"none: a benchmark run, local only", and its Remote line is the path in
-`MAJLES_BENCH_REMOTE` (a local bare repository the benchmark made), or "none"
-when that is unset. Everything else, the commit address included, is read and
-shown as usual.
+#### Where the code lives
+
+Round 1's third question, or the default stated in the summary, picks one of
+three, and the account lines follow it:
+
+- **GitHub:** everything above. `CODE_HOST` is `GitHub`.
+- **Another host** (GitLab, Gitea, Bitbucket, a server of their own): no `gh`
+  and no owner. The developer makes an empty private project there and pastes
+  its address, which becomes the remote. If they have not yet, the Remote line
+  reads "the address you paste after your yes". `CODE_HOST` is
+  `another host: <its name>`.
+- **This computer only:** no host and no `gh`. The backup is optional: a folder
+  on a USB drive, or one their cloud drive syncs. The remote is a bare
+  repository in that folder, or "none". `CODE_HOST` is `this computer only`.
+
+Off GitHub, `GH_ACCOUNT` is `none: not on GitHub`, the Owner line reads "none:
+not on GitHub", and only the commit address is checked against a work account.
+
+**A benchmark run** is this computer only, with nothing asked. When the
+environment variable `MAJLES_BENCH` is set (`printenv MAJLES_BENCH` prints a
+value), Majles's own benchmark is playing the developer from a script. Do not ask
+where the code lives: it is this computer only, backed up to the folder in
+`MAJLES_BENCH_REMOTE` (a local bare repository the benchmark made), or with no
+remote when that is unset. Create no GitHub repo, push nothing to GitHub, and do
+not ask about the owner. The summary's Owner line reads "none: a benchmark run,
+local only". Everything else, the commit address included, is read and shown as
+usual.
 
 ### Follow-up questions
 
@@ -184,7 +207,9 @@ summary and its yes. Then:
    `gh auth status`, `git config user.email`).
 2. **Make every other answer a default,** labelled **[default]** or
    **[working assumption]** in the summary: the pace is a week, and the
-   developer's design is none given, so the architect decides. One that limits
+   developer's design is none given, so the architect decides; the code lives
+   on GitHub if `gh` has an account signed in, else on this computer only, with
+   no backup yet. One that limits
    anything (never, must, only, at most) is listed in plain words, what it
    limits and what it costs, with the assumption number it will get after
    them, for example "sessions last under an hour (A-N)", never the number
@@ -218,8 +243,11 @@ under an hour (A-N)", never the number alone.
 It ends with the account setup, one line each, so a wrong account is caught
 before anything exists:
 
-- **Owner:** the GitHub account the repo is created under, and the repo name;
-- **Remote:** the `origin` URL that will be written;
+- **Where the code lives:** GitHub, the other host by name, or this computer
+  only, with its backup folder or "no backup yet";
+- **Owner:** the GitHub account the repo is created under, and the repo name,
+  or "none: not on GitHub";
+- **Remote:** the `origin` URL or folder that will be written, or "none";
 - **Email:** the address every commit is made with;
 - **Visibility:** private, unless the developer said otherwise.
 
@@ -261,7 +289,7 @@ is on. Never put project facts in a shared file. Sync would overwrite them.
 
 Every value goes in raw: no backticks, quotes or bold of its own. Where a
 placeholder sits inside backticks in the file (`GIT_REMOTE`, `GIT_EMAIL`,
-`GH_ACCOUNT`, `REPO_SLUG`, `EXISTING_MATERIAL_PATH`), the file already supplies
+`GH_ACCOUNT`, `CODE_HOST`, `REPO_SLUG`, `EXISTING_MATERIAL_PATH`), the file already supplies
 them, and a value with its own would come out doubled.
 
 - `DECISION_LOG_URL` and `STATUS_PAGE_URL` are filled in step 5.
@@ -315,30 +343,38 @@ remote, email and visibility the summary showed; if any of them has to change,
 show the changed line and ask again before creating anything.
 
 **An existing repo** (an adopted project, where `git remote get-url origin`
-prints a URL): skip 1 to 3. Check that `git config user.email` is the address
-the developer commits with, then do 4 and 5, with `GIT_REMOTE` taken from the
-existing `origin`.
-
-**A benchmark run** (`MAJLES_BENCH` set, step 1): do 1, skip 2 and 3, and add
-`$MAJLES_BENCH_REMOTE` as `origin` when it is set. In 4, `GIT_REMOTE` is that
-path (or "none"), `GH_ACCOUNT` is "none: a benchmark run", and
-`REPO_VISIBILITY` is `private`.
+prints a URL): skip 2. Check that `git config user.email` is the address the
+developer commits with, then do 3 and 4, with `GIT_REMOTE` taken from the
+existing `origin` and `CODE_HOST` from its host: `GitHub`, the other host by
+name, or `this computer only` for a folder.
 
 1. `git init -b main`, and set `git config user.email` to the address the
    developer commits with.
-2. Check `gh auth status`, and that the active account is the one the
-   summary named as the owner.
-3. `gh repo create <owner>/<slug> --private`, then add the remote it prints
-   as `origin`.
-4. Fill `.claude/rules/git-account.md` from the summary's account lines, each value raw
-   (the file already wraps the first three in backticks): `GIT_REMOTE`
-   (the `origin` URL), `GIT_EMAIL` (the commit address), `GH_ACCOUNT` (how a
+2. Make the remote, by where the code lives (step 1):
+   - **GitHub:** check `gh auth status`, and that the active account is the one
+     the summary named as the owner. Then `gh repo create <owner>/<slug>
+     --private`, and add the remote it prints as `origin`.
+   - **Another host:** unless they pasted it already, ask the developer to make
+     an empty private project named `<slug>` there, with no README, and to paste
+     the address it shows for cloning. `git remote add origin <address>`, then
+     `git ls-remote origin`. If that fails, say why in plain words (not signed in
+     on this computer, a typo) with the fix, and go on: work is safe locally, and
+     only step 6's push waits for it.
+   - **This computer only:** with a backup folder, `git init --bare
+     "<folder>/<slug>.git"`, then add that path as `origin`. With none, no remote.
+   - **A benchmark run** (`MAJLES_BENCH` set, step 1): this computer only, and add
+     `$MAJLES_BENCH_REMOTE` as `origin` when it is set; it already exists. Never
+     run `gh`.
+3. Fill `.claude/rules/git-account.md` from the summary's account lines, each value raw
+   (the file already wraps the first four in backticks): `CODE_HOST` (`GitHub`,
+   `another host: <its name>` or `this computer only`), `GIT_REMOTE` (the `origin`
+   URL or path, or `none`), `GIT_EMAIL` (the commit address), `GH_ACCOUNT` (how a
    writing `gh` command runs, for example plain `gh` or
    `GH_TOKEN=$(gh auth token --user <owner>) gh` when the machine has several
-   accounts), and `REPO_VISIBILITY` (`private` unless the developer said
-   otherwise). Then read the four lines back: a value with two backticks on
-   each side carried its own; take them out.
-5. Turn on the guard that keeps `main` for merged pull requests:
+   accounts; `none: not on GitHub` off GitHub, `none: a benchmark run` in one), and
+   `REPO_VISIBILITY` (`private` unless the developer said otherwise). Then read the
+   lines back: a value with two backticks on each side carried its own; take them out.
+4. Turn on the guard that keeps `main` for merges after the gate:
    `git config core.hooksPath .githooks`. Every later clone needs it too;
    `majles lint` reports one that does not.
 
@@ -402,7 +438,8 @@ The ways to install each one, using what is already there (`command -v brew`,
   prints 1.2.1, uninstall it and use another way;
 - with Node 22 or later: `npm i -g @beads/bd@1.3.4`;
 - otherwise, the release binary for this machine, checked against the
-  release's checksums. This needs `gh`, which step 4 uses anyway. Each line
+  release's checksums. This needs `gh`, which a project on GitHub has anyway
+  (off GitHub without it, take one of the ways above). Each line
   runs only if the one before it worked, so a checksum mismatch installs
   nothing:
 
@@ -524,10 +561,11 @@ python3 -m unittest tools/test_render_decisions.py tools/test_render_status.py
 2. Run `majles placeholders`. It must find none. From now on `majles lint` reports
    any placeholder left in the project's own files.
 3. Make one commit, "initial commit from majles", including `.majles.json`,
-   and push it. This is the one push to `main` there will
+   and push it if there is an `origin`. This is the one push to `main` there will
    ever be, before a pull request can exist:
    `ALLOW_MAIN_PUSH=1 git push -u origin main`. Everything after goes through a
-   branch and a pull request (`.claude/rules/git.md`). An adopted project
+   branch and a pull request, or off GitHub a local merge after the gate
+   (`.claude/rules/git.md`). An adopted project
    already has `main`, so its commit goes on a branch, such as `adopt-majles`,
    and reaches `main` through a pull request like any other change.
    In a benchmark run, the push goes to the local `origin` from step 4, or is
@@ -539,4 +577,5 @@ python3 -m unittest tools/test_render_decisions.py tools/test_render_status.py
    small app (or that much of a subscription plan's usage), and its research
    requests are what drive it (Majles's `README.md`, "Start Phase 0"). If the
    board is off, say so again: what is missing, and that
-   `majles board` turns it on.
+   `majles board` turns it on. If the code lives on this computer only, say so
+   plainly, with how it is backed up (`.claude/rules/talking.md`).

@@ -38,6 +38,15 @@ repo or an account, merging: say exactly what will happen, to what, and what
 it costs, in full words. Never abbreviate it, never put it inside a list of
 routine steps, and never let it hide behind an id.
 
+## Code that lives only on this computer
+
+When `git-account.md` says the code is on this computer only, say so plainly
+where it matters: at the end of setup, and before anything that could lose
+work. "Your code is only on this computer. To keep a copy, plug in a USB drive
+or pick a folder your cloud drive syncs, and I will save the project there
+after every finished piece of work." With a backup folder already set, say
+where it is instead.
+
 ## The test
 
 Someone who has not read the repo, and does not write code, can act on the

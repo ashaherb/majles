@@ -229,7 +229,10 @@ class SetupGuide(unittest.TestCase):
         self.assertIn("a week is the default, and is labelled as one", pace[1])
         self.assertIn(self.DESIGN_QUESTION, design[1])
         self.assertEqual([pace[-1], design[-1]], ["always", "always"])
-        self.assertTrue(all(q[-1] == "only if needed" for q in questions[2:]))
+        self.assertIn("**Where the code lives:**", questions[2][1])  # DECISIONS.md entry 31
+        # Asked only when gh has no account, so round 1 always asks just two (d-86).
+        self.assertTrue(questions[2][-1].startswith("only when `gh auth status` shows no account"))
+        self.assertTrue(all(q[-1] == "only if needed" for q in questions[3:]))
         self.assertIn("never asks more than four", " ".join(self.round_1().split()))
 
     @staticmethod
@@ -424,14 +427,53 @@ class SetupGuide(unittest.TestCase):
         self.assertIn("docs/status/*.html", text(".gitignore").splitlines())
 
     def test_a_benchmark_run_creates_no_github_repo_and_pushes_nowhere_but_its_folder(self):
-        # DECISIONS.md entry 26: bench/ sets MAJLES_BENCH and MAJLES_BENCH_REMOTE.
+        # DECISIONS.md entries 26 and 31: bench/ sets MAJLES_BENCH and MAJLES_BENCH_REMOTE, and
+        # setup takes "this computer only" for it, asking nothing.
         facts = " ".join(self.section("1. Interview").split())
         self.assertIn("When the environment variable `MAJLES_BENCH` is set", facts)
+        self.assertIn("**A benchmark run** is this computer only, with nothing asked.", facts)
+        self.assertIn("Do not ask where the code lives", facts)
         self.assertIn("Create no GitHub repo, push nothing to GitHub, and do not ask about the owner.", facts)
         repo = " ".join(self.section("4. Repo").split())
-        self.assertIn("do 1, skip 2 and 3, and add `$MAJLES_BENCH_REMOTE` as `origin`", repo)
+        self.assertIn("this computer only, and add `$MAJLES_BENCH_REMOTE` as `origin` when it is set", repo)
+        self.assertIn("Never run `gh`.", repo)
         finish = " ".join(self.section("6. Finish").split())
         self.assertIn("In a benchmark run, the push goes to the local `origin` from step 4", finish)
+
+    def test_each_place_the_code_can_live_has_its_own_repo_step(self):
+        # DECISIONS.md entry 31, issue #8: setup assumed GitHub.
+        choices = " ".join(self.round_1().split("\n#### Where the code lives\n", 1)[1].split())
+        for value in ("`CODE_HOST` is `GitHub`", "`another host: <its name>`", "`CODE_HOST` is `this computer only`",
+                      "`GH_ACCOUNT` is `none: not on GitHub`"):
+            self.assertIn(value, choices)
+        repo = " ".join(self.section("4. Repo").split())
+        steps = {name: repo.split(f"- **{name}:**", 1)[1].split(" - **", 1)[0]
+                 for name in ("GitHub", "Another host", "This computer only")}
+        self.assertIn("gh repo create <owner>/<slug> --private", steps["GitHub"])
+        self.assertIn("`git ls-remote origin`", steps["Another host"])
+        self.assertIn("go on: work is safe locally", steps["Another host"])
+        self.assertIn('`git init --bare "<folder>/<slug>.git"`', steps["This computer only"])
+        for name in ("Another host", "This computer only"):
+            self.assertNotIn("gh ", steps[name], name)
+        self.assertIn("`CODE_HOST` (`GitHub`, `another host: <its name>` or `this computer only`)", repo)
+        self.assertIn("- The code lives on: `{{CODE_HOST}}`.", text(".claude/rules/git-account.md"))
+        finish = " ".join(self.section("6. Finish").split())
+        self.assertIn("push it if there is an `origin`", finish)
+        self.assertIn("say so plainly, with how it is backed up (`.claude/rules/talking.md`)", finish)
+
+    def test_off_github_the_rules_merge_locally_after_the_gate(self):
+        # DECISIONS.md entry 31: no pull requests, so the main session merges after the local gate.
+        git = " ".join(text(".claude/rules/git.md").split("## Without pull requests", 1)[1]
+                       .split("\n## ", 1)[0].split())
+        for part in ("`main` changes only through a merge after the gate", "the local gate on the branch's last commit",
+                     "the main session squash-merges, and no one else", "git merge --squash <branch>",
+                     "the body names the branch and the gate", "`ALLOW_MAIN_PUSH=1 git push origin main`",
+                     "Only this step uses that variable"):
+            self.assertIn(part, git)
+        self.assertIn("Without pull requests (`git.md`), the local gate", flat(".claude/rules/done.md"))
+        self.assertIn("Your code is only on this computer.", flat(".claude/rules/talking.md"))
+        for rel in ("git.md", "done.md", "talking.md"):
+            self.assertLessEqual(len((ROOT / ".claude/rules" / rel).read_bytes()), bp.MAX_RULE_BYTES, rel)
 
 
 class Neutrality(unittest.TestCase):
@@ -632,6 +674,21 @@ class MainGuard(unittest.TestCase):
         self.assertIn("refusing to push to main", r.stderr)
         r = self.git(self.repo, "push", "origin", "HEAD:refs/heads/main")
         self.assertNotEqual(r.returncode, 0)
+
+    def test_a_local_squash_merge_reaches_a_backup_folder_only_with_the_variable(self):
+        # DECISIONS.md entry 31: off GitHub, the main session merges locally, then pushes main.
+        self.git(self.repo, "push", "origin", "main", env={"ALLOW_MAIN_PUSH": "1"})
+        self.git(self.repo, "checkout", "-q", "-b", "work")
+        (self.repo / "g").write_text("y")
+        self.git(self.repo, "add", "-A")
+        self.git(self.repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "w")
+        self.git(self.repo, "checkout", "-q", "main")
+        self.git(self.repo, "merge", "--squash", "work")
+        self.git(self.repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "merge work")
+        refused = self.git(self.repo, "push", "origin", "main")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("off GitHub merge it locally after the gate", refused.stderr)
+        self.assertEqual(self.git(self.repo, "push", "origin", "main", env={"ALLOW_MAIN_PUSH": "1"}).returncode, 0)
 
     def test_a_branch_push_and_the_first_push_pass(self):
         self.assertEqual(self.git(self.repo, "push", "origin", "main:feature").returncode, 0)

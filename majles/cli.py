@@ -1271,6 +1271,7 @@ def cmd_board(bp, project, system=None):
 # command that fixes it. Only a fail exits non-zero. It never names an account or an
 # address of its own: it compares what the project records (git-account.md, the remote,
 # the git config) with what gh and git report. Only `gh auth status` may use the network.
+# In a project whose code is not on GitHub, the GitHub checks print info instead (entry 31).
 
 PYTHON_MIN = (3, 10)
 GIT_MIN = (2, 24)  # sync passes git `--end-of-options` (entry 25)
@@ -1280,6 +1281,8 @@ GH_INSTALL = "https://cli.github.com"
 PYTHON_INSTALL = "https://www.python.org/downloads/"
 GIT_ACCOUNT = ".claude/rules/git-account.md"  # where setup records the project's account
 GH_HOST = "github.com"
+OFF_GITHUB = {"other": "this project's code is on a host other than GitHub",  # recorded_host's values
+              "local": "this project's code lives on this computer only"}
 REINSTALL = {"uv": "uv tool install --force --reinstall --no-cache majles",
              "pipx": "pipx install --force majles"}
 UNINSTALL = {"uv": "uv tool uninstall majles", "pipx": "pipx uninstall majles"}
@@ -1471,7 +1474,19 @@ def active_login(accounts, host=GH_HOST):
     return None
 
 
-def doctor_github(accounts, system):
+def doctor_github(accounts, system, host=None):
+    """gh and its sign-in. While the project records that its code is not on GitHub (`host` is
+    "other" or "local"), a missing or doubtful gh is only info (DECISIONS.md, entry 31)."""
+    found = github_findings(accounts, system)
+    if host not in OFF_GITHUB:
+        return found
+    if not shutil.which("gh") or not accounts:
+        return [Finding("info", f"The GitHub CLI (gh): not needed, {OFF_GITHUB[host]}")]
+    return [f._replace(status="info", text=f"{f.text} Not needed here: {OFF_GITHUB[host]}.", fix=())
+            if f.status in ("warn", "fail") else f for f in found]
+
+
+def github_findings(accounts, system):
     if not shutil.which("gh"):
         install = ["brew install gh", f"or: {GH_INSTALL}"] if system == "Darwin" else [GH_INSTALL]
         return [Finding("fail", "The GitHub CLI (gh) is not installed: setup uses it to create the "
@@ -1518,6 +1533,23 @@ def recorded_account(project):
             "gh": writes_as}
 
 
+def recorded_host(project):
+    """Where git-account.md says the code lives: "github", "other" (a host the developer named),
+    "local" (this computer only), or None while unrecorded or a placeholder. None is read as
+    GitHub, as every project set up before the choice existed (DECISIONS.md, entry 31)."""
+    try:
+        text = (project / GIT_ACCOUNT).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    m = re.search(r"The code lives on:\s*`([^`]+)`", text)
+    if not m or "{{" in m.group(1):
+        return None
+    value = m.group(1).strip().lower()
+    if value.startswith("github"):
+        return "github"
+    return "local" if value.startswith("this computer") else "other"
+
+
 def remote_parts(url):
     """(host, owner) of a remote URL in scp, ssh or https form, or (None, None)."""
     m = (re.match(r"^[\w.-]+@([^:/]+):/?([^/]+)/", url)
@@ -1533,6 +1565,8 @@ def git_value(project, *args):
 def doctor_identity(project, accounts):
     """The remote and the commit email, against the record and the account gh writes as."""
     record = recorded_account(project)
+    code_host = recorded_host(project)
+    on_github = code_host not in OFF_GITHUB
     found = []
     url = git_value(project, "remote", "get-url", "origin")
     host, owner = remote_parts(url) if url else (None, None)
@@ -1546,17 +1580,19 @@ def doctor_identity(project, accounts):
             found.append(Finding("warn", f"The origin remote is {url}, and {GIT_ACCOUNT} records "
                                          f"{record['remote']}.",
                                  [f"git remote set-url origin {record['remote']}   (if the record is right)"]))
-        if record["gh"] and accounts is not None and record["gh"].lower() not in logins:
+        if not on_github:
+            found.append(Finding("info", f"The remote's owner: not compared with gh, {OFF_GITHUB[code_host]}"))
+        elif record["gh"] and accounts is not None and record["gh"].lower() not in logins:
             found.append(Finding("warn", f"{GIT_ACCOUNT} says gh writes as {record['gh']}, and gh is not "
                                          "signed in to that account.", ["gh auth login"]))
-        if owner and writes_as and owner.lower() != writes_as.lower():
+        if on_github and owner and writes_as and owner.lower() != writes_as.lower():
             fix = ([f"gh auth switch --user {owner}"] if owner.lower() in logins
                    else ["gh auth login   (as the remote's owner)"])
             found.append(Finding("warn", f"The remote's owner is {owner}, and gh writes as {writes_as}: a gh "
                                          "command here (a pull request, a merge) acts as the wrong account. "
                                          f"If {owner} is an organisation {writes_as} belongs to, this is fine.",
                                  fix))
-        elif owner and writes_as:
+        elif on_github and owner and writes_as:
             found.append(Finding("pass", f"The remote's owner, {owner}, is the account gh writes as"))
     email = git_value(project, "config", "user.email")
     local = git_value(project, "config", "--local", "user.email")
@@ -1567,10 +1603,10 @@ def doctor_identity(project, accounts):
     elif record["email"] and email.lower() != record["email"].lower():
         found.append(Finding("warn", f"Commits here are made as {email}, and {GIT_ACCOUNT} records "
                                      f"{record['email']}.", [set_it]))
-    elif noreply and owner and noreply.group(1).lower() != owner.lower():
+    elif on_github and noreply and owner and noreply.group(1).lower() != owner.lower():
         found.append(Finding("warn", f"Commits here are made as {email}, which belongs to "
                                      f"{noreply.group(1)}, and the remote's owner is {owner}.", [set_it]))
-    elif not record["email"] and not local and len(accounts or ()) > 1:
+    elif on_github and not record["email"] and not local and len(accounts or ()) > 1:
         found.append(Finding("warn", f"Commits here are made as {email}, from your global git config, and "
                                      "more than one GitHub account is signed in: check it is this project's.",
                              [set_it]))
@@ -1710,9 +1746,10 @@ def cmd_doctor(bp, project, system=None, running=None, python=None):
     accounts = guarded(gh_accounts) if shutil.which("gh") else None
     if accounts and not all(isinstance(a, Account) for a in accounts):
         accounts = None
+    host = recorded_host(project) if in_project else None
     sections = [("The tool", guarded(doctor_python, python) + guarded(doctor_majles, running)),
                 ("Claude Code", guarded(doctor_claude)),
-                ("git and GitHub", guarded(doctor_git, system) + guarded(doctor_github, accounts, system))]
+                ("git and GitHub", guarded(doctor_git, system) + guarded(doctor_github, accounts, system, host))]
     lock = None
     if in_project:
         try:

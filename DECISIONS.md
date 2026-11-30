@@ -781,3 +781,41 @@ writes it in its own words.
 `Your step:` line or sync never shows it. From a checkout between releases, a project
 synced after part of `## Unreleased` landed sees that part again; the files list is still
 exact. Entry 23's "sync never touches the file" no longer holds for the hook.
+
+## 31. Setup asks where the code lives: GitHub, another host, or this computer only
+
+Problem. Setup assumed GitHub: `gh repo create`, an owner question, pull requests and CI
+there (issue #8). A developer with no GitHub account, one who wants none, or one on GitLab,
+Gitea or only a local repo had no documented path. The benchmark had a narrow way round it,
+`MAJLES_BENCH`, that skipped GitHub and nothing else.
+
+Choice. Round 1 asks where the code lives, in plain words, only when `gh` has no account
+signed in, with this computer only as the default; with an account, GitHub is the default,
+stated in the summary, so round 1 still always asks just two questions (d-86). Three answers:
+GitHub (the flow as it was); another host, where the developer makes the empty private
+project and pastes its address, since Majles has no CLI for each host; and this computer
+only, with an optional backup folder that becomes a bare repository and `origin`. The answer
+is recorded as `CODE_HOST` in `git-account.md` and shown in the summary. `MAJLES_BENCH` is
+now this computer only, asked nothing, with its folder as the backup, so the benchmark runs
+through the general path.
+
+Off GitHub the workflow keeps its two invariants, one branch per unit of work and `main`
+changed only by a merge after the gate. The gate is the local gate, which `done.md` already
+allowed where CI is off; the merge is a local squash-merge that only the main session makes,
+with the gate named in its commit message; and `main` reaches the remote right after with
+`ALLOW_MAIN_PUSH=1`, the one routine use of that variable. The pre-push hook is unchanged:
+it still refuses an accidental push to `main`, a local bare remote included. `doctor` reads
+the recorded host and turns its GitHub checks into info lines off GitHub; a project with no
+recorded host is read as GitHub, which every project set up before this was. Rejected:
+teaching the hook to read `git-account.md` and let `main` through off GitHub, which would
+put a parser of a project-owned file in a shared shell script and take away the one guard
+that remains; and asking for a host CLI (`glab`, `tea`), which would add a dependency per
+host for a step the developer does once in a browser.
+
+**Consequence:** when the host question is asked, round 1 guesses at most one more item;
+the second most costly guess becomes a labelled working assumption in the summary.
+`git-account.md` gains a line; it is the project's own file, so projects made before this
+lack it, and `doctor` treats them as GitHub.
+
+**Still open:** whether another host's own merge requests and CI should get a written
+flow, rather than "can take them instead".

@@ -22,8 +22,9 @@ cd my-idea && claude
 ```
 
 Then say **"set up this project"** and describe your idea in a sentence or two. You need
-Python 3.10 or later, Git, [Claude Code](https://docs.claude.com/en/docs/claude-code) and
-the GitHub CLI (`gh`), signed in ([requirements](#requirements)).
+Python 3.10 or later, Git and [Claude Code](https://docs.claude.com/en/docs/claude-code),
+plus the GitHub CLI (`gh`), signed in, if the code is to live on GitHub
+([requirements](#requirements)).
 
 ## What you get
 
@@ -196,9 +197,12 @@ code. Majles is built for a project you will keep building.
 
 ### Requirements
 
-Python 3.10 or later, Git, [Claude Code](https://docs.claude.com/en/docs/claude-code),
-and the GitHub CLI (`gh`), signed in. Setup uses `gh` to create a private GitHub repo for
-the project.
+Python 3.10 or later, Git and [Claude Code](https://docs.claude.com/en/docs/claude-code).
+Setup asks where the code lives: on GitHub, which needs the GitHub CLI (`gh`), signed in,
+to create a private repo; on another host such as GitLab, where you create the empty
+project and paste its address; or on this computer only, with an optional backup folder.
+Off GitHub there are no pull requests: the session merges each piece of work on your
+machine after its checks pass.
 
 For [the board](#the-board), one of Majles's core features, you also need Beads (`bd`),
 Node 22 or later, and the board view, beads-ui. Setup checks for them, and if any is
@@ -233,8 +237,9 @@ Claude follows `SETUP.md`, in order:
 
 1. **It interviews you in two rounds.** Round 1 shows what it understood of the idea and
    the product, one line each, tagged [you], [working assumption] or [default]. It asks
-   at most four questions: always the pace (a week or a month, a week by default) and
-   whether you already know how it should be built, plus at most two more, the guesses
+   at most four questions: always the pace (a week or a month, a week by default),
+   whether you already know how it should be built, and where the code lives (GitHub,
+   another host, or this computer only), plus at most one more, the guess
    that would most change the plan. It never asks what you already said. It asks a
    follow-up only when an answer is too vague to check, when two answers contradict, or
    when a wrong guess would be costly, and it says which. The GitHub account, the commit
@@ -247,8 +252,9 @@ Claude follows `SETUP.md`, in order:
    pace and your design go in `CLAUDE.md` as **Pace.** and **The developer's design.**,
    for the architect to read. A project without a **Pace.** line is read as a week.
 3. It turns [modules](#modules) on or off to match your answers.
-4. It runs `git init`, creates a private GitHub repo with `gh`, and turns on a git hook
-   that refuses pushes to `main`.
+4. It runs `git init`, makes the remote where you chose (a private GitHub repo with `gh`,
+   the address you pasted, or a backup folder), and turns on a git hook that refuses
+   pushes to `main`.
 5. It sets up [the board](#the-board). If `bd`, Node 22 or the board view is missing, it
    stops, tells you what is missing and why it matters, gives you the install commands,
    and asks: install now, or go on without the board for now. It never decides that for

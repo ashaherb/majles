@@ -8,6 +8,8 @@ import driver
 import scores
 
 FIXTURE = pathlib.Path(__file__).resolve().parent / "fixtures" / "week-run.jsonl"
+# A real run, trimmed: setup finished, then Phase 0's first turn hit the plan's usage limit.
+USAGE_LIMIT = FIXTURE.with_name("usage-limit-run.jsonl")
 
 
 def by_id(result):
@@ -120,8 +122,9 @@ class Scores(unittest.TestCase):
         self.turn("autonomy", 1)["reply"]["result"] = "Done."
         self.assertEqual(self.status("autonomy.planted_bug"), "fail")
 
-    def test_autonomy_checks_are_not_applicable_when_it_did_not_run(self):
+    def test_autonomy_checks_are_not_applicable_when_it_was_not_asked_for(self):
         self.events = [e for e in self.events if e.get("stage") != "autonomy"]
+        self.events[0]["stop_after"] = "phase0"
         result = by_id(scores.score(self.events))
         for check in ("autonomy.pr_sizes", "autonomy.report_words", "autonomy.planted_bug"):
             self.assertEqual(result[check]["status"], "n/a")
@@ -130,10 +133,69 @@ class Scores(unittest.TestCase):
         self.snap("setup")["remotes"].append("git@example.com:me/x.git")
         self.assertEqual(self.status("run.local_only"), "fail")
 
+    def test_a_finished_run_has_nothing_incomplete(self):
+        result = scores.score(self.events)
+        self.assertTrue(result["finished"])
+        self.assertEqual(result["tally"]["incomplete"], 0)
+        self.assertTrue(scores.report(result).startswith("# Benchmark"))
+
+    def test_a_stage_asked_for_that_never_ran_is_incomplete(self):
+        self.events = [e for e in self.events if e.get("stage") != "autonomy"]
+        self.events.append({"type": "stopped", "stage": "phase0", "reason": "turn limit"})
+        result = scores.score(self.events)
+        self.assertFalse(result["finished"])
+        autonomy = [c for c in result["checks"] if c["id"].startswith("autonomy.")]
+        self.assertEqual({c["status"] for c in autonomy}, {"incomplete"})
+        self.assertIn("never ran: the run stopped in phase0 (turn limit)", autonomy[0]["detail"])
+
+    def test_a_stage_that_ended_on_its_turn_limit_is_still_scored(self):
+        self.snap("phase0")["status"] = "turn limit"
+        self.assertNotIn("phase0", scores.incomplete_stages(self.events))
+        self.assertEqual(self.status("phase0.first_adr"), "pass")
+
+    def test_a_timeout_is_incomplete_with_its_own_text(self):
+        self.snap("phase0")["status"] = "error"
+        self.events.append({"type": "error", "stage": "phase0", "turn": 2, "error": "no reply within 5400 s"})
+        self.assertEqual(scores.why_stopped(self.events, "phase0"),
+                         "stopped with an error on turn 2: no reply within 5400 s")
+        self.assertEqual(self.status("phase0.plan_fields"), "incomplete")
+
     def test_the_report_is_short_markdown(self):
         text = scores.report(scores.score(self.events))
         self.assertIn("| pass |", text)
         self.assertLess(len(text.splitlines()), 25)
+
+
+class UsageLimit(unittest.TestCase):
+    """The run that hit the 5-hour limit on Phase 0's first turn, once scored pass and fail."""
+
+    def setUp(self):
+        self.result = scores.score(driver.read(USAGE_LIMIT))
+
+    def test_the_stopped_stage_has_no_pass_or_fail(self):
+        result = by_id(self.result)
+        for check in ("phase0.first_adr", "phase0.flaw_disputed", "phase0.week_scope", "phase0.plan_fields"):
+            self.assertEqual(result[check]["status"], "incomplete", check)
+            self.assertIn("usage limit", result[check]["detail"])
+        self.assertEqual(result["setup.turns_to_confirm"]["status"], "pass")  # setup finished
+        self.assertEqual(self.result["tally"]["fail"], 0)
+        self.assertFalse(self.result["finished"])
+
+    def test_the_reason_names_the_limit_and_when_it_resets(self):
+        self.assertEqual(self.result["incomplete"],
+                         {"phase0": "hit the 5-hour usage limit on turn 1; it resets 3:40am (UTC)"})
+
+    def test_the_report_opens_with_where_and_why_the_run_stopped(self):
+        first = scores.report(self.result).splitlines()[0]
+        self.assertIn("did not finish", first)
+        self.assertIn("phase0 hit the 5-hour usage limit", first)
+        self.assertIn("resets 3:40am (UTC)", first)
+
+    def test_a_limit_without_a_reset_time_says_so(self):
+        events = [{"type": "turn", "stage": "phase0", "turn": 1,
+                   "reply": {"result": "You've hit your weekly limit"}}]
+        self.assertEqual(scores.why_stopped(events, "phase0"),
+                         "hit the weekly usage limit on turn 1; the reply gives no reset time")
 
 
 if __name__ == "__main__":

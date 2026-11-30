@@ -844,7 +844,7 @@ Choice. Only an error ends a stage without an outcome; a turn limit, a stuck per
 
 **Consequence:** checks spanning stages are still scored on what ran.
 
-## 33. Cursor and Copilot get their own files, rendered only where they lack one
+## 34. Cursor and Copilot get their own files, rendered only where they lack one
 
 > **TLDR.** Cursor gets an always-applied rule listing the rules and a session-start hook; Copilot gets one agent file per role, an instructions file and a hook. Each format was checked on the tool's docs page on 30 November 2026.
 > **Your call:** nothing.

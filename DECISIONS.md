@@ -868,6 +868,33 @@ Choice. A shipped status line script (`tools/statusline.py`) shows the 5-hour an
 
 **Consequence:** the template's settings set a status line. A project with its own keeps it; `majles usage --statusline` adds ours only where there is none.
 
+## 36. After the reset, one operating system job resumes the run
+
+> **TLDR.** `majles resume schedule` arms one `launchd`, `at`, cron or Task Scheduler job for the reset plus 5 minutes, which resumes the session with `claude -p --resume`.
+> **Your call:** nothing.
+> **Next:** one real run on a Mac, to see a headless resume and a sleeping Mac.
+
+Problem. At the limit, `claude -p` ends the turn with `resets 3:40am (Asia/Riyadh)` and nothing restarts it.
+
+Choice. The job runs `majles resume run`, which removes the job, then checks the deadline, `ended`, `parked`, a lock, that the session's transcript is in this project, and that no session here has recorded usage since the reset. The reset comes from `usage.json` or the limit text. Rejected: cloud routines, which cannot see local state.
+
+**Consequence:** the job never widens the run's permission mode and refuses `bypassPermissions`.
+
+**Still open:** whether a job missed during sleep runs on wake.
+
+
+## 37. Phase 0 ends with a running v0, and every pull request keeps it running
+
+> **TLDR.** Once Phase 0's ADRs are accepted, the builder makes v0: one command, one real screen, running where the deployment model says, with the must-not-break test.
+> **Your call:** nothing.
+> **Next:** projects get it at their next sync.
+
+Problem. A developer asked to see a working version early, then iterate on it. Nothing ran until slice 1 ended.
+
+Choice. A `v0:` line in the phase plan names the screen. Hard-coded data is fine; a deploy that needs the developer's account stays theirs, and v0 runs locally meanwhile. The tester's v0 check joins the gate, and `**Try it:**` in the status says where to open it. Rejected: v0 as slice 1's first pull request, which keeps Phase 0 all documents.
+
+**Consequence:** ops writes the deploy runbook's first version at v0.
+
 ## 38. Codex and Gemini CLI get their own files; Gemini's settings are merged, never replaced
 
 > **TLDR.** Codex gets one TOML file per role and a session hook; Gemini CLI gets one agent file per role and two entries in `.gemini/settings.json`. Formats checked on each tool's docs page on 30 November 2026.

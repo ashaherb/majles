@@ -17,7 +17,20 @@ the bold first sentence of each entry since your project's version, and lists ev
 - **Autonomous mode sees your usage limit and wraps up before it.** A new status line
   (`tools/statusline.py`) shows the 5-hour and 7-day usage and records it; `majles usage`
   prints it. At 90%, `/autonomous` starts nothing new, pushes its branch and reports.
+- **An autonomous run resumes after the usage limit resets.** `majles resume schedule`
+  arms one job with your operating system for the reset plus 5 minutes; it continues the
+  session in the run's own permission mode, logs to `.majles/resume.log`, and removes
+  itself. `majles resume list` and `majles resume cancel` show and remove it.
   Your step: if your `.claude/settings.json` has no status line, run `majles usage --statusline`.
+- **Phase 0 ends with a running v0.** Once the ADRs are accepted, the builder makes the
+  thinnest version that runs: one command, one real screen, where the deployment model
+  says, with the must-not-break test. The gate's v0 check keeps it running in every pull
+  request. Changes `agents.md`, `done.md`, the architect, builder, tester and ops agents,
+  and `docs/status/README.md`.
+  Your step: Under `## Current phase` in your `CLAUDE.md`, add a `**Try it:**` line above
+  `**Next:**`: where to open the current version and what it should show. Before slice 1,
+  also add a `v0:` line above the slices in `## Phases`: the one screen, the command that
+  starts it, and where it runs.
 - **Other agent tools.** `majles new --tools claude,cursor,copilot,codex` and `majles tools
   add|remove <name>` record the tools a project is worked in, in `.majles.json`. For any
   tool besides Claude Code, the next `majles sync` renders `AGENTS.md` and copies the skills

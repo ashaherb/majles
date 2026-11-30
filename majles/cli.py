@@ -35,6 +35,9 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
     majles usage [project] [--check] [--statusline]
                                            the plan usage the status line last recorded;
                                            --check exits 1 at the wrap-up threshold
+    majles resume schedule|list|cancel|run [project]
+                                           one job that resumes an autonomous run after the
+                                           usage limit resets (majles/usage.py)
 
 [project] defaults to the current directory. <root>, the directory that holds
 your projects, is --root if given, else $MAJLES_ROOT, else the current
@@ -2428,6 +2431,20 @@ def build_parser():
     p.add_argument("--check", action="store_true", help="exit 1 when a window is at the wrap-up threshold")
     p.add_argument("--statusline", action="store_true",
                    help="add the status line that records usage, if the project has none")
+    p = command("resume", "resume an autonomous run after the usage limit resets", project=False)
+    acts = p.add_subparsers(dest="action", required=True, metavar="<action>",
+                            help="schedule, list, cancel or run")
+    for name, text in (("schedule", "arm one job for the reset time plus 5 minutes"),
+                       ("list", "show the job scheduled here"), ("cancel", "remove the job and its lock"),
+                       ("run", "what the job runs; checks, then resumes the session once")):
+        a = acts.add_parser(name, help=text, description=text)
+        a.add_argument("project", nargs="?", help=PROJECT_HELP)
+        if name == "schedule":
+            a.add_argument("--session", help="the session to resume (default: the one the status line recorded)")
+            a.add_argument("--at", help="the reset: the limit message, a time such as 3:40am, ISO 8601 or Unix "
+                                        "seconds (default: the recorded reset)")
+            a.add_argument("--permission-mode", choices=usage.MODES,
+                           help="no wider than the run's own (default: the run's own, else default)")
     for p in sub.choices.values():  # --root is accepted after the command too
         p.add_argument("--root", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     return ap
@@ -2439,7 +2456,7 @@ def main(argv=None):
     root = projects_root(a.root)
     try:
         BP = default_source() if a.cmd not in ("detach", "lint", "placeholders", "research-find", "migrate",
-                                                 "assumptions", "doctor", "usage") else None
+                                                 "assumptions", "doctor", "usage", "resume") else None
         if a.cmd == "new":
             return cmd_new(BP, a.slug, root, a.tools)
         if a.cmd == "adopt":
@@ -2482,6 +2499,12 @@ def main(argv=None):
             return tools.cmd_tools(BP, resolve_project(words[0] if words else None), action, name)
         if a.cmd == "usage":
             return usage.cmd_usage(resolve_project(a.project), a.check, a.statusline)
+        if a.cmd == "resume":
+            project = resolve_project(a.project)
+            if a.action == "schedule":
+                return usage.cmd_resume_schedule(project, a.session, a.at, a.permission_mode)
+            return {"list": usage.cmd_resume_list, "cancel": usage.cmd_resume_cancel,
+                    "run": usage.cmd_resume_run}[a.action](project)
     except MajlesError as e:
         print(f"majles: {e}", file=sys.stderr)
         return 2

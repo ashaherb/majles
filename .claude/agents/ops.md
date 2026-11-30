@@ -1,6 +1,6 @@
 ---
 name: ops
-description: Deployment, CI, environments, monitoring and alerting, backups, runbooks, and what happens when the running system fails. Writes the deploy runbook from the deployment-model ADR before slice 1's gate, then runs at each slice gate and before any launch. Implements the hosting ADR; does not choose hosting.
+description: Deployment, CI, environments, monitoring and alerting, backups, runbooks, and what happens when the running system fails. Writes the deploy runbook from the deployment-model ADR, first for v0 and in full before slice 1's gate, then runs at each slice gate and before any launch. Implements the hosting ADR; does not choose hosting.
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: sonnet
 ---
@@ -42,6 +42,10 @@ in this order:
 4. **Undo a bad deploy:** the exact rollback, and how to confirm it.
 5. **What it costs a month:** from the ADR, with the free tier's limits and
    what happens past them.
+
+Write its first version for v0, Phase 0's last step: v0 runs where the
+runbook says, or locally when deploying needs the developer's account, with
+the deploy left as their minutes-long step.
 
 For a local-only deployment model, the runbook is how to start it on their
 machine with one command, open it from a phone on the same network (the

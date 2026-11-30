@@ -73,10 +73,13 @@ the developer's yes (`.claude/rules/asking.md`).
 protocol and working rules. Nothing has been researched yet, there are no ADRs,
 and there is no phase plan.
 
+**Try it:** nothing runs yet; v0 is Phase 0's last step.
+
 **Next:** the architect's foundation pass. Start it with "run the architect on
 the Phase 0 brief in CLAUDE.md".
 
-This section is the project's status: the phase, what exists, and one
+This section is the project's status: the phase, what exists, **Try it:**
+(where to open the current version, and what it should show), and one
 **Next:** line, which points at the current slice once there are slices. Change
 **Next:** in the same commit as the work that makes it wrong. **Next:** holds
 only what is next; finished work is in git. This file goes with every call of
@@ -93,9 +96,12 @@ later slice adds to it, and infrastructure comes in the slice that needs it
 slices are cut from: {{CORE_FLOWS}}.
 
 The architect drafts this plan in Phase 0 and the developer approves it. One
-short block per slice:
+`v0:` line, then one short block per slice:
 
 ```markdown
+v0: the one screen of the core flow it shows, where the must-not-break
+behaviour happens; the one command that starts it; and where it runs.
+
 ### Slice N. <name>
 
 What a user can do at the end of it.
@@ -144,6 +150,14 @@ How deep Phase 0 goes follows **Pace.** above: a week unless it says a month
   slice 1's `Riskiest unknown:`, `Must not break:` and `Ships when:`, which
   follows from the deployment model. Decisions not needed by
   slice 1 go under the slice that needs them.
+- **v0, the last step:** once the ADRs are accepted, the builder makes the
+  thinnest version that runs: one command starts it, it shows one real screen
+  of the core flow (hard-coded data is fine), and it runs where the deployment
+  model says, or on the developer's machine when deploying needs their
+  account (then the deploy is their minutes-long step in `ops/deploy.md`). The
+  tester adds the must-not-break test against it, shown failing on a planted
+  bug, and the v0 check the gate runs from then on. Every slice iterates on
+  v0 and keeps it running (`.claude/rules/done.md`).
 - **`docs/open-questions.md`:** everything the architect was not confident
   about. Ten honest open questions beat a plan that pretends to be certain.
 - **Only the scaffolding the stack itself needs**, inside the layout in
@@ -191,10 +205,12 @@ enough for the pace and whether the decisions follow from it. Then the
 developer reads each ADR with the options it rejected, explained in plain
 words (`.claude/rules/talking.md`), and says yes to it or argues. An ADR moves
 from proposed to accepted only with that yes. No feature code is written until
-every ADR Phase 0 rests on is accepted and the critic has reviewed.
+every ADR Phase 0 rests on is accepted and the critic has reviewed. Then
+comes v0; at a week's pace it lands on day 1 or 2. Phase 0 closes when v0
+runs and the developer has a two-line try-it: "open X, you should see Y".
 
-When Phase 0 closes, delete this Phase 0 brief section and rewrite **Next:** to
-point at slice 1.
+When Phase 0 closes, delete this Phase 0 brief section, set **Try it:** to
+v0's address, and rewrite **Next:** to point at slice 1.
 
 ---
 

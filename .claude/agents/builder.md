@@ -50,6 +50,16 @@ calls at about 500,000 tokens of context each. Waves keep each agent small. But
 screens filled blank by blank passed every unit test while the screen was
 broken, and a fill-in mounted on a live page before its parts existed broke it.
 
+## v0, Phase 0's last step
+
+Once Phase 0's ADRs are accepted, build v0, a walking skeleton and nothing
+more: it starts with one command written in `README.md`, shows the one real
+screen the phase plan's `v0:` line names (hard-coded data is fine), and runs
+where the deployment-model ADR says. When deploying needs the developer's
+account, it runs locally and the deploy stays their minutes-long step in
+`ops/deploy.md`. From then on every change keeps it running: a pull request
+that breaks v0 is not done (`.claude/rules/done.md`).
+
 ## Ready to ship
 
 Slice 1 ships past the developer's machine (`.claude/rules/done.md`), so keep

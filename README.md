@@ -323,6 +323,20 @@ detail is in `.claude/rules/autonomy.md` and [MAINTAINING.md](MAINTAINING.md).
 To leave it truly unattended, run the session in a permission mode that does not stop to
 ask before each tool call. In manual mode, a permission prompt waits for you.
 
+**Usage limits.** On a claude.ai plan, the status line shows your 5-hour and 7-day usage
+(`5h 62% · resets 15:40 · 7d 41%`) and records it in `.majles/usage.json`; `majles usage`
+prints it. When a window reaches 90% (`usage_threshold` in the state file), the run stops
+starting work, pushes its branch, and runs `majles resume schedule`. That arms one job
+with your operating system (`launchd` on macOS, `at` or cron on Linux, Task Scheduler on
+Windows) for the reset plus 5 minutes. The job resumes the same session with
+`claude -p --resume`, in the run's own permission mode, never a wider one, and does
+nothing if the deadline passed, the run ended or parked, another resume holds the lock,
+or a session here has already used the plan since the reset. It removes itself once it
+runs, and logs to `.majles/resume.log`. `majles resume list` shows it; `majles resume
+cancel` removes it. The computer must be on and logged in at that time. Whether a job
+missed while the computer slept still runs when it wakes is not verified yet, on any of
+the three.
+
 ### Where decisions land
 
 | What | Where |
@@ -487,25 +501,25 @@ majles tools remove codex
 ```
 
 The Claude files stay the one source. For any tool besides Claude Code, sync renders
-`AGENTS.md`, which those tools read, and copies each skill to `.agents/skills/`. Both open
-with a line saying Majles generated them: edit the source, not the copy. Sync treats an
-edit to them like an edit to a shared file, and removing a tool deletes its files only
-when you have not changed them.
+`AGENTS.md`, which those tools read, and copies each skill to `.agents/skills/`; then each
+tool's own files, below. Each Markdown file opens with a line saying Majles generated it:
+edit the source, not the copy. Sync treats an edit to any of them like an edit to a shared
+file, and removing a tool deletes its files only when you have not changed them. A file
+of your own at one of these paths is a conflict sync leaves alone, so merge it by hand.
 
-So far only these shared files exist; each tool's own agent files and session-start
-notice come next. What each tool loses today:
+| Tool | What it gets | What it loses |
+|---|---|---|
+| Codex | `AGENTS.md` and the skills | The team's own files and the session notice: run `majles sync` yourself. It cannot limit an agent's tools. |
+| Cursor | `.cursor/rules/majles.mdc`, always applied, listing the rules; `.cursor/hooks.json`, the session notice. It reads `CLAUDE.md` and `.claude/agents/` itself. | It cannot limit an agent's tools. The notice does not run in cloud agents. |
+| Copilot | `.github/agents/<name>.agent.md` per role, its tools mapped; `.github/copilot-instructions.md`, pointing to `AGENTS.md`; `.github/hooks/majles.json`, the session notice | Each role runs on Copilot's default model; its file names the one Claude Code uses. The notice runs in Copilot CLI and the cloud agent, on macOS and Linux only. |
+| Gemini | `AGENTS.md` and the skills | Pending: Google moved most individual users to Antigravity CLI in June 2026, and which one Majles supports is not decided. |
 
-- **No tool reads `.claude/rules/`.** `AGENTS.md` lists the rules and tells the agent to
-  read them, so they hold only as far as it does.
-- **Codex and Cursor cannot limit which tools an agent uses.** `AGENTS.md` states each
-  role's list in words instead.
-- **The session-start notice is Claude Code's.** Elsewhere, run `majles sync` yourself
-  to see updates.
-- **A skill's Claude-only settings are dropped,** such as `/autonomous` being started by
-  you alone; its copy says so in words. Codex starts a skill with `$autonomous`.
-- **Gemini is pending:** Google moved most individual users from Gemini CLI to
-  Antigravity CLI in June 2026, and which one Majles supports is not decided. `gemini`
-  gets the shared files only.
+In every tool, the rules hold only as far as its agent reads them, and a skill's
+Claude-only settings are dropped (such as `/autonomous` being started by you alone; its
+copy says so in words). Codex starts a skill with `$autonomous`. The notice needs `majles`
+on the machine; without it the hook stays quiet. Not confirmed: whether Copilot in VS
+Code runs `.github/hooks/`, and whether Cursor also runs the Claude Code hook when its
+third-party hooks are on, which would show the notice twice.
 
 ### An existing project
 
@@ -547,6 +561,11 @@ majles board --off            go without the board on purpose; the session line 
 majles research-find <words>  search earlier research in every project under the root
 majles adopt                  bring an existing project in
 majles migrate                move a project made under an earlier name onto Majles
+majles usage                  the plan usage last recorded; --check exits 1 at the
+                              threshold; --statusline adds the status line if there is none
+majles resume schedule        arm one job to resume the run after the limit resets;
+                              --session, --at <time or limit message>, --permission-mode
+majles resume list|cancel     show the job, or remove it and its lock
 ```
 
 Commands that act on one project use the current directory, or take its path as a last

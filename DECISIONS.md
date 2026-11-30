@@ -844,6 +844,44 @@ Choice. Only an error ends a stage without an outcome; a turn limit, a stuck per
 
 **Consequence:** checks spanning stages are still scored on what ran.
 
+## 34. Cursor and Copilot get their own files, rendered only where they lack one
+
+> **TLDR.** Cursor gets an always-applied rule listing the rules and a session-start hook; Copilot gets one agent file per role, an instructions file and a hook. Each format was checked on the tool's docs page on 30 November 2026.
+> **Your call:** nothing.
+> **Next:** Codex's agent files and hook.
+
+Problem. Neither tool reads `.claude/rules/` or Claude Code's hook, and Copilot does not read `.claude/agents/`.
+
+Choice. Render only what each lacks. Cursor reads `CLAUDE.md` and `.claude/agents/` itself, so it gets no agent files. Copilot's agents map Claude tool names to its aliases, which it enforces; a name with no alias is left out and named in words. `model` is left out: which Copilot model matches `opus` is unconfirmed. `majles check --for cursor|copilot` prints the JSON key each hook reads.
+
+**Consequence:** the hooks are JSON, so they carry no generated-file line; the lock still records them.
+
+## 35. Autonomous mode sees plan usage, and wraps up before the limit
+
+> **TLDR.** A status line records plan usage in `.majles/usage.json`, and `/autonomous` stops starting work when a window reaches 90%.
+> **Your call:** nothing; the threshold is a default in the state file.
+> **Next:** a second pull request adds the job that resumes the run after the reset.
+
+Problem. A run that hits the 5-hour limit in `claude -p` ends its turn mid-item, with work unpushed.
+
+Choice. A shipped status line script (`tools/statusline.py`) shows the 5-hour and 7-day share and writes them, with the reset times and the session id, to `.majles/usage.json`. `majles usage --check` exits 1 at the run's `usage_threshold`; the skill then commits, pushes and reports. Rejected: a `StopFailure` hook alone, which fires only after the limit and carries no reset time.
+
+**Consequence:** the template's settings set a status line. A project with its own keeps it; `majles usage --statusline` adds ours only where there is none.
+
+## 36. After the reset, one operating system job resumes the run
+
+> **TLDR.** `majles resume schedule` arms one `launchd`, `at`, cron or Task Scheduler job for the reset plus 5 minutes, which resumes the session with `claude -p --resume`.
+> **Your call:** nothing.
+> **Next:** one real run on a Mac, to see a headless resume and a sleeping Mac.
+
+Problem. At the limit, `claude -p` ends the turn with `resets 3:40am (Asia/Riyadh)` and nothing restarts it.
+
+Choice. The job runs `majles resume run`, which removes the job, then checks the deadline, `ended`, `parked`, a lock, that the session's transcript is in this project, and that no session here has recorded usage since the reset. The reset comes from `usage.json` or the limit text. Rejected: cloud routines, which cannot see local state.
+
+**Consequence:** the job never widens the run's permission mode and refuses `bypassPermissions`.
+
+**Still open:** whether a job missed during sleep runs on wake.
+
 
 ## 37. Phase 0 ends with a running v0, and every pull request keeps it running
 

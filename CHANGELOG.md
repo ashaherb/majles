@@ -7,6 +7,17 @@ the bold first sentence of each entry since your project's version, and lists ev
 
 ## Unreleased
 
+- **Cursor and Copilot get their own files.** With `cursor` on, sync adds
+  `.cursor/rules/majles.mdc` and `.cursor/hooks.json`; with `copilot`, `.github/agents/`,
+  `.github/copilot-instructions.md` and `.github/hooks/majles.json`.
+- **Autonomous mode sees your usage limit and wraps up before it.** A new status line
+  (`tools/statusline.py`) shows the 5-hour and 7-day usage and records it; `majles usage`
+  prints it. At 90%, `/autonomous` starts nothing new, pushes its branch and reports.
+- **An autonomous run resumes after the usage limit resets.** `majles resume schedule`
+  arms one job with your operating system for the reset plus 5 minutes; it continues the
+  session in the run's own permission mode, logs to `.majles/resume.log`, and removes
+  itself. `majles resume list` and `majles resume cancel` show and remove it.
+  Your step: if your `.claude/settings.json` has no status line, run `majles usage --statusline`.
 - **Phase 0 ends with a running v0.** Once the ADRs are accepted, the builder makes the
   thinnest version that runs: one command, one real screen, where the deployment model
   says, with the must-not-break test. The gate's v0 check keeps it running in every pull
@@ -21,7 +32,7 @@ the bold first sentence of each entry since your project's version, and lists ev
   tool besides Claude Code, the next `majles sync` renders `AGENTS.md` and copies the skills
   to `.agents/skills/`, marked as generated; an edit to them is a conflict, as with a shared
   file. `gemini` is accepted and gets those files only. Nothing changes in a project that
-  names no other tool. Each tool's own agent files come in later releases.
+  names no other tool. Codex's own agent files come in a later release.
 - **`majles sync` tells you what changed for your project.** When your project is on an
   older Majles, the preview opens with the bold first sentence of each entry here since
   your version, then the steps only you can do, then the files; `--apply` repeats them at

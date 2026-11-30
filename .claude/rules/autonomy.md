@@ -32,12 +32,13 @@ the agents it briefs work as they always do.
 - Park an item after the same check fails twice. Never re-trigger CI more than
   twice for one item: Actions minutes are an allowance.
 - Before each new item, check `date` against the deadline. Start no new item
-  after it. Wrap up what is in flight (commit, push the branch, stop what you
-  started), and stop any agent still running 30 minutes past the deadline.
+  after it, nor once `majles usage --check` exits 1 (see the skill). Wrap up
+  what is in flight (commit, push the branch, stop what you started), and stop
+  any agent still running 30 minutes past the deadline.
 
 **Why:** in a trial without a terminal, a turn that ended with a builder in
-the background cut it off mid-task. Foreground agents keep the turn alive
-without polling; the caps stop a stuck item or a late agent eating the hours.
+the background cut it off mid-task. Foreground agents keep the turn alive;
+the caps stop a stuck item or a late agent eating the hours.
 
 ## The stop list: always the developer's
 
@@ -66,7 +67,7 @@ Never done in this mode, whatever the goal says:
 - anything the project's rules or `constraints.md` say needs the developer's yes.
 
 When the next step needs one, park the item with a note saying what it waits
-on (a comment on its card, or in the report), and move to the next. Never
+on (on its card, or in the report), and move to the next. Never
 decide it in the mode.
 
 **Why:** nobody is there to say no. Each of these is costly or impossible to
@@ -84,11 +85,10 @@ parts with the word budgets the skill gives:
 - **Parked:** each item and what it waits on;
 - **Next:** what comes next.
 
-Count the words before sending; detail goes in the pull requests. Then the
-continue phrase: `/autonomous continue 2h`, or "continue for 2h". Continuing
-keeps the goal from the state file and writes a new start, deadline and
-`start_commit`.
+Count the words before sending. Then the continue phrase:
+`/autonomous continue 2h`, or "continue for 2h". Continuing keeps the goal
+from the state file and writes a new start, deadline and `start_commit`.
 
 **Why:** one report is what gets read on return, on a phone, and a call
 nobody can find is a call nobody can undo. In a real run the mode built a
-whole slice on one branch, four times the limit, and its report ran 478 words.
+slice on one branch, four times the limit, with a 478-word report.

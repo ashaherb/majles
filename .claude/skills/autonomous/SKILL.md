@@ -15,14 +15,30 @@ The developer typed: $ARGUMENTS
    board.
 2. A continue keeps the goal in `.majles/autonomy.json`. If there is no state
    file, say so in one line and stop.
-3. Write the state file. Split the goal into pull requests before any work
-   starts, each under about 1,000 added lines (`.claude/rules/git.md`): one per
-   board card, per module, or the tests apart from the code. List them in the
-   order you will open them. Never let one branch grow past the limit; when it
-   nears it, finish that pull request and start the next.
+3. Write the state file, with `usage_threshold` besides the rule's fields: 90
+   unless the developer named another percentage; and `permission_mode`, the
+   mode this session runs in (`default`, `acceptEdits` or `auto`; `default` if
+   unsure). Split the goal into pull requests before any work starts, each
+   under about 1,000 added lines (`.claude/rules/git.md`): one per board card,
+   per module, or the tests apart from the code. List them in the order you
+   will open them. Never let one branch grow past the limit; when it nears it,
+   finish that pull request and start the next.
 4. Give the start message the rule describes, with that list.
 5. Work as the rule says, until the deadline or until nothing is ready.
-6. End with one report under 300 words, in plain words
+6. Near the usage limit. Before each new item, run `majles usage --check`
+   (`python3 -m majles usage --check` without the command). It reads what the
+   status line last recorded in `.majles/usage.json`. Exit 1 means a window is
+   at or over `usage_threshold`. Then start nothing new: commit and push the
+   branch, set `paused` in the state file with the reason, and run
+   `majles resume schedule`. It arms one job for the reset plus 5 minutes that
+   resumes this session with `/autonomous continue <time left>`, in the same
+   permission mode, and only if the deadline has not passed. Give the end
+   report below, with the resume time in its first line, without `ended`. If a
+   limit message ends a turn first, the developer can pass its text:
+   `majles resume schedule --at "<the message>"`. A continue clears `paused`.
+   When every item left waits on the stop list, arm nothing: set `parked` to
+   what they wait on, and any job already armed does nothing.
+7. End with one report under 300 words, in plain words
    (`.claude/rules/talking.md`), in exactly this shape:
 
    ```

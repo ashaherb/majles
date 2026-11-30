@@ -12,8 +12,9 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
     majles disable <module> [project]       turn a module off
     majles sync [project] [--apply] [--diff] [--take PATH ...]
     majles sync --all [--apply]             every project under <root>
-    majles check [project]                  notice if behind, lint finds anything, or the board
-                                           is off; the SessionStart hook
+    majles check [--for TOOL] [project]     notice if behind, lint finds anything, or the board
+                                           is off; the SessionStart hook (--for cursor|copilot
+                                           prints that tool's hook format)
     majles board [project]                  check bd, Node and the board view, say what is
                                            missing, and turn the beads module on
     majles board --off [project]            record that the project goes without the board on
@@ -31,6 +32,12 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
     majles tools [add|remove <name>] [project]
                                            the agent tools the project uses besides Claude Code;
                                            sync renders their files (majles/tools.py)
+    majles usage [project] [--check] [--statusline]
+                                           the plan usage the status line last recorded;
+                                           --check exits 1 at the wrap-up threshold
+    majles resume schedule|list|cancel|run [project]
+                                           one job that resumes an autonomous run after the
+                                           usage limit resets (majles/usage.py)
 
 [project] defaults to the current directory. <root>, the directory that holds
 your projects, is --root if given, else $MAJLES_ROOT, else the current
@@ -76,7 +83,7 @@ import subprocess
 import sys
 import textwrap
 
-from . import __version__, tools, whatsnew
+from . import __version__, tools, usage, whatsnew
 
 BP_ROOT = pathlib.Path(__file__).resolve().parent.parent  # the checkout, when run from one
 PACKAGED = pathlib.Path(__file__).resolve().parent / "template"  # the template, in a built wheel
@@ -912,16 +919,19 @@ def lint_notice(project):
     return f"Lint: {', '.join(counts)}. Run: {SELF} lint"
 
 
-def cmd_check(bp, project):
-    """For the SessionStart hook: say something only when there is something to do.
-    Never fails loudly; a broken check must not break a session, and a broken
-    lint must not hide the update notice."""
+CHECK_ADVICE = ("\nMention this to the developer once. Do not sync unless they ask (.claude/rules/majles.md). "
+                "Bring open assumptions to them two at a time (.claude/rules/assumptions.md).")
+
+
+def session_notices(bp, project):
+    """Every notice for the session start, one per line, or "" when there is nothing to say.
+    A notice that fails is skipped, so a broken lint never hides the update notice."""
     try:
         bp = as_source(bp)
         if not has_lock(project) or project.resolve() == bp.root.resolve():
-            return 0
+            return ""
     except Exception:
-        return 0
+        return ""
     notices = []
     for notice in (lambda: update_notice(bp, project), lambda: lint_notice(project),
                    lambda: migrate_notice(project), lambda: board_notice(project),
@@ -932,19 +942,23 @@ def cmd_check(bp, project):
             msg = None
         if msg:
             notices.append(msg)
-    if not notices:
-        return 0
-    msg = "\n".join(notices)
+    return "\n".join(notices)
+
+
+def cmd_check(bp, project, tool="claude"):
+    """For the SessionStart hook: say something only when there is something to do.
+    Never fails loudly; a broken check must not break a session. `tool` picks the
+    output format: Claude Code's, or the one another tool's hook reads
+    (tools.HOOK_CONTEXT_KEY), which is `{}` when there is nothing to say."""
     try:
-        print(json.dumps({
-            "systemMessage": msg,
-            "hookSpecificOutput": {
-                "hookEventName": "SessionStart",
-                "additionalContext": msg + "\nMention this to the developer once. Do not sync unless "
-                                           "they ask (.claude/rules/majles.md). Bring open assumptions "
-                                           "to them two at a time (.claude/rules/assumptions.md).",
-            },
-        }))
+        msg = session_notices(bp, project)
+        if tool != "claude":
+            print(json.dumps(tools.session_notice(tool, msg + CHECK_ADVICE if msg else "")))
+        elif msg:
+            print(json.dumps({
+                "systemMessage": msg,
+                "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": msg + CHECK_ADVICE},
+            }))
     except Exception:
         pass
     return 0
@@ -2392,7 +2406,9 @@ def build_parser():
     p.add_argument("--take", action="append", default=[], metavar="PATH",
                    help="replace this file with the template's version even if it was edited here "
                         "(repeat for more files)")
-    command("check", "say if the project has updates or lint findings; the session-start hook runs this")
+    p = command("check", "say if the project has updates or lint findings; the session-start hook runs this")
+    p.add_argument("--for", dest="tool", default="claude", choices=["claude", *tools.HOOK_CONTEXT_KEY],
+                   help="print the notice in this tool's hook format (default: claude)")
     p = command("board", "check what the work board needs, say what is missing, and turn it on")
     p.add_argument("--off", action="store_true", help="record that this project goes without the board on purpose")
     p = command("detach", "make a shared file this project's own, so sync leaves it alone", project=False)
@@ -2411,6 +2427,24 @@ def build_parser():
     p.add_argument("words", nargs="*", metavar="[add|remove <name>] [project]",
                    help="nothing to show the list; add or remove and a tool's name to change it; "
                         "then the project folder (default: the current folder)")
+    p = command("usage", "show the plan usage the status line last recorded, and its age")
+    p.add_argument("--check", action="store_true", help="exit 1 when a window is at the wrap-up threshold")
+    p.add_argument("--statusline", action="store_true",
+                   help="add the status line that records usage, if the project has none")
+    p = command("resume", "resume an autonomous run after the usage limit resets", project=False)
+    acts = p.add_subparsers(dest="action", required=True, metavar="<action>",
+                            help="schedule, list, cancel or run")
+    for name, text in (("schedule", "arm one job for the reset time plus 5 minutes"),
+                       ("list", "show the job scheduled here"), ("cancel", "remove the job and its lock"),
+                       ("run", "what the job runs; checks, then resumes the session once")):
+        a = acts.add_parser(name, help=text, description=text)
+        a.add_argument("project", nargs="?", help=PROJECT_HELP)
+        if name == "schedule":
+            a.add_argument("--session", help="the session to resume (default: the one the status line recorded)")
+            a.add_argument("--at", help="the reset: the limit message, a time such as 3:40am, ISO 8601 or Unix "
+                                        "seconds (default: the recorded reset)")
+            a.add_argument("--permission-mode", choices=usage.MODES,
+                           help="no wider than the run's own (default: the run's own, else default)")
     for p in sub.choices.values():  # --root is accepted after the command too
         p.add_argument("--root", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     return ap
@@ -2422,7 +2456,7 @@ def main(argv=None):
     root = projects_root(a.root)
     try:
         BP = default_source() if a.cmd not in ("detach", "lint", "placeholders", "research-find", "migrate",
-                                                 "assumptions", "doctor") else None
+                                                 "assumptions", "doctor", "usage", "resume") else None
         if a.cmd == "new":
             return cmd_new(BP, a.slug, root, a.tools)
         if a.cmd == "adopt":
@@ -2437,7 +2471,7 @@ def main(argv=None):
                 return cmd_sync_all(BP, a.apply, a.diff, root)
             return cmd_sync(BP, resolve_project(a.project), a.apply, a.diff, a.take)
         if a.cmd == "check":
-            return cmd_check(BP, resolve_project(a.project))
+            return cmd_check(BP, resolve_project(a.project), a.tool)
         if a.cmd == "board":
             if a.off:
                 return cmd_board_off(resolve_project(a.project))
@@ -2463,6 +2497,14 @@ def main(argv=None):
             if len(words) > 1:
                 ap.error(f"tools: too many arguments: {' '.join(words)}")
             return tools.cmd_tools(BP, resolve_project(words[0] if words else None), action, name)
+        if a.cmd == "usage":
+            return usage.cmd_usage(resolve_project(a.project), a.check, a.statusline)
+        if a.cmd == "resume":
+            project = resolve_project(a.project)
+            if a.action == "schedule":
+                return usage.cmd_resume_schedule(project, a.session, a.at, a.permission_mode)
+            return {"list": usage.cmd_resume_list, "cancel": usage.cmd_resume_cancel,
+                    "run": usage.cmd_resume_run}[a.action](project)
     except MajlesError as e:
         print(f"majles: {e}", file=sys.stderr)
         return 2

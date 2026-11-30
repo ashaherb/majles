@@ -1,5 +1,9 @@
 {
   "fallbackModel": ["opus"],
+  "statusLine": {
+    "type": "command",
+    "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/tools/statusline.py\""
+  },
   "permissions": {
     "deny": [
       "Read(./.env)",

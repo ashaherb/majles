@@ -1237,5 +1237,42 @@ class ShippingASlice(unittest.TestCase):
         for part in ("`main`'s last commit", "never from a branch", "`ops/deploy.md`"):
             self.assertIn(part, deploy, part)
 
+class Writing(unittest.TestCase):
+    # DECISIONS.md entry 32: every document opens with the TLDR block, within a word budget.
+    RULE = ".claude/rules/writing.md"
+    LABELS = ("**TLDR.**", "**Your call:**", "**Next:**")
+
+    def test_the_rule_ships_shared_short_and_listed(self):
+        self.assertIn(("core", self.RULE), {(m, d) for m, kind, _, d in ENTRIES if kind == "shared"})
+        self.assertLess(len((ROOT / self.RULE).read_bytes()), 3000)
+        self.assertIn("`writing.md`", text("template/CLAUDE.md"))
+        rule = flat(self.RULE)
+        for label in self.LABELS:
+            self.assertIn(label, rule)
+        for budget in ("| ADR | 350 |", "| Spec | 600 per flow |", "| Critic or security review | 400 |",
+                       "500 Shallow, 900 Medium, 1,500 Deep", "| Research request | 250 |",
+                       "| Research decision | 200 |", "| Engineering spec | 600 |", "| Agent report | 300"):
+            self.assertIn(budget, rule)
+
+    def test_each_format_opens_with_the_block_and_names_its_budget(self):
+        for rel, budget, copies in [("docs/adr/README.md", "350 words", 1),
+                                    ("docs/specs/README.md", "600 words", 1),
+                                    ("docs/reviews/README.md", "400 words", 1),
+                                    ("docs/security/README.md", "400 words", 1),
+                                    ("docs/research/README.md", "1,500 words", 3),
+                                    (".claude/agents/100x-engineer.md", "600 words", 1)]:
+            body = text(rel)
+            for label in self.LABELS:
+                self.assertEqual(body.count("> " + label), copies, (rel, label))
+            self.assertIn(budget, flat(rel), rel)
+            self.assertIn("writing.md", body, rel)
+        self.assertIn("writing.md", text("docs/engineering/README.md"))
+
+    def test_the_agents_that_write_them_point_at_the_rule(self):
+        for agent in ("architect", "product", "researcher", "critic", "security", "100x-engineer",
+                      "builder", "tester", "designer"):
+            self.assertIn("`.claude/rules/writing.md`", flat(f".claude/agents/{agent}.md"), agent)
+
+
 if __name__ == "__main__":
     unittest.main()

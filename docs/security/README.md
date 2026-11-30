@@ -40,13 +40,18 @@ A control without a "Where it lives" is not in place.
 
 ## Reviews
 
-`NNNN-what-was-reviewed.md`, numbered in the order the reviews happened.
+`NNNN-what-was-reviewed.md`, numbered in the order the reviews happened, at
+most **400 words** after the block (`.claude/rules/writing.md`).
 
 ```markdown
 # NNNN. Security review of <slice or change>
 
 Date: YYYY-MM-DD
 Reviewed: <commit range, and the areas touched>
+
+> **TLDR.** Safe to ship or not, and the worst finding.
+> **Your call:** each risk to accept or fix, yes/no; or "nothing".
+> **Next:** who fixes what, or "nothing blocks".
 
 ## Blocking
 
@@ -58,7 +63,7 @@ Same shape, labelled as opinions.
 
 ## What I checked and found sound
 
-Briefly, so the next review does not repeat it.
+One line each, so the next review does not repeat it.
 ```
 
 When blocking findings are fixed, the security agent runs a fix check and

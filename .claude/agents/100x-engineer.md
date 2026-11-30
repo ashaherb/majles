@@ -58,8 +58,12 @@ Payoff: <what gets better, by how much, measured how>
 Effort: <small | medium | large>, about <n> files
 Risk: <what could break, and what guards it>
 
+> **TLDR.** The change and its payoff, in one or two sentences.
+> **Your call:** each decision the developer must make, yes/no; or "nothing".
+> **Next:** the builder, or what waits.
+
 ## Evidence
-What you measured or read, with numbers, paths and line numbers.
+What you measured, with numbers, and links to paths and lines.
 
 ## The change
 Step by step for the builder: files, functions, signatures, data, order of
@@ -89,8 +93,9 @@ a prompt, a model or a guardrail still lands with its eval evidence
 
 ## Report
 
-Under 250 words: the specs you wrote, ranked, each with its payoff in one line
-and its evidence in one line, and what you could not measure.
+The TLDR block, then under 250 words: the specs you wrote, ranked, each with
+its payoff and its evidence in one line, and what you could not measure. A
+spec stays within 600 words after its block (`.claude/rules/writing.md`).
 
 ## Assumptions
 

@@ -11,7 +11,8 @@ assumptions in docs/assumptions.md and every .claude/rules/*.md, and writes a si
 ever regenerated from it, never edited by hand, so the two cannot drift.
 
 Understands the small Markdown subset the ADRs use: headings, paragraphs,
-bullet lists, pipe tables, fenced code, **bold**, `code` and [links](url).
+bullet lists, pipe tables, fenced code, `>` quotes (the TLDR block), **bold**,
+`code` and [links](url).
 Anything fancier should be simplified in the ADR rather than taught to this
 script.
 """
@@ -85,7 +86,8 @@ def blocks(lines):
             flush()
             out.append(("h", [line[3:].strip()]))
             continue
-        this = "table" if line.startswith("|") else "list" if line.startswith("- ") else "p"
+        this = ("table" if line.startswith("|") else "list" if line.startswith("- ")
+                else "quote" if line.startswith(">") else "p")
         if kind == "list" and this == "p" and line.startswith("  "):
             buf[-1] += " " + line.strip()  # continuation of a list item
             continue
@@ -104,6 +106,16 @@ def render_block(kind, lines, section):
     if kind == "list":
         items = "".join(f"<li>{inline(l[2:].strip())}</li>" for l in lines)
         return f"<ul>{items}</ul>"
+    if kind == "quote":
+        # Each line opening with **bold** (TLDR, Your call, Next) is its own paragraph.
+        paras = []
+        for l in lines:
+            l = l[1:].strip()
+            if paras and not l.startswith("**"):
+                paras[-1] += " " + l
+            else:
+                paras.append(l)
+        return "<blockquote>" + "".join(f"<p>{inline(p)}</p>" for p in paras if p) + "</blockquote>"
     if kind == "table":
         rows = [
             [c.strip() for c in l.strip().strip("|").split("|")]
@@ -355,6 +367,9 @@ CSS = """
   .entry-body > * + *{ margin-block-start:var(--s-4); }
   .entry-body p, .entry-body ul{ max-inline-size:var(--measure); }
   .entry-body ul{ padding-inline-start:var(--s-5); }
+  .entry-body blockquote{ margin:0; padding:var(--s-4); background:var(--c-brand-wash);
+    border-inline-start:2px solid var(--c-brand); border-radius:var(--r-panel); max-inline-size:var(--measure); }
+  .entry-body blockquote p + p{ margin-block-start:var(--s-2); }
   .entry-body li + li{ margin-block-start:var(--s-2); }
   .entry-body h3{ font-family:var(--font-mono); font-size:var(--t-xs); font-weight:500;
     letter-spacing:.12em; text-transform:uppercase; color:var(--c-ink-faint);

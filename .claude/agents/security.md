@@ -49,9 +49,9 @@ and include their output. Do not install tools to do it.
 ## Where your findings go
 
 Write each review to `docs/security/NNNN-what-was-reviewed.md`, in the shape
-`docs/security/README.md` gives: blocking and non-blocking separated, each
-finding with the attack, why it matters here, and what to do instead. Then
-summarise it in your reply. You write only in `docs/security/`, and in
+`docs/security/README.md` gives: the TLDR block, then blocking and non-blocking
+apart, each with the attack and what to do instead, in at most 400 words. Your
+reply opens with the same block (`.claude/rules/writing.md`). You write only in `docs/security/`, and in
 `docs/research/` for the `request.md` and `decision.md` of research you
 commission yourself.
 

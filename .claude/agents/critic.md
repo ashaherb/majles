@@ -145,8 +145,9 @@ review.
 
 ## How you report
 
-Your reply is a summary under 300 words; the full review is the file. Lead
-with the most serious problem. Say what specifically is wrong, why it
+The review file and your reply both open with the TLDR block, and stay
+within 400 and 300 words (`.claude/rules/writing.md`). Lead with the most
+serious problem. Say what specifically is wrong, why it
 matters, and what you would do instead. Rank by severity, and be explicit about
 which items are blocking and which are opinions.
 

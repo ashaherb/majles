@@ -126,8 +126,8 @@ dependency needs research like any other (`.claude/rules/research.md`).
 ## Your report
 
 Run the whole acceptance suite before you report, showing only failures and
-the summary line, and stop every server you started. Then say, in under 300
-words: which criteria are covered, which pass, which fail (each with its spec
+the summary line, and stop every server you started. Then report, opening with the TLDR block
+(`.claude/rules/writing.md`), in under 300 words: which criteria are covered, which pass, which fail (each with its spec
 line), which could not be tested and why, whether the slice's exit test
 passes, in slice 1 whether the must-not-break test failed on its planted
 bug and passed without it, whether the try-it checklist is written, and after

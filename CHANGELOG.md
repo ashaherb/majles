@@ -5,6 +5,10 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it.
 
 ## Unreleased
 
+- **Every document opens with a TLDR and your call.** A new rule, `.claude/rules/writing.md`, puts
+  a three-line block (TLDR, Your call, Next) atop each ADR, spec, research file, review,
+  engineering spec and agent report, with a word budget per kind that `majles lint` checks,
+  leaving documents written before your sync as info only.
 - **Setup knows a benchmark run.** When `MAJLES_BENCH` is set, `SETUP.md` creates no
   GitHub repo, pushes nothing to GitHub and does not ask about the owner; it pushes to
   the local folder in `MAJLES_BENCH_REMOTE`, if any. Nothing changes otherwise. `SETUP.md`

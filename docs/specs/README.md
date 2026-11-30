@@ -2,35 +2,35 @@
 
 Owner: **product**. Nobody else writes here.
 
-One file per user flow, named for the flow as the user would describe it:
-for example `sign-up.md` or `export-a-report.md`. Specs are written per slice
-of the phase plan in `CLAUDE.md`, for the flows in that slice only.
+One file per user flow, named as the user would say it (`sign-up.md`), written
+per slice for that slice's flows only. Specs are living: what the user gets is
+decided here and edited in place as the product is tried
+(`.claude/rules/decisions.md`). They describe behaviour, never implementation:
+a spec that names a framework or a table has crossed into the architect's.
 
-A spec is finished only when it contains all six:
+## Shape
 
-1. **The job**: what the user is trying to get done, in their words.
-2. **The experience**: what the user should feel and notice, what makes it
-   good rather than merely working, and what the product does on its own
-   initiative.
-3. **Happy path**: step by step, from arrival.
-4. **Empty state**: exact copy, in every supported language.
-5. **Error state**: exact copy, and what the user can still do.
-6. **Loading state**: what is on screen before data arrives.
+```markdown
+# <The flow, as the user says it>
 
-Then acceptance criteria, written so the tester can test against them. And
-where the flow touches it, how "The one number" in `CLAUDE.md` is measured: the
-event, when it fires, and what counts, for ops to wire.
+Research: docs/research/<task>/ | none
 
-Every spec cites the research behind it in a `Research:` line at the top. A claim
-about how users behave that no research supports is written as an assumption
-and labelled as one.
+> **TLDR.** What the user can do, and what makes it good.
+> **Your call:** each choice the developer must make, yes/no or pick one; or "nothing".
+> **Next:** who builds it, or what waits.
+```
 
-A spec missing the empty, error or loading state is unfinished. Those three
-states decide whether the person in "Who this is for" trusts the product, so they are
-not a polish pass.
+Then, in at most **600 words** after the block (`.claude/rules/writing.md`):
 
-Specs are living: what the user gets is decided here, not in an ADR, and is
-edited in place as the product is tried (`.claude/rules/decisions.md`).
+1. **The job**, in the user's words.
+2. **The experience**: what they should feel and notice, and what the product
+   does on its own initiative.
+3. **Happy path**, step by step.
+4. **Empty, error and loading states**, with exact copy in every supported
+   language, and what the user can still do after an error.
+5. **Acceptance criteria** the tester can test against.
+6. Where the flow touches it, how "The one number" in `CLAUDE.md` is measured:
+   the event, when it fires, what counts. Ops wires it.
 
-Specs describe behaviour, never implementation. If a spec names a framework or a
-table, it has crossed into the architect's territory.
+A spec missing the empty, error or loading state is unfinished. A claim about
+how users behave that no research supports is labelled an assumption.

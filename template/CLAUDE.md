@@ -210,6 +210,8 @@ every agent automatically, and each rule is short and carries its reason:
 - `assumptions.md`: every limit the team assumed is registered, cited, and
   brought to the developer to confirm or lift.
 - `tokens.md`: short-lived agents, short reports, short standing text.
+- `writing.md`: every document opens with a TLDR and your call, within a word
+  budget.
 - `code-organization.md`: code a person can maintain.
 - `ownership.md`: which agent writes in which directory.
 - `research.md`: research only what blocks, how deep, the budget and the

@@ -712,3 +712,15 @@ against a list of known work domains, which would hard-code someone's accounts.
 `doctor` runs from a checkout or a newer install, and `majles --help` lacking `doctor` is the
 sign. An owner that is an organisation the account belongs to is a false warning, said so in
 its line. Tests in `Doctor` put stand-in tools on a PATH that holds only them.
+
+## 32. Every document opens with a TLDR and the developer's call, within a word budget
+
+> **TLDR.** A shared rule, `writing.md`, opens each ADR, spec, research file, review and report with three lines, and gives each kind a word budget; `majles lint` checks both.
+> **Your call:** nothing; a project detaches the rule to change a budget.
+> **Next:** projects get it at their next sync.
+
+Problem. A developer reviewing a real run found every document long enough to make review tedious.
+
+Choice. The block (TLDR, Your call, Next), budgets per kind, and shorter formats. Lint warns on a missing block or an overrun; `--strict` fails. A document git first added before the commit that added the rule is grandfathered, as one info line: that commit is the sync date, so nothing is stored. Rejected: an opt-out marker on every old document.
+
+**Consequence:** the ADR template compares options in a table, and the renderer draws `>` quotes. A renamed old document counts as new.

@@ -41,6 +41,16 @@ class Replay(unittest.TestCase):
             self.assertIn("11 passed, 0 failed", (pathlib.Path(out) / "report.md").read_text())
             self.assertTrue((pathlib.Path(out) / "scores.json").is_file())
 
+    def test_a_run_that_did_not_finish_exits_non_zero(self):
+        recording = FIXTURE.with_name("usage-limit-run.jsonl")
+        self.assertEqual(driver.replay(driver.read(recording)), driver.read(recording))
+        with tempfile.TemporaryDirectory() as out:
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = run.main(["replay", str(recording), "--out", out])
+            self.assertEqual(code, run.INCOMPLETE)
+            report = (pathlib.Path(out) / "report.md").read_text()
+            self.assertTrue(report.startswith("**The run did not finish.**"))
+
 
 class Fake:
     """A transport and observer from a list of (reply, probe) pairs; a string reply raises."""

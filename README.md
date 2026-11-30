@@ -493,25 +493,25 @@ majles tools remove codex
 ```
 
 The Claude files stay the one source. For any tool besides Claude Code, sync renders
-`AGENTS.md`, which those tools read, and copies each skill to `.agents/skills/`. Both open
-with a line saying Majles generated them: edit the source, not the copy. Sync treats an
-edit to them like an edit to a shared file, and removing a tool deletes its files only
-when you have not changed them.
+`AGENTS.md`, which those tools read, and copies each skill to `.agents/skills/`; then each
+tool's own files, below. Each Markdown file opens with a line saying Majles generated it:
+edit the source, not the copy. Sync treats an edit to any of them like an edit to a shared
+file, and removing a tool deletes its files only when you have not changed them. A file
+of your own at one of these paths is a conflict sync leaves alone, so merge it by hand.
 
-So far only these shared files exist; each tool's own agent files and session-start
-notice come next. What each tool loses today:
+| Tool | What it gets | What it loses |
+|---|---|---|
+| Codex | `AGENTS.md` and the skills | The team's own files and the session notice: run `majles sync` yourself. It cannot limit an agent's tools. |
+| Cursor | `.cursor/rules/majles.mdc`, always applied, listing the rules; `.cursor/hooks.json`, the session notice. It reads `CLAUDE.md` and `.claude/agents/` itself. | It cannot limit an agent's tools. The notice does not run in cloud agents. |
+| Copilot | `.github/agents/<name>.agent.md` per role, its tools mapped; `.github/copilot-instructions.md`, pointing to `AGENTS.md`; `.github/hooks/majles.json`, the session notice | Each role runs on Copilot's default model; its file names the one Claude Code uses. The notice runs in Copilot CLI and the cloud agent, on macOS and Linux only. |
+| Gemini | `AGENTS.md` and the skills | Pending: Google moved most individual users to Antigravity CLI in June 2026, and which one Majles supports is not decided. |
 
-- **No tool reads `.claude/rules/`.** `AGENTS.md` lists the rules and tells the agent to
-  read them, so they hold only as far as it does.
-- **Codex and Cursor cannot limit which tools an agent uses.** `AGENTS.md` states each
-  role's list in words instead.
-- **The session-start notice is Claude Code's.** Elsewhere, run `majles sync` yourself
-  to see updates.
-- **A skill's Claude-only settings are dropped,** such as `/autonomous` being started by
-  you alone; its copy says so in words. Codex starts a skill with `$autonomous`.
-- **Gemini is pending:** Google moved most individual users from Gemini CLI to
-  Antigravity CLI in June 2026, and which one Majles supports is not decided. `gemini`
-  gets the shared files only.
+In every tool, the rules hold only as far as its agent reads them, and a skill's
+Claude-only settings are dropped (such as `/autonomous` being started by you alone; its
+copy says so in words). Codex starts a skill with `$autonomous`. The notice needs `majles`
+on the machine; without it the hook stays quiet. Not confirmed: whether Copilot in VS
+Code runs `.github/hooks/`, and whether Cursor also runs the Claude Code hook when its
+third-party hooks are on, which would show the notice twice.
 
 ### An existing project
 

@@ -19,6 +19,9 @@ trial run (`DECISIONS.md`, entry 26).
 - `fixtures/week-run.jsonl`: a synthetic recording of persona (a) through every
   stage, written to pass every check. The tests replay it and edit it. It is not a
   real run.
+- `fixtures/usage-limit-run.jsonl`: a real run of persona (b), trimmed, whose Phase 0
+  stopped on its first turn at the plan's usage limit. The tests check it scores as
+  incomplete.
 
 ## A real run
 
@@ -40,7 +43,8 @@ not finish ends the run.
 
 Results go to `bench/results/<time>-<persona>/` (git-ignored): `recording.jsonl`,
 `scores.json` and `report.md`. The project stays in a temporary folder, printed at the
-end, for reading; delete it when done. The command exits 1 when any check fails.
+end, for reading; delete it when done. The command exits 1 when any check fails, and 3
+when the run did not finish.
 
 Run it from a checkout on the commit you want to measure: `majles new` reads the
 checkout's committed HEAD, never its working tree, so uncommitted edits are not tested.
@@ -100,8 +104,17 @@ and run the tests, which load every persona.
 
 ## The checks
 
-Each is pass, fail, n/a (the stage did not run, or the check does not apply) or info.
-The text checks are heuristics: a failure says where to read the transcript.
+Each is pass, fail, n/a (the stage was not asked for, or the check does not apply), info,
+or incomplete. The text checks are heuristics: a failure says where to read the transcript.
+
+**A run that did not finish.** A stage that stopped with an error (a usage limit, a turn
+that timed out, a reply that was an error), and a stage asked for that never ran because
+the run stopped first, has its checks marked incomplete with the reason, never pass or
+fail. A stage that ended on its turn limit, stuck, or on a network remote did end, and is
+scored. The report's first line
+then says where the run stopped and why; for a usage limit, which limit and when it resets,
+read from Claude Code's reply ("hit your ... limit", "resets ..."). The checks that span
+stages (`talk.`, `run.`, `cost.`) are still scored.
 
 | Check | Passes when |
 |---|---|

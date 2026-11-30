@@ -832,6 +832,30 @@ Choice. The block (TLDR, Your call, Next), budgets per kind, and shorter formats
 
 **Consequence:** the ADR template compares options in a table, and the renderer draws `>` quotes. A renamed old document counts as new.
 
+## 33. A benchmark run cut off is incomplete, never scored
+
+> **TLDR.** A stage that stopped with an error, or never ran, has its checks marked incomplete with the reason; the report opens with where and why, and `run.py` exits 3.
+> **Your call:** nothing.
+> **Next:** rerun the cut-off run after its limit resets.
+
+Problem. A real run hit the plan's 5-hour usage limit on Phase 0's first turn, yet its Phase 0 checks were scored: one fail, two passes.
+
+Choice. Only an error ends a stage without an outcome; a turn limit, a stuck persona or a network remote is scored. A usage limit is named, with its reset time read from the reply. Rejected: n/a, which reads as "does not apply" and hides that the run must be redone.
+
+**Consequence:** checks spanning stages are still scored on what ran.
+
+## 34. Cursor and Copilot get their own files, rendered only where they lack one
+
+> **TLDR.** Cursor gets an always-applied rule listing the rules and a session-start hook; Copilot gets one agent file per role, an instructions file and a hook. Each format was checked on the tool's docs page on 30 November 2026.
+> **Your call:** nothing.
+> **Next:** Codex's agent files and hook.
+
+Problem. Neither tool reads `.claude/rules/` or Claude Code's hook, and Copilot does not read `.claude/agents/`.
+
+Choice. Render only what each lacks. Cursor reads `CLAUDE.md` and `.claude/agents/` itself, so it gets no agent files. Copilot's agents map Claude tool names to its aliases, which it enforces; a name with no alias is left out and named in words. `model` is left out: which Copilot model matches `opus` is unconfirmed. `majles check --for cursor|copilot` prints the JSON key each hook reads.
+
+**Consequence:** the hooks are JSON, so they carry no generated-file line; the lock still records them.
+
 ## 33. Autonomous mode sees plan usage, and wraps up before the limit
 
 > **TLDR.** A status line records plan usage in `.majles/usage.json`, and `/autonomous` stops starting work when a window reaches 90%.

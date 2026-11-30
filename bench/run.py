@@ -6,6 +6,8 @@
 
 `run` spends the maintainer's Claude usage and never creates a GitHub repo or pushes
 (bench/README.md). `replay` re-drives a recording without calling Claude, and scores it.
+Both exit 0 when every check that applies passes, 1 when one fails, and 3 when the run did
+not finish (a stage stopped with an error or never ran).
 """
 
 import argparse
@@ -24,6 +26,7 @@ import scores
 
 HERE = pathlib.Path(__file__).resolve().parent
 CHECKOUT = HERE.parent
+FAILED, INCOMPLETE = 1, 3  # exit codes; 2 is argparse's, for a bad command line
 
 
 def write_results(events, out):
@@ -33,7 +36,9 @@ def write_results(events, out):
     (out / "report.md").write_text(scores.report(result), encoding="utf-8")
     print(scores.report(result))
     print(f"Results in {out}")
-    return 0 if result["tally"]["fail"] == 0 else 1
+    if not result["finished"]:
+        return INCOMPLETE  # a run cut off is never a pass, whatever its scored checks say
+    return FAILED if result["tally"]["fail"] else 0
 
 
 def cmd_run(args):

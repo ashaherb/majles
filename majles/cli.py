@@ -12,8 +12,9 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
     majles disable <module> [project]       turn a module off
     majles sync [project] [--apply] [--diff] [--take PATH ...]
     majles sync --all [--apply]             every project under <root>
-    majles check [project]                  notice if behind, lint finds anything, or the board
-                                           is off; the SessionStart hook
+    majles check [--for TOOL] [project]     notice if behind, lint finds anything, or the board
+                                           is off; the SessionStart hook (--for cursor|copilot
+                                           prints that tool's hook format)
     majles board [project]                  check bd, Node and the board view, say what is
                                            missing, and turn the beads module on
     majles board --off [project]            record that the project goes without the board on
@@ -915,16 +916,19 @@ def lint_notice(project):
     return f"Lint: {', '.join(counts)}. Run: {SELF} lint"
 
 
-def cmd_check(bp, project):
-    """For the SessionStart hook: say something only when there is something to do.
-    Never fails loudly; a broken check must not break a session, and a broken
-    lint must not hide the update notice."""
+CHECK_ADVICE = ("\nMention this to the developer once. Do not sync unless they ask (.claude/rules/majles.md). "
+                "Bring open assumptions to them two at a time (.claude/rules/assumptions.md).")
+
+
+def session_notices(bp, project):
+    """Every notice for the session start, one per line, or "" when there is nothing to say.
+    A notice that fails is skipped, so a broken lint never hides the update notice."""
     try:
         bp = as_source(bp)
         if not has_lock(project) or project.resolve() == bp.root.resolve():
-            return 0
+            return ""
     except Exception:
-        return 0
+        return ""
     notices = []
     for notice in (lambda: update_notice(bp, project), lambda: lint_notice(project),
                    lambda: migrate_notice(project), lambda: board_notice(project),
@@ -935,19 +939,23 @@ def cmd_check(bp, project):
             msg = None
         if msg:
             notices.append(msg)
-    if not notices:
-        return 0
-    msg = "\n".join(notices)
+    return "\n".join(notices)
+
+
+def cmd_check(bp, project, tool="claude"):
+    """For the SessionStart hook: say something only when there is something to do.
+    Never fails loudly; a broken check must not break a session. `tool` picks the
+    output format: Claude Code's, or the one another tool's hook reads
+    (tools.HOOK_CONTEXT_KEY), which is `{}` when there is nothing to say."""
     try:
-        print(json.dumps({
-            "systemMessage": msg,
-            "hookSpecificOutput": {
-                "hookEventName": "SessionStart",
-                "additionalContext": msg + "\nMention this to the developer once. Do not sync unless "
-                                           "they ask (.claude/rules/majles.md). Bring open assumptions "
-                                           "to them two at a time (.claude/rules/assumptions.md).",
-            },
-        }))
+        msg = session_notices(bp, project)
+        if tool != "claude":
+            print(json.dumps(tools.session_notice(tool, msg + CHECK_ADVICE if msg else "")))
+        elif msg:
+            print(json.dumps({
+                "systemMessage": msg,
+                "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": msg + CHECK_ADVICE},
+            }))
     except Exception:
         pass
     return 0
@@ -2395,7 +2403,9 @@ def build_parser():
     p.add_argument("--take", action="append", default=[], metavar="PATH",
                    help="replace this file with the template's version even if it was edited here "
                         "(repeat for more files)")
-    command("check", "say if the project has updates or lint findings; the session-start hook runs this")
+    p = command("check", "say if the project has updates or lint findings; the session-start hook runs this")
+    p.add_argument("--for", dest="tool", default="claude", choices=["claude", *tools.HOOK_CONTEXT_KEY],
+                   help="print the notice in this tool's hook format (default: claude)")
     p = command("board", "check what the work board needs, say what is missing, and turn it on")
     p.add_argument("--off", action="store_true", help="record that this project goes without the board on purpose")
     p = command("detach", "make a shared file this project's own, so sync leaves it alone", project=False)
@@ -2444,7 +2454,7 @@ def main(argv=None):
                 return cmd_sync_all(BP, a.apply, a.diff, root)
             return cmd_sync(BP, resolve_project(a.project), a.apply, a.diff, a.take)
         if a.cmd == "check":
-            return cmd_check(BP, resolve_project(a.project))
+            return cmd_check(BP, resolve_project(a.project), a.tool)
         if a.cmd == "board":
             if a.off:
                 return cmd_board_off(resolve_project(a.project))

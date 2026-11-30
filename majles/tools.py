@@ -310,10 +310,12 @@ def render_codex_agents(t):
     """Each role at `.codex/agents/<name>.toml`, with the three fields Codex requires. Codex has
     no per-agent tool list, so the role's limit is said in words. `model` is left out: Claude
     is reachable in Codex only through a gateway the user sets up, so the agent inherits the
-    session's model and the instructions name the one Claude Code uses. Unconfirmed: the docs'
-    examples name agents with underscores; whether a hyphen works is not stated."""
+    session's model and the instructions name the one Claude Code uses. The docs' examples
+    name agents with underscores and never say a hyphen works, so hyphens become underscores
+    (`100x-engineer` is `100x_engineer` here)."""
     out = {}
-    for name, dest, fields, body in team(t):
+    for role, dest, fields, body in team(t):
+        name = role.replace("-", "_")
         claude, notes = claude_tools(fields), []
         if claude:
             notes.append(f"In Claude Code this role may use only {', '.join(claude)}. Codex cannot hold "
@@ -323,7 +325,7 @@ def render_codex_agents(t):
         note = f"**{' '.join(notes).strip()}**\n\n" if notes else ""
         text = (f"# {generated_line(f'`{dest}`')}\n"
                 f"name = {toml_string(name)}\n"
-                f"description = {toml_string(value(fields, 'description') or f'The {name} role.')}\n"
+                f"description = {toml_string(value(fields, 'description') or f'The {role} role.')}\n"
                 f"developer_instructions = {toml_string(note + body.lstrip(chr(10)), multiline=True)}\n")
         out[f"{CODEX_AGENTS}/{name}.toml"] = text.encode("utf-8")
     return out

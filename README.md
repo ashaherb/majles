@@ -511,8 +511,8 @@ Claude-only settings are dropped (such as `/autonomous` being started by you alo
 copy says so in words). Codex starts a skill with `$autonomous`. The notice needs `majles`
 on the machine; without it the hook stays quiet. Not confirmed: whether Copilot in VS
 Code runs `.github/hooks/`, and whether Cursor also runs the Claude Code hook when its
-third-party hooks are on, which would show the notice twice; and whether Codex accepts a
-hyphen in an agent's name, such as `100x-engineer` (its examples use underscores).
+third-party hooks are on, which would show the notice twice. In Codex, a hyphen in an agent's name becomes an underscore (`100x_engineer`),
+as in its examples.
 
 ### An existing project
 

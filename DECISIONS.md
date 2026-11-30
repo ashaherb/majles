@@ -880,4 +880,4 @@ Choice. Gemini CLI now, Antigravity later (the developer's call). Codex roles st
 
 **Consequence:** a merged file is the project's own: an edit outside Majles's entries is no conflict.
 
-**Still open:** whether Codex accepts a hyphen in an agent's name.
+**Still open:** whether Codex accepts a hyphen in an agent's name; until then a hyphen becomes an underscore.

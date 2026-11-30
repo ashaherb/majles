@@ -272,6 +272,8 @@ majles/cli.py             new, adopt, enable, disable, sync, check, board,
                           `python3 -m majles`
 majles/tools.py           `majles tools`, and the files sync renders for other
                           agent tools: AGENTS.md, .agents/skills/
+majles/usage.py           `majles usage`: the usage the status line recorded, and the
+                          check autonomous mode runs to wrap up before the limit
 majles/manifest.txt       every shipped file, as shared or once, by module
 majles/test_*.py          tests for the CLI, and checks on the template itself
 .githooks/pre-push        refuses pushes to main, then runs pre-push.local
@@ -302,6 +304,7 @@ design/                   the design system, once researched (ui module)
 plan/                     the developer's business plan
 tools/render_decisions.py builds the published decision log, with tests
 tools/render_status.py    builds the published status page, with tests
+tools/statusline.py       the status line: shows plan usage and records it in .majles/
 optional/i18n/            languages and right-to-left module
 optional/content/         editor agent and content/README.md template
 optional/ai/              ai agent, its rule and evals/README.md, for products that call a model
@@ -444,7 +447,7 @@ To add a file, put it in `majles/manifest.txt` under the right module, as
 
 ```bash
 python3 -m unittest discover -s majles -p 'test_*.py'
-python3 -m unittest tools/test_render_decisions.py tools/test_render_status.py
+python3 -m unittest tools/test_render_decisions.py tools/test_render_status.py tools/test_statusline.py
 python3 -m unittest discover -s bench -p 'test_*.py'
 ```
 

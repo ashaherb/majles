@@ -831,3 +831,15 @@ Problem. A developer reviewing a real run found every document long enough to ma
 Choice. The block (TLDR, Your call, Next), budgets per kind, and shorter formats. Lint warns on a missing block or an overrun; `--strict` fails. A document git first added before the commit that added the rule is grandfathered, as one info line: that commit is the sync date, so nothing is stored. Rejected: an opt-out marker on every old document.
 
 **Consequence:** the ADR template compares options in a table, and the renderer draws `>` quotes. A renamed old document counts as new.
+
+## 33. Autonomous mode sees plan usage, and wraps up before the limit
+
+> **TLDR.** A status line records plan usage in `.majles/usage.json`, and `/autonomous` stops starting work when a window reaches 90%.
+> **Your call:** nothing; the threshold is a default in the state file.
+> **Next:** a second pull request adds the job that resumes the run after the reset.
+
+Problem. A run that hits the 5-hour limit in `claude -p` ends its turn mid-item, with work unpushed.
+
+Choice. A shipped status line script (`tools/statusline.py`) shows the 5-hour and 7-day share and writes them, with the reset times and the session id, to `.majles/usage.json`. `majles usage --check` exits 1 at the run's `usage_threshold`; the skill then commits, pushes and reports. Rejected: a `StopFailure` hook alone, which fires only after the limit and carries no reset time.
+
+**Consequence:** the template's settings set a status line. A project with its own keeps it; `majles usage --statusline` adds ours only where there is none.

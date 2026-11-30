@@ -51,7 +51,7 @@ jobs:
       - name: Tests
         run: |
           python -m unittest discover -s majles -p 'test_*.py'
-          python -m unittest tools/test_render_decisions.py tools/test_render_status.py
+          python -m unittest tools/test_render_decisions.py tools/test_render_status.py tools/test_statusline.py
       - name: Build the sdist and the wheel
         run: |
           python -m build --no-isolation --outdir dist .

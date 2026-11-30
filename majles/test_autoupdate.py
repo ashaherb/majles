@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-from majles import autoupdate, cli  # noqa: E402
+from majles import autoupdate, cli, tools  # noqa: E402
 
 CHANGELOG = """# Changelog
 
@@ -197,10 +197,12 @@ class On(Base):
         with mock.patch.object(autoupdate.shutil, "which", return_value=None):
             self.assertIn("uv is not on the PATH", self.notice()[0])
         self.assertIn("needs Majles installed with uv or pipx", self.notice(kind=None)[0])
-        self.assertIn("allows 10 seconds, too few", self.notice(tool="cursor")[0])
-        run = Runner()
-        self.notice(run=run, tool="cursor")
-        self.assertEqual(run.calls, [])
+        # Every tool's hook now allows 60 seconds; a shorter one (an older render) must fall back.
+        with mock.patch.object(tools, "HOOK_TIMEOUT", 10):
+            self.assertIn("allows 10 seconds, too few", self.notice(tool="cursor")[0])
+            run = Runner()
+            self.notice(run=run, tool="cursor")
+            self.assertEqual(run.calls, [])
 
     def test_a_failed_sync_says_so_and_asks_for_no_restart(self):
         msg, updated = self.notice(run=Runner(sync=(2, "majles: broken lock\n")))

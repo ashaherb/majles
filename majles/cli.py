@@ -13,8 +13,8 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
     majles sync [project] [--apply] [--diff] [--take PATH ...]
     majles sync --all [--apply]             every project under <root>
     majles check [--for TOOL] [project]     notice if behind, lint finds anything, or the board
-                                           is off; the SessionStart hook (--for cursor|copilot
-                                           prints that tool's hook format)
+                                           is off; the SessionStart hook (--for codex, cursor,
+                                           copilot or gemini prints that tool's hook format)
     majles check --prompt [project]         the prompt hook: after an automatic update, remind the
                                            session to restart (majles/autoupdate.py)
     majles autoupdate [on|off] [project]    show, or turn on or off, automatic updates

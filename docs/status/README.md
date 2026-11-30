@@ -10,7 +10,8 @@ that is not also in the repo. `CLAUDE.md`'s prose never reaches it.
 
 ```
 docs/status/
-  tldr.md      three to five lines, one statement per line: where the project is
+  tldr.md      three to five lines, one statement per line: where the project is;
+               one line says where to try the current version (.claude/rules/done.md)
   now.md       what is being built: a handful of one-line `- ` items
   next.md      what comes after: a handful of one-line `- ` items
   waiting.md   what waits on the developer: one numbered line each, newest last

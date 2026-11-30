@@ -7,6 +7,10 @@ the bold first sentence of each entry since your project's version, and lists ev
 
 ## Unreleased
 
+- **Codex and Gemini CLI get their own files.** With `codex` on, sync adds `.codex/agents/`
+  and `.codex/hooks.json`; with `gemini`, `.gemini/agents/` and `.gemini/settings.json`,
+  merged into yours if you have one. Every tool's session hook now allows 60 seconds, as
+  Claude Code's does. Your step: trust the Codex hook once in `/hooks`.
 - **Cursor and Copilot get their own files.** With `cursor` on, sync adds
   `.cursor/rules/majles.mdc` and `.cursor/hooks.json`; with `copilot`, `.github/agents/`,
   `.github/copilot-instructions.md` and `.github/hooks/majles.json`.

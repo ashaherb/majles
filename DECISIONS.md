@@ -867,3 +867,17 @@ Problem. A run that hits the 5-hour limit in `claude -p` ends its turn mid-item,
 Choice. A shipped status line script (`tools/statusline.py`) shows the 5-hour and 7-day share and writes them, with the reset times and the session id, to `.majles/usage.json`. `majles usage --check` exits 1 at the run's `usage_threshold`; the skill then commits, pushes and reports. Rejected: a `StopFailure` hook alone, which fires only after the limit and carries no reset time.
 
 **Consequence:** the template's settings set a status line. A project with its own keeps it; `majles usage --statusline` adds ours only where there is none.
+
+## 38. Codex and Gemini CLI get their own files; Gemini's settings are merged, never replaced
+
+> **TLDR.** Codex gets one TOML file per role and a session hook; Gemini CLI gets one agent file per role and two entries in `.gemini/settings.json`. Formats checked on each tool's docs page on 30 November 2026.
+> **Your call:** nothing.
+> **Next:** Antigravity CLI, issue #46.
+
+Problem. Codex has no per-agent tool list. Gemini reads `AGENTS.md` and its hooks only from `.gemini/settings.json`, a file a project may already have.
+
+Choice. Gemini CLI now, Antigravity later (the developer's call). Codex roles state their tool limit in words. Gemini roles map Claude tool names to Gemini's. Neither sets `model`. Sync merges `AGENTS.md` into `context.fileName` and adds the hook to the project's settings, and takes both out on removal. A file it cannot parse is a conflict. Both hooks print Claude Code's JSON shape.
+
+**Consequence:** a merged file is the project's own: an edit outside Majles's entries is no conflict.
+
+**Still open:** whether Codex accepts a hyphen in an agent's name.

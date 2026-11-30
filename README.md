@@ -501,17 +501,18 @@ of your own at one of these paths is a conflict sync leaves alone, so merge it b
 
 | Tool | What it gets | What it loses |
 |---|---|---|
-| Codex | `AGENTS.md` and the skills | The team's own files and the session notice: run `majles sync` yourself. It cannot limit an agent's tools. |
+| Codex | `.codex/agents/<name>.toml` per role; `.codex/hooks.json`, the session notice, which runs once you trust it in `/hooks` | It cannot limit an agent's tools, so each role's file states its limit in words. Each role runs on the session's model. |
 | Cursor | `.cursor/rules/majles.mdc`, always applied, listing the rules; `.cursor/hooks.json`, the session notice. It reads `CLAUDE.md` and `.claude/agents/` itself. | It cannot limit an agent's tools. The notice does not run in cloud agents. |
 | Copilot | `.github/agents/<name>.agent.md` per role, its tools mapped; `.github/copilot-instructions.md`, pointing to `AGENTS.md`; `.github/hooks/majles.json`, the session notice | Each role runs on Copilot's default model; its file names the one Claude Code uses. The notice runs in Copilot CLI and the cloud agent, on macOS and Linux only. |
-| Gemini | `AGENTS.md` and the skills | Pending: Google moved most individual users to Antigravity CLI in June 2026, and which one Majles supports is not decided. |
+| Gemini CLI | `.gemini/agents/<name>.md` per role, its tools mapped; `.gemini/settings.json`, which reads `AGENTS.md` and runs the session notice. A settings file of your own is kept: sync adds these two entries to it, and removing the tool takes them out. | Each role runs on a Gemini model. Google moved individual Google AI plans to Antigravity CLI in June 2026; Gemini CLI remains for API keys and Code Assist. Antigravity is [issue #46](https://github.com/ashaherb/majles/issues/46). |
 
 In every tool, the rules hold only as far as its agent reads them, and a skill's
 Claude-only settings are dropped (such as `/autonomous` being started by you alone; its
 copy says so in words). Codex starts a skill with `$autonomous`. The notice needs `majles`
 on the machine; without it the hook stays quiet. Not confirmed: whether Copilot in VS
 Code runs `.github/hooks/`, and whether Cursor also runs the Claude Code hook when its
-third-party hooks are on, which would show the notice twice.
+third-party hooks are on, which would show the notice twice; and whether Codex accepts a
+hyphen in an agent's name, such as `100x-engineer` (its examples use underscores).
 
 ### An existing project
 

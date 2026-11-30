@@ -28,6 +28,11 @@ Date: 2026-01-01
 Needed by: slice 2
 Amends: 0007
 
+> **TLDR.** We chose B,
+> because it is simpler.
+> **Your call:** nothing.
+> **Next:** the builder.
+
 ## Context
 
 Why it was hard.
@@ -64,6 +69,12 @@ A new fact.
         self.assertIn('<span class="rel">Amends 0007</span>', out)
         self.assertIn('<span class="rel">Needed by slice 2</span>', out)
         self.assertNotIn("<p>Needed by", out)
+
+    def test_the_tldr_block_renders_one_paragraph_per_label(self):
+        out = self.render()[3]
+        self.assertIn("<blockquote><p><strong>TLDR.</strong> We chose B, because it is simpler.</p>"
+                      "<p><strong>Your call:</strong> nothing.</p>"
+                      "<p><strong>Next:</strong> the builder.</p></blockquote>", out)
 
     def test_only_the_chosen_option_is_marked(self):
         out = self.render()[3]

@@ -101,7 +101,8 @@ than the code.
   run its end-to-end tests and look at the screen in a browser at phone and
   desktop size (`.claude/rules/done.md`).
 - Stop every server, watcher and background command you started.
-- Report in under 300 words (`.claude/rules/tokens.md`): what changed, the
+- Report in under 300 words, opening with the TLDR block
+  (`.claude/rules/writing.md`): what changed, the
   tests you ran and their result, every `ASSUMPTION` marker you added or left,
   and anything you could not do.
 

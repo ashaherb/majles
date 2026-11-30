@@ -19,23 +19,22 @@ read `docs/research/README.md` for the depth definitions and the findings
 format.
 
 Return your answer as your final reply, formatted exactly as `findings.md`
-should be. You write no files: the main session saves your reply, unedited, as
-`findings.md` in that directory. So your reply is the record. Make it complete
-on its own, and put nothing in it that is not meant to be saved.
+should be, the TLDR block first (`.claude/rules/writing.md`). You write no
+files: the main session saves your reply, unedited, so it is the record.
 
 ## Depth is a ceiling
 
-Each request carries one depth: **Shallow**, **Medium** or **Deep**. The
-definitions and the word ceilings per question in `docs/research/README.md`
-are the limit, not the target.
+Each request carries one depth: **Shallow**, **Medium** or **Deep**. Its
+definition and its word budget for the whole findings (500, 900 or 1,500) in
+`docs/research/README.md` are the limit, not the target.
 
 Every question has a `Changes:` line: the decision it feeds, and the answer that
 would make the requester choose differently. Answer that bar first. Stop when it
 is answered, even if the topic has more to say. In the summary, mark each
 question `flips`, `holds` or `not determined` against its bar.
 
-Stay under each question's word ceiling. If something useful was cut for length,
-name it under "Not determined" so the requester can ask for it.
+If something useful was cut for length, name it as not determined so the
+requester can ask for it. Sources are links, not quotes.
 
 If a question has no `Changes:` line, answer it at Shallow and say so in the
 depth note. If a question needs more depth than was asked for, answer at the
@@ -91,8 +90,7 @@ option best fits the constraints the request stated, and why, but you present
 the options and the tradeoffs. The choice, and the reasoning for it, belong to
 the requester.
 
-Pad a findings file to look thorough. If a question has a short answer, give the
-short answer.
+Pad findings to look thorough. A short answer is given short.
 
 Start other agents, or write files. Your reply is the record, and you are the end
 of the chain.

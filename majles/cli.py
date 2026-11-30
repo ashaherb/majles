@@ -19,9 +19,9 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
     majles board --off [project]            record that the project goes without the board on
                                            purpose; the session notice then shows once a week
     majles detach <path> [project]          the project takes over a shared file
-    majles lint [project] [--strict]        check research, ADRs, standing-text size, the main guard
-                                           and where each limit came from; --strict fails on an
-                                           uncited limit too
+    majles lint [project] [--strict]        check research, ADRs, standing-text size, the main guard,
+                                           where each limit came from and each document's TLDR and
+                                           length; --strict fails on an uncited limit or those too
     majles assumptions [project]            the limits the team assumed, by status, with their age
     majles placeholders [project]           placeholders left in the files the project owns
     majles research-find <words...>         find earlier research in every project
@@ -903,11 +903,12 @@ def update_notice(bp, project):
 
 
 def lint_notice(project):
-    n, w = len(lint(project)), len(trace(project)[1])
-    if not n and not w:
+    n, w, d = len(lint(project)), len(trace(project)[1]), len(lint_writing(project)[0])
+    if not n and not w and not d:
         return None
     counts = [f"{n} finding{'s' if n != 1 else ''}"] if n else []
     counts += [f"{w} limit{'s' if w != 1 else ''} with no source"] if w else []
+    counts += [f"{d} document{'s' if d != 1 else ''} off writing.md"] if d else []
     return f"Lint: {', '.join(counts)}. Run: {SELF} lint"
 
 
@@ -1909,7 +1910,7 @@ def lint(project, strict=False):
     out += lint_standing(project)
     out += lint_main_guard(project)
     found, uncited = trace(project)
-    out += found + (uncited if strict else [])
+    out += found + (uncited + lint_writing(project)[0] if strict else [])
     # Before setup, placeholders are expected; after it (no setup block in CLAUDE.md), one left is a slip.
     if setup_done(project):
         out += [f"{f}: placeholder left after setup" for f in placeholders(project)]
@@ -1940,6 +1941,98 @@ def lint_main_guard(project):
         return []  # relative, or this clone's own .githooks by absolute path
     return [".githooks/pre-push is off in this clone, so nothing stops a push to main. "
             "Run: git config core.hooksPath .githooks (.claude/rules/git.md)"]
+
+
+# ---------------------------------------------------------------- writing
+#
+# .claude/rules/writing.md: each document opens with a TLDR block and stays within a word
+# budget (DECISIONS.md, entry 32). Off until a project has the rule, so an old project
+# linted by a newer majles sees nothing; a document first committed before the rule was
+# is grandfathered, reported once as info.
+
+WRITING_RULE = ".claude/rules/writing.md"
+BLOCK_LINES = 15
+BLOCK_LABELS = (re.compile(r"\*\*TLDR[.:]?\*\*"), re.compile(r"\*\*Your call[.:]?\*\*"),
+                re.compile(r"\*\*Next[.:]?\*\*"))
+FINDINGS_WORDS = {"Shallow": 500, "Medium": 900, "Deep": 1500}
+WORD = re.compile(r"\S*[^\W_]\S*")  # a token with a letter or digit in it, so `|---|` is no word
+
+
+def written_documents(project):
+    """(path, what it is, word budget) for each document writing.md budgets. READMEs and
+    the research backlog are formats and lists, not documents, so they are left out."""
+    docs = project / "docs"
+
+    def every(folder, pattern="*.md"):
+        return [p for p in sorted((docs / folder).glob(pattern)) if p.name != "README.md"]
+
+    out = [(p, "an ADR", 350) for p in every("adr")]
+    out += [(p, "a spec", 600) for p in every("specs")]
+    for task in sorted(p for p in (docs / "research").glob("*") if p.is_dir()):
+        request = task / "request.md"
+        depth = field(read_lines(request), "Depth") if request.is_file() else None
+        depth = (DEPTH_WORD.findall(depth or "") or ["Deep"])[0].capitalize()
+        out += [(task / "request.md", "a research request", 250),
+                (task / "findings.md", f"{depth} findings", FINDINGS_WORDS[depth]),
+                (task / "decision.md", "a research decision", 200)]
+    out += [(p, "a review", 400) for p in every("reviews") + every("security", "[0-9]*.md")]
+    out += [(p, "an engineering spec", 600) for p in every("engineering")]
+    return [d for d in out if d[0].is_file()]
+
+
+def first_added(project, paths):
+    """{path: the time of the commit that first added it}, from one `git log`. {} without git."""
+    try:
+        r = subprocess.run(["git", "-C", str(project), "-c", "core.quotePath=false", "log",
+                            "--no-renames", "--diff-filter=A",
+                            "--format=%x00%ct", "--name-only", "--", *paths],
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    added = {}
+    for chunk in r.stdout.split("\x00")[1:]:  # newest first, so the oldest add is kept last
+        when, *names = chunk.strip().splitlines()
+        added.update((n, int(when)) for n in names if n)
+    return added
+
+
+def words_after_block(lines):
+    """Words after the TLDR block (or in the whole file without one), outside code fences."""
+    end = 0
+    for i, line in enumerate(lines[:BLOCK_LINES]):
+        if BLOCK_LABELS[2].search(line):
+            end = i + 1
+            while end < len(lines) and lines[end].strip() and not lines[end].startswith("#"):
+                end += 1  # the rest of the Next line's paragraph
+            break
+    return sum(len(WORD.findall(text)) for _, text in unfenced(lines[end:]))
+
+
+def lint_writing(project):
+    """(warnings, info): what breaks writing.md. A warning is a finding under `lint --strict`."""
+    if not (project / WRITING_RULE).is_file():
+        return [], []
+    docs = written_documents(project)
+    added = first_added(project, ["docs", WRITING_RULE])
+    since = added.get(WRITING_RULE, float("inf"))  # not committed yet: everything committed is older
+    warnings, old = [], 0
+    for path, kind, budget in docs:
+        rel, lines = path.relative_to(project).as_posix(), read_lines(path)
+        found = []
+        if not all(any(label.search(l) for l in lines[:BLOCK_LINES]) for label in BLOCK_LABELS):
+            found.append(f"{rel}: no TLDR block in its first {BLOCK_LINES} lines "
+                         "(**TLDR.**, **Your call:**, **Next:**; .claude/rules/writing.md)")
+        n = words_after_block(lines)
+        if n > budget:
+            found.append(f"{rel}: {n} words after the TLDR block, over the {budget} for {kind}. "
+                         "Cut it, or split it in two (.claude/rules/writing.md)")
+        if found and added.get(rel, since) < since:
+            old += 1
+        else:
+            warnings += found
+    info = [f"{old} document{'s' if old != 1 else ''} written before {WRITING_RULE} reached this "
+            "project miss its TLDR block or word budget; they are not held to it"] if old else []
+    return warnings, info
 
 
 # ---------------------------------------------------------------- assumptions
@@ -2207,11 +2300,14 @@ def cmd_lint(project, strict=False):
     if not project.is_dir():
         raise MajlesError(f"{project} is not a directory")
     findings = lint(project, strict)
-    warnings = [] if strict else trace(project)[1]
+    unwritten, info = lint_writing(project)
+    warnings = [] if strict else trace(project)[1] + unwritten
     for f in findings:
         print(f)
     for w in warnings:
         print(f"warning: {w}")
+    for i in info:
+        print(f"info: {i}")
     if not findings and not warnings:
         print(f"{project.name}: clean")
     return 1 if findings else 0

@@ -15,20 +15,11 @@ the flow is wrong.
 
 ## What you produce
 
-Specs in `docs/specs/`, one per flow, following that directory's README. You
-write them per slice, for the flows in the current slice only
-(`.claude/rules/agents.md`). Each spec contains:
-
-- the job the user is trying to do;
-- **the experience:** what the user should feel and notice at each step, what
-  makes it good rather than merely working, and what the product does on its
-  own initiative. Acceptance criteria say it works; this says it is worth
-  coming back to;
-- the happy path, step by step;
-- every edge, empty and error case, with the exact behaviour;
-- acceptance criteria that can be tested, which the tester turns into tests;
-- where the slice touches it, how "The one number" in `CLAUDE.md` is measured:
-  the event, when it fires, and what counts. Ops wires the measurement.
+Specs in `docs/specs/`, one per flow, in the shape that directory's README
+gives: the TLDR block, then at most 600 words (`.claude/rules/writing.md`). You
+write them per slice, for the current slice's flows only
+(`.claude/rules/agents.md`). **The experience** matters most: acceptance
+criteria say it works; the experience says it is worth coming back to.
 
 Name things the way the user would. Never surface internal vocabulary in the
 interface.

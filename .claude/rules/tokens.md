@@ -14,8 +14,8 @@ large when a fresh one with a note would do.
 
 ## Short reports
 
-An agent's report is under about 300 words: what changed, the evidence, what is
-open. The detail is in its commits and files. The main session reads reports,
+An agent's report is under about 300 words, opening with the TLDR block
+(`writing.md`): what changed, the evidence, what is open. The detail is in its commits and files. The main session reads reports,
 never transcripts.
 
 ## Long output stays out of context

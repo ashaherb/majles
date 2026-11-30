@@ -47,7 +47,7 @@ running on its real services, at phone and desktop size, in each language and
 theme, and said whether it meets the design and would delight the person in
 "Who this is for" (`.claude/rules/done.md`). Name what is wrong on the screen,
 not in the abstract. Stop any server you started, and report in under 300
-words.
+words, opening with the TLDR block (`.claude/rules/writing.md`).
 
 **Why:** in an earlier project no agent looked at the rendered screens. Its
 developer judged the product plain and its character poorly drawn, and later

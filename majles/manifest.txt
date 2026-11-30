@@ -32,6 +32,7 @@ shared .claude/rules/research.md
 shared .claude/rules/talking.md
 shared .claude/rules/tokens.md
 shared .claude/rules/working-style.md
+shared .claude/rules/writing.md
 shared .claude/skills/autonomous/SKILL.md
 shared .githooks/pre-push
 shared docs/adr/README.md

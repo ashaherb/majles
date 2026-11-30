@@ -1487,6 +1487,104 @@ class Assumptions(Base):
             self.assertEqual(bp.main(["assumptions", str(self.project)]), 0)
 
 
+BLOCK = "> **TLDR.** What.\n> **Your call:** nothing.\n> **Next:** the builder.\n"
+
+
+class Writing(Base):
+    # .claude/rules/writing.md and DECISIONS.md entry 32: the TLDR block, word budgets.
+    def setUp(self):
+        super().setUp()
+        self.write(bp.WRITING_RULE, "# Writing\n")
+
+    def write(self, rel, text):
+        p = self.project / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+
+    def doc(self, rel, words=10, block=True):
+        self.write(rel, "# Title\n\n" + (BLOCK if block else "") + "\n" + "word " * words + "\n")
+
+    def git(self, *args):
+        run("git", "-c", "user.name=t", "-c", "user.email=t@t", *args, cwd=self.project)
+
+    def test_off_until_the_project_has_the_rule(self):
+        (self.project / bp.WRITING_RULE).unlink()
+        self.doc("docs/adr/0001-a.md", words=999, block=False)
+        self.assertEqual(bp.lint_writing(self.project), ([], []))
+
+    def test_a_missing_block_warns_and_fails_only_under_strict(self):
+        self.doc("docs/specs/sign-up.md", block=False)
+        warnings, info = bp.lint_writing(self.project)
+        self.assertEqual(len(warnings), 1, warnings)
+        self.assertIn("docs/specs/sign-up.md: no TLDR block in its first 15 lines", warnings[0])
+        self.assertEqual(info, [])
+        code, out = quiet(bp.cmd_lint, self.project)
+        self.assertEqual(code, 0)
+        self.assertIn("warning: docs/specs/sign-up.md: no TLDR block", out)
+        self.assertEqual(quiet(bp.cmd_lint, self.project, True)[0], 1)
+        self.assertIn(warnings[0], bp.lint(self.project, strict=True))
+
+    def test_a_block_past_line_15_is_missing(self):
+        self.write("docs/reviews/0001-a.md", "# A\n" + "\n" * 15 + BLOCK)
+        self.assertIn("no TLDR block", bp.lint_writing(self.project)[0][0])
+
+    def test_over_budget_counts_words_after_the_block_and_outside_code(self):
+        self.doc("docs/adr/0001-a.md", words=350)
+        self.write("docs/adr/0002-b.md", "# B\n\n" + BLOCK + "\n```\n" + "code " * 500 + "\n```\n")
+        self.doc("docs/engineering/0001-c.md", words=601)
+        warnings = bp.lint_writing(self.project)[0]
+        self.assertEqual(len(warnings), 1, warnings)
+        self.assertIn("docs/engineering/0001-c.md: 601 words after the TLDR block, over the 600 "
+                      "for an engineering spec", warnings[0])
+
+    def test_research_budgets_follow_the_file_and_the_depth(self):
+        task = "docs/research/2026-12-01-architect-a/"
+        self.write(task + "request.md", "# R\n\nDepth: Medium\nBlocks: x\n\n" + BLOCK + "word " * 240)
+        self.doc(task + "findings.md", words=800)
+        self.doc(task + "decision.md", words=201)
+        warnings = bp.lint_writing(self.project)[0]
+        self.assertEqual(len(warnings), 1, warnings)
+        self.assertIn("decision.md: 201 words", warnings[0])
+        self.write(task + "request.md", "# R\n\nDepth: Shallow\n\n" + BLOCK)
+        self.assertIn("over the 500 for Shallow findings", bp.lint_writing(self.project)[0][0])
+
+    def test_readmes_the_backlog_and_the_threat_model_are_skipped(self):
+        for rel in ("docs/adr/README.md", "docs/research/README.md", "docs/research/backlog.md",
+                    "docs/security/threat-model.md", "docs/reviews/README.md"):
+            self.doc(rel, words=2000, block=False)
+        self.assertEqual(bp.lint_writing(self.project), ([], []))
+
+    def test_a_document_older_than_the_rule_is_info_only(self):
+        self.git("init", "-q", "-b", "main")
+        self.doc("docs/adr/0001-old.md", block=False)
+        self.git("add", "docs")
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "old"],
+                       cwd=self.project, check=True, capture_output=True,
+                       env={**os.environ, "GIT_COMMITTER_DATE": "2026-01-01T00:00:00"})
+        self.git("add", bp.WRITING_RULE)
+        self.git("commit", "-q", "-m", "sync")
+        self.doc("docs/adr/0002-new.md", block=False)
+        warnings, info = bp.lint_writing(self.project)
+        self.assertEqual(len(warnings), 1, warnings)
+        self.assertIn("0002-new.md", warnings[0])
+        self.assertEqual(info, [f"1 document written before {bp.WRITING_RULE} reached this project "
+                                "miss its TLDR block or word budget; they are not held to it"])
+        self.assertIn("info: 1 document", quiet(bp.cmd_lint, self.project)[1])
+        self.assertEqual(quiet(bp.cmd_lint, self.project, True)[0], 1)  # the new one
+
+    def test_before_the_rule_is_committed_every_committed_document_is_old(self):
+        self.git("init", "-q", "-b", "main")
+        self.doc("docs/specs/a.md", block=False)
+        self.git("add", "docs")
+        self.git("commit", "-q", "-m", "old")
+        self.assertEqual(len(bp.lint_writing(self.project)[1]), 1)
+        self.assertEqual(quiet(bp.cmd_lint, self.project, True)[0], 0)
+
+    def test_the_session_notice_counts_them(self):
+        self.doc("docs/specs/a.md", block=False)
+        self.assertEqual(bp.lint_notice(self.project), "Lint: 1 document off writing.md. Run: majles lint")
+
+
 class Help(unittest.TestCase):
     def test_every_command_and_flag_has_one_line_of_help(self):
         # Issue #15: `majles --help` listed the commands with no description.

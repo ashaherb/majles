@@ -145,6 +145,16 @@ are found with `git grep` over files git tracks or would track, leaving out
 Markdown and `.claude/`. The heuristic is four words on purpose: a false alarm
 costs one citation, and a cleverer one would be harder to predict.
 
+`lint` also checks `.claude/rules/writing.md` (`DECISIONS.md` entry 32), once a
+project has it. Each ADR, spec, research file, review and engineering spec needs
+`**TLDR.**`, `**Your call:**` and `**Next:**` in its first 15 lines, and stays
+within its word budget, counted after the block and outside code fences.
+READMEs and the backlog are skipped; findings take the depth from `request.md`.
+Both warn, and fail under `--strict`. A document git first added before the
+commit that added the rule is grandfathered: one `info:` line counts them, and
+nothing fails. One `git log` over `docs/` finds the dates; without git nothing
+is grandfathered.
+
 The session-start hook runs `lint` too, and adds one line to its notice when it
 finds anything. Existing projects get this without changing their settings,
 because the hook already calls `majles check`.

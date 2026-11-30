@@ -1,6 +1,6 @@
 """Usage limits: see them as you work, and wrap up before them.
 
-Where to start: `cmd_usage`, what `majles usage` prints (DECISIONS.md, entry 33).
+Where to start: `cmd_usage`, what `majles usage` prints (DECISIONS.md, entry 35).
 
 The status line script (`tools/statusline.py`) writes the plan's usage to
 `.majles/usage.json` as a session runs. Autonomous mode runs `majles usage --check`

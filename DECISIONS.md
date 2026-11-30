@@ -856,7 +856,7 @@ Choice. Render only what each lacks. Cursor reads `CLAUDE.md` and `.claude/agent
 
 **Consequence:** the hooks are JSON, so they carry no generated-file line; the lock still records them.
 
-## 33. Autonomous mode sees plan usage, and wraps up before the limit
+## 35. Autonomous mode sees plan usage, and wraps up before the limit
 
 > **TLDR.** A status line records plan usage in `.majles/usage.json`, and `/autonomous` stops starting work when a window reaches 90%.
 > **Your call:** nothing; the threshold is a default in the state file.

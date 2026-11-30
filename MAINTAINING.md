@@ -272,8 +272,8 @@ majles/cli.py             new, adopt, enable, disable, sync, check, board,
                           `python3 -m majles`
 majles/tools.py           `majles tools`, and the files sync renders for other
                           agent tools: AGENTS.md, .agents/skills/
-majles/usage.py           `majles usage`: the usage the status line recorded, and the
-                          check autonomous mode runs to wrap up before the limit
+majles/usage.py           `majles usage` and `majles resume`: wrap up near the usage
+                          limit, and one job that resumes after the reset
 majles/manifest.txt       every shipped file, as shared or once, by module
 majles/test_*.py          tests for the CLI, and checks on the template itself
 .githooks/pre-push        refuses pushes to main, then runs pre-push.local

@@ -867,3 +867,17 @@ Problem. A run that hits the 5-hour limit in `claude -p` ends its turn mid-item,
 Choice. A shipped status line script (`tools/statusline.py`) shows the 5-hour and 7-day share and writes them, with the reset times and the session id, to `.majles/usage.json`. `majles usage --check` exits 1 at the run's `usage_threshold`; the skill then commits, pushes and reports. Rejected: a `StopFailure` hook alone, which fires only after the limit and carries no reset time.
 
 **Consequence:** the template's settings set a status line. A project with its own keeps it; `majles usage --statusline` adds ours only where there is none.
+
+## 36. After the reset, one operating system job resumes the run
+
+> **TLDR.** `majles resume schedule` arms one `launchd`, `at`, cron or Task Scheduler job for the reset plus 5 minutes, which resumes the session with `claude -p --resume`.
+> **Your call:** nothing.
+> **Next:** one real run on a Mac, to see a headless resume and a sleeping Mac.
+
+Problem. At the limit, `claude -p` ends the turn with `resets 3:40am (Asia/Riyadh)` and nothing restarts it.
+
+Choice. The job runs `majles resume run`, which removes the job, then checks the deadline, `ended`, `parked`, a lock, that the session's transcript is in this project, and that no session here has recorded usage since the reset. The reset comes from `usage.json` or the limit text. Rejected: cloud routines, which cannot see local state.
+
+**Consequence:** the job never widens the run's permission mode and refuses `bypassPermissions`.
+
+**Still open:** whether a job missed during sleep runs on wake.

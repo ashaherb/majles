@@ -325,9 +325,17 @@ ask before each tool call. In manual mode, a permission prompt waits for you.
 
 **Usage limits.** On a claude.ai plan, the status line shows your 5-hour and 7-day usage
 (`5h 62% · resets 15:40 · 7d 41%`) and records it in `.majles/usage.json`; `majles usage`
-prints it. When a window reaches 90% (`usage_threshold` in the state file), the run starts
-nothing new, pushes its branch, and gives its report with the reset time, so you can
-continue it after the reset.
+prints it. When a window reaches 90% (`usage_threshold` in the state file), the run stops
+starting work, pushes its branch, and runs `majles resume schedule`. That arms one job
+with your operating system (`launchd` on macOS, `at` or cron on Linux, Task Scheduler on
+Windows) for the reset plus 5 minutes. The job resumes the same session with
+`claude -p --resume`, in the run's own permission mode, never a wider one, and does
+nothing if the deadline passed, the run ended or parked, another resume holds the lock,
+or a session here has already used the plan since the reset. It removes itself once it
+runs, and logs to `.majles/resume.log`. `majles resume list` shows it; `majles resume
+cancel` removes it. The computer must be on and logged in at that time. Whether a job
+missed while the computer slept still runs when it wakes is not verified yet, on any of
+the three.
 
 ### Where decisions land
 
@@ -555,6 +563,9 @@ majles adopt                  bring an existing project in
 majles migrate                move a project made under an earlier name onto Majles
 majles usage                  the plan usage last recorded; --check exits 1 at the
                               threshold; --statusline adds the status line if there is none
+majles resume schedule        arm one job to resume the run after the limit resets;
+                              --session, --at <time or limit message>, --permission-mode
+majles resume list|cancel     show the job, or remove it and its lock
 ```
 
 Commands that act on one project use the current directory, or take its path as a last

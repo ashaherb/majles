@@ -211,10 +211,9 @@ summary and its yes. Then:
    on GitHub if `gh` has an account signed in, else on this computer only, with
    no backup yet. One that limits
    anything (never, must, only, at most) is listed in plain words, what it
-   limits and what it costs, with the assumption number it will get after
-   them, for example "sessions last under an hour (A-N)", never the number
-   alone. It is registered in `docs/assumptions.md` after the yes ("Then
-   record it").
+   limits and what it costs, with no number: "sessions last under an hour".
+   It gets its number when it is registered in `docs/assumptions.md` after the
+   yes ("Then record it").
 3. **Show the one summary below,** in full, with the account setup shown
    plainly.
 4. **Ask for one yes,** in one question, before writing a file or creating
@@ -237,8 +236,8 @@ share", not by its module name alone.
 
 Write it as `.claude/rules/talking.md` says, so someone who does not build
 software can check it: no placeholder name, file name or id without plain words
-saying what it is. An assumption is shown as "the assumption that sessions last
-under an hour (A-N)", never the number alone.
+saying what it is. An assumption is shown in plain words only ("sessions last
+under an hour"): it has no number until it is registered after the yes.
 
 It ends with the account setup, one line each, so a wrong account is caught
 before anything exists:

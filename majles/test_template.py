@@ -212,6 +212,13 @@ class SetupGuide(unittest.TestCase):
         headers = {tuple(r) for r in rows if r[0] in ("#", "Item", "Fact")}
         return [r for r in rows if tuple(r) not in headers]
 
+    def test_the_summary_shows_assumptions_without_numbers(self):
+        # A benchmark run showed "[working assumption, A-2]" before A-2 existed; a number
+        # means nothing to the developer at the summary, so it is plain words only.
+        guide = text("template/SETUP.md")
+        self.assertNotIn("(A-N)", guide)
+        self.assertIn("it has no number until it is registered after the yes", " ".join(guide.split()))
+
     def test_the_interview_is_two_rounds(self):
         # d-86: five rounds took seven developer turns before one file was written.
         interview = self.section("1. Interview")

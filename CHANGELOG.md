@@ -1,7 +1,9 @@
 # Changelog
 
 Each entry says what changes in your project when you sync to that version.
-Run `majles sync` to preview it, and `majles sync --apply` to write it.
+Run `majles sync` to preview it, and `majles sync --apply` to write it. Sync opens with
+the bold first sentence of each entry since your project's version, and lists every
+`Your step:` line under "Steps only you can do".
 
 ## Unreleased
 
@@ -11,6 +13,13 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it.
   to `.agents/skills/`, marked as generated; an edit to them is a conflict, as with a shared
   file. `gemini` is accepted and gets those files only. Nothing changes in a project that
   names no other tool. Each tool's own agent files come in later releases.
+- **`majles sync` tells you what changed for your project.** When your project is on an
+  older Majles, the preview opens with the bold first sentence of each entry here since
+  your version, then the steps only you can do, then the files; `--apply` repeats them at
+  the end. If your own `.claude/settings.json` lacks the session-start hook, sync offers
+  the same merge `adopt` does and writes it only with `--apply`. The session's update
+  notice now says how many versions are new.
+
 - **Setup knows a benchmark run.** When `MAJLES_BENCH` is set, `SETUP.md` creates no
   GitHub repo, pushes nothing to GitHub and does not ask about the owner; it pushes to
   the local folder in `MAJLES_BENCH_REMOTE`, if any. Nothing changes otherwise. `SETUP.md`
@@ -23,9 +32,13 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it.
   gives you three to six things to try, with what you should see, and the slice is done
   once you have tried them or parked that. After the first deploy the tester checks the
   live address, and only then is slice 1 called shipped. The slice template gains a
-  `Ships when:` line; `template/CLAUDE.md` is your project's own, so add the line to
-  your phase plan by hand. Changes `.claude/rules/done.md`, `git.md`, `autonomy.md`, the
-  ops, tester and builder agents, and `ops/README.md`.
+  `Ships when:` line; `template/CLAUDE.md` is your project's own, so sync does not add
+  it. Changes `.claude/rules/done.md`, `git.md`, `autonomy.md`, the ops, tester and
+  builder agents, and `ops/README.md`.
+  Your step: Add a `Ships when:` line to each slice in your `CLAUDE.md` phase plan: where
+  you try the slice at the end (an address, a store build, or your own network). For slice
+  1, add that ops's deploy runbook is followed, the tester's live check passes there, and
+  you have tried the try-it checklist or parked it.
 - **`majles doctor` checks your machine, and your project when run in one.** Python, which
   `majles` is on your PATH and whether a second or stale install hides behind it, Claude
   Code, git, `gh` and which accounts it is signed in to, the board's tools, and in a project
@@ -51,8 +64,10 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it.
 - **The session-start hook finds majles on `PYTHONPATH`,** by running `python3 -m majles
   check`, and when majles is nowhere it says in one line that update notices are off.
   New and adopted projects get it. `.claude/settings.json` is your project's own file,
-  so sync does not change it: to get this in an existing project, copy the
-  `SessionStart` command from the template's `.claude/settings.json`.
+  so sync does not change a hook that is already there.
+  Your step: If your `.claude/settings.json` already has a `SessionStart` hook that runs
+  `majles check`, replace its command with the one in a new project's
+  `.claude/settings.json`.
 - **A yes on each Phase 0 decision.** Phase 0 no longer closes when you have "argued
   with at least two decisions". Each architecture decision moves from proposed to
   accepted only with your yes, given after reading the options it turned down in plain
@@ -64,6 +79,8 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it.
   where decisions about running the project (a launch date, which repo holds what) go: one
   log the project names in `constraints.md`. `ownership.md` says a project lists its own
   folders and their owners in a rule file it owns, such as `constraints.md`.
+  Your step: If your project keeps a log of decisions about running it, or has folders of
+  its own, name them and their owners in `.claude/rules/constraints.md`.
 - **Setup keeps an existing decision log page.** An adopted project that already publishes
   a decision log or status page keeps its link, and setup publishes no second page with
   the same title. Changes `SETUP.md` in a project not yet set up.
@@ -86,6 +103,8 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it.
   machine, and the critic checks it. `git.md` retargets stacked pull requests before their
   base branch is deleted. Changes `autonomy.md`, the `/autonomous` skill, `git.md`,
   `architect.md`, `critic.md`, `ops.md` and `ops/README.md`.
+  Your step: If your `.github/workflows/ci.yml` has a `paths-ignore` for docs, remove it,
+  so a docs-only pull request gets a check and can merge.
 - **Setup interviews in two rounds, not five.** `SETUP.md` (in a project not yet set up)
   shows what it understood of the idea and the product, and asks at most four
   questions, always the pace (something real you can use in about a week, or a fuller
@@ -95,6 +114,8 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it.
   developer's design.**, for the architect to read. A project already set up is not
   changed: both files are the project's own, and a project without a **Pace.** line is
   read as a week.
+  Your step: For the fuller build, add the line `**Pace.** a month` to your `CLAUDE.md`,
+  after **Constraints.** Without it, the pace is a week.
 - **The architect leads on design, at your pace.** Its first Phase 0 decision is the
   deployment model (where it runs, how it ships, its monthly cost, its backups). A design
   you give is its starting point, argued with in writing where it is wrong and never

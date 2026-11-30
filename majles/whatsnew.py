@@ -240,5 +240,6 @@ def hook_offer(project, source, ref, actions):
     try:
         return cli.merge_session_hook(ours, template.encode("utf-8")), None
     except ValueError as e:
-        return None, (f"Add the session-start hook to `{cli.SETTINGS}` by hand: {e}, so sync left "
-                      f"it alone. Copy the `SessionStart` entry from a new project's `{cli.SETTINGS}`.")
+        return None, (f"Add Majles's hooks to `{cli.SETTINGS}` by hand: {e}, so sync left it alone. "
+                      f"Copy the `SessionStart` and `UserPromptSubmit` entries from a new project's "
+                      f"`{cli.SETTINGS}`.")

@@ -25,4 +25,6 @@ editor agent), run `majles detach <path>`. Sync then skips that file for good.
 ## Sync only when the developer asks
 
 When the session starts with a notice that Majles has updates, tell the
-developer. Do not sync on your own.
+developer. Do not sync on your own. Automatic updates, once the developer
+turned them on (`majles autoupdate on`), are that ask: the session-start hook
+syncs, and you tell them what changed.

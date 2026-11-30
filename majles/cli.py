@@ -15,6 +15,9 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
     majles check [--for TOOL] [project]     notice if behind, lint finds anything, or the board
                                            is off; the SessionStart hook (--for cursor|copilot
                                            prints that tool's hook format)
+    majles check --prompt [project]         the prompt hook: after an automatic update, remind the
+                                           session to restart (majles/autoupdate.py)
+    majles autoupdate [on|off] [project]    show, or turn on or off, automatic updates
     majles board [project]                  check bd, Node and the board view, say what is
                                            missing, and turn the beads module on
     majles board --off [project]            record that the project goes without the board on
@@ -83,7 +86,7 @@ import subprocess
 import sys
 import textwrap
 
-from . import __version__, tools, usage, whatsnew
+from . import __version__, autoupdate, tools, usage, whatsnew
 
 BP_ROOT = pathlib.Path(__file__).resolve().parent.parent  # the checkout, when run from one
 PACKAGED = pathlib.Path(__file__).resolve().parent / "template"  # the template, in a built wheel
@@ -102,7 +105,10 @@ RENAMED = {  # old dest -> new dest
 # those files as the project's own (detached) and turns the module off; it never deletes them.
 RETIRED = {"studio": (".claude/agents/studio.md", ".claude/rules/studio.md")}
 SETTINGS = ".claude/settings.json"
-HOOK_MARK = "majles check"  # a SessionStart hook containing this is Majles's
+HOOK_MARK = "majles check"  # a hook containing this is Majles's
+# The events Majles hooks in .claude/settings.json: the session notice, and the reminder to
+# start a new session after an automatic update (autoupdate.PROMPT_HOOK_COMMAND).
+HOOK_EVENTS = ("SessionStart", "UserPromptSubmit")
 # The SessionStart hook in .claude/settings.json (a test keeps the two equal). It runs the
 # `majles` command, else `python3 -m majles` (majles on PYTHONPATH only, as from a clone),
 # else says in one line why update notices are off. It always exits 0: a hook must never
@@ -654,7 +660,9 @@ def adopt_settings(ours, template):
     try:
         merged = merge_session_hook(ours, template)
     except ValueError as e:
-        snippet = json.dumps({"hooks": {"SessionStart": session_hooks(json.loads(template))}}, indent=2)
+        theirs = json.loads(template)
+        snippet = json.dumps({"hooks": {event: session_hooks(theirs, event) for event in HOOK_EVENTS
+                                        if session_hooks(theirs, event)}}, indent=2)
         print(f"  keep    {SETTINGS}  (project-owned; {e}, so the session-start hook that brings "
               "update notices was not added. Add this to it by hand:)")
         print("\n".join("          " + line for line in snippet.splitlines()))
@@ -662,18 +670,18 @@ def adopt_settings(ours, template):
     if merged is None:
         print(f"  keep    {SETTINGS}  (project-owned)")
         return []
-    print(f"  merge   {SETTINGS}  (adds the session-start hook that brings update notices; "
+    print(f"  merge   {SETTINGS}  (adds the hooks that bring update notices; "
           "your own settings stay)")
     return [("merge", SETTINGS, merged)]
 
 
-def session_hooks(settings):
-    """The SessionStart hook groups in parsed settings. ValueError if they are not shaped
+def session_hooks(settings, event="SessionStart"):
+    """The hook groups for `event` in parsed settings. ValueError if they are not shaped
     the way Claude Code reads them, so nothing is merged into a file we do not understand."""
     if not isinstance(settings, dict):
         raise ValueError("it is not a JSON object")
     hooks = settings.get("hooks", {})
-    groups = hooks.get("SessionStart", []) if isinstance(hooks, dict) else None
+    groups = hooks.get(event, []) if isinstance(hooks, dict) else None
     if not isinstance(groups, list) or not all(
             isinstance(g, dict) and isinstance(g.get("hooks", []), list)
             and all(isinstance(h, dict) for h in g.get("hooks", [])) for g in groups):
@@ -681,19 +689,34 @@ def session_hooks(settings):
     return groups
 
 
+def majles_hooks(groups):
+    return [h for g in groups for h in g.get("hooks", []) if HOOK_MARK in str(h.get("command", ""))]
+
+
 def merge_session_hook(ours, template):
-    """The project's settings.json (bytes) with the template's SessionStart hook added and
-    every other entry kept, or None when it already runs `majles check`. ValueError when the
-    file cannot be merged safely: not valid JSON, or hooks in a shape we do not know."""
+    """The project's settings.json (bytes) with each of the template's Majles hooks
+    (HOOK_EVENTS) added where it has none, and a Majles hook's `timeout` raised to the
+    template's where it is lower; every other entry kept. None when nothing changes.
+    ValueError when the file cannot be merged safely: not valid JSON, or hooks in a shape
+    we do not know."""
     try:
         settings = json.loads(ours.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
         raise ValueError("it is not valid JSON") from None
-    groups, wanted = session_hooks(settings), session_hooks(json.loads(template))
-    if not wanted or any(HOOK_MARK in str(h.get("command", "")) for g in groups for h in g.get("hooks", [])):
-        return None
-    settings.setdefault("hooks", {}).setdefault("SessionStart", []).extend(wanted)
-    return (json.dumps(settings, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    theirs, changed = json.loads(template), False
+    for event in HOOK_EVENTS:
+        groups, wanted = session_hooks(settings, event), session_hooks(theirs, event)
+        have = majles_hooks(groups)
+        if wanted and not have:
+            settings.setdefault("hooks", {}).setdefault(event, []).extend(wanted)
+            changed = True
+            continue
+        limits = [h["timeout"] for h in majles_hooks(wanted) if isinstance(h.get("timeout"), (int, float))]
+        for hook in have:  # a time limit set lower than Majles needs, such as 10 seconds before autoupdate
+            if limits and isinstance(hook.get("timeout"), (int, float)) and hook["timeout"] < max(limits):
+                hook["timeout"] = max(limits)
+                changed = True
+    return (json.dumps(settings, indent=2, ensure_ascii=False) + "\n").encode("utf-8") if changed else None
 
 
 def lacking(dest, ours, template):
@@ -825,7 +848,7 @@ def cmd_sync(bp, project, apply, show_diff, take):
     for action, dest, data, old in actions + rendered:
         describe(project, action, dest, data, show_diff, old)
     if hook:
-        print(f"  merge   {SETTINGS}  (adds the session-start hook that brings update notices; your own settings stay)")
+        print(f"  merge   {SETTINGS}  (adds the hooks that bring update notices; your own settings stay)")
     for dest, why in conflicts:
         print(f"  CONFLICT {dest}: {why}. Left untouched.")
     if conflicts:
@@ -923,19 +946,28 @@ CHECK_ADVICE = ("\nMention this to the developer once. Do not sync unless they a
                 "Bring open assumptions to them two at a time (.claude/rules/assumptions.md).")
 
 
-def session_notices(bp, project):
+def session_notices(bp, project, tool="claude"):
     """Every notice for the session start, one per line, or "" when there is nothing to say.
-    A notice that fails is skipped, so a broken lint never hides the update notice."""
+    A notice that fails is skipped, so a broken lint never hides the update notice. The
+    automatic update runs first; when it changed the tool or the project, the update
+    notice, worked out by the code that was replaced, is dropped."""
     try:
         bp = as_source(bp)
         if not has_lock(project) or project.resolve() == bp.root.resolve():
             return ""
     except Exception:
         return ""
-    notices = []
-    for notice in (lambda: update_notice(bp, project), lambda: lint_notice(project),
-                   lambda: migrate_notice(project), lambda: board_notice(project),
-                   lambda: assumptions_notice(project)):
+    notices, updated = [], False
+    try:
+        if autoupdate.applies(bp):
+            msg, updated = autoupdate.notice(bp, project, tool)
+            notices += [msg] if msg else []
+    except Exception:
+        pass
+    behind = () if updated else (lambda: update_notice(bp, project),)
+    for notice in behind + (lambda: lint_notice(project),
+                            lambda: migrate_notice(project), lambda: board_notice(project),
+                            lambda: assumptions_notice(project)):
         try:
             msg = notice()
         except Exception:
@@ -951,7 +983,7 @@ def cmd_check(bp, project, tool="claude"):
     output format: Claude Code's, or the one another tool's hook reads
     (tools.HOOK_CONTEXT_KEY), which is `{}` when there is nothing to say."""
     try:
-        msg = session_notices(bp, project)
+        msg = session_notices(bp, project, tool)
         if tool != "claude":
             print(json.dumps(tools.session_notice(tool, msg + CHECK_ADVICE if msg else "")))
         elif msg:
@@ -2409,6 +2441,12 @@ def build_parser():
     p = command("check", "say if the project has updates or lint findings; the session-start hook runs this")
     p.add_argument("--for", dest="tool", default="claude", choices=["claude", *tools.HOOK_CONTEXT_KEY],
                    help="print the notice in this tool's hook format (default: claude)")
+    p.add_argument("--prompt", action="store_true",
+                   help="for the prompt hook: after an automatic update, remind the session to restart")
+    p = command("autoupdate", "show, or turn on or off, automatic updates for this project", project=False)
+    p.add_argument("words", nargs="*", metavar="[on|off] [project]",
+                   help="nothing to show the choice; on or off to record it; then the project folder "
+                        "(default: the current folder)")
     p = command("board", "check what the work board needs, say what is missing, and turn it on")
     p.add_argument("--off", action="store_true", help="record that this project goes without the board on purpose")
     p = command("detach", "make a shared file this project's own, so sync leaves it alone", project=False)
@@ -2454,6 +2492,8 @@ def main(argv=None):
     ap = build_parser()
     a = ap.parse_args(argv)
     root = projects_root(a.root)
+    if a.cmd == "check" and a.prompt:  # every prompt: cheap and offline, so no template is read
+        return autoupdate.cmd_prompt(resolve_project(a.project))
     try:
         BP = default_source() if a.cmd not in ("detach", "lint", "placeholders", "research-find", "migrate",
                                                  "assumptions", "doctor", "usage", "resume") else None
@@ -2472,6 +2512,12 @@ def main(argv=None):
             return cmd_sync(BP, resolve_project(a.project), a.apply, a.diff, a.take)
         if a.cmd == "check":
             return cmd_check(BP, resolve_project(a.project), a.tool)
+        if a.cmd == "autoupdate":
+            words = list(a.words)
+            state = words.pop(0) if words and words[0] in ("on", "off") else None
+            if len(words) > 1:
+                ap.error(f"autoupdate: too many arguments: {' '.join(words)}")
+            return autoupdate.cmd_autoupdate(BP, resolve_project(words[0] if words else None), state)
         if a.cmd == "board":
             if a.off:
                 return cmd_board_off(resolve_project(a.project))

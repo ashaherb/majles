@@ -844,3 +844,14 @@ Choice. Only an error ends a stage without an outcome; a turn limit, a stuck per
 
 **Consequence:** checks spanning stages are still scored on what ran.
 
+## 34. Cursor and Copilot get their own files, rendered only where they lack one
+
+> **TLDR.** Cursor gets an always-applied rule listing the rules and a session-start hook; Copilot gets one agent file per role, an instructions file and a hook. Each format was checked on the tool's docs page on 30 November 2026.
+> **Your call:** nothing.
+> **Next:** Codex's agent files and hook.
+
+Problem. Neither tool reads `.claude/rules/` or Claude Code's hook, and Copilot does not read `.claude/agents/`.
+
+Choice. Render only what each lacks. Cursor reads `CLAUDE.md` and `.claude/agents/` itself, so it gets no agent files. Copilot's agents map Claude tool names to its aliases, which it enforces; a name with no alias is left out and named in words. `model` is left out: which Copilot model matches `opus` is unconfirmed. `majles check --for cursor|copilot` prints the JSON key each hook reads.
+
+**Consequence:** the hooks are JSON, so they carry no generated-file line; the lock still records them.

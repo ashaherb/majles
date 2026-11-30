@@ -5,8 +5,10 @@ Majles is written for Claude Code. A project can also be worked on in other agen
 stay the one source (DECISIONS.md, entry 29): for each tool a project names, `majles`
 renders the files that tool reads, and `majles sync` keeps them current.
 
-Where to start: `ADAPTERS`, the table of tools and what each renders. A follow-up adds a
-tool's own files by adding a renderer and naming it in that tool's row.
+Where to start: `ADAPTERS`, the table of tools and what each renders. A tool's own files
+arrive as a renderer named in that tool's row. Each tool's file formats were checked against
+its official docs page on 30 November 2026; README.md, "Using Majles with other tools", says
+what each tool loses.
 
 Invariants, each guarded by a test in test_tools.py:
 - The project's tools live in the lock under "tools"; no key means Claude Code only, so a
@@ -19,6 +21,7 @@ Invariants, each guarded by a test in test_tools.py:
 """
 
 import collections
+import json
 import re
 
 from . import cli
@@ -34,6 +37,23 @@ SKILL_FILE = re.compile(r"\.claude/skills/([a-z0-9-]+)/SKILL\.md")
 # The Agent Skills fields other tools read. Claude-only ones (`disable-model-invocation`,
 # `argument-hint`, `context`, `hooks`, `model`, `allowed-tools`) are dropped.
 PORTABLE_SKILL_FIELDS = ("name", "description", "license", "compatibility", "metadata")
+AGENT_FILE = re.compile(r"\.claude/agents/([a-z0-9-]+)\.md")
+CURSOR_RULE = ".cursor/rules/majles.mdc"
+CURSOR_HOOKS = ".cursor/hooks.json"
+COPILOT_INSTRUCTIONS = ".github/copilot-instructions.md"
+COPILOT_HOOKS = ".github/hooks/majles.json"
+# Claude Code's tool names and Copilot's alias for each, from the "Tool aliases" table of
+# docs.github.com/en/copilot/reference/custom-agents-configuration (checked 30 November 2026).
+# A Claude tool missing here is left out of the agent's list and named in its body instead.
+COPILOT_TOOLS = {"Read": "read", "NotebookRead": "read", "Edit": "edit", "MultiEdit": "edit",
+                 "Write": "edit", "NotebookEdit": "edit", "Glob": "search", "Grep": "search",
+                 "Bash": "execute", "Task": "agent", "Agent": "agent", "WebSearch": "web",
+                 "WebFetch": "web", "TodoWrite": "todo"}
+# The key each tool's session-start hook reads its added context from (Cursor: cursor.com/docs/
+# agent/hooks; Copilot: docs.github.com/en/copilot/reference/hooks-reference; both checked
+# 30 November 2026). `majles check --for <tool>` prints it.
+HOOK_CONTEXT_KEY = {"cursor": "additional_context", "copilot": "additionalContext"}
+HOOK_TIMEOUT = 10  # seconds, as the Claude Code hook in .claude/settings.json
 
 Template = collections.namedtuple("Template", "source ref entries")  # entries: the modules that are on
 
@@ -84,15 +104,32 @@ def header(sources):
 # Each takes a Template and returns {project path: bytes}.
 
 
+def rule_list(t):
+    """One line per rule that is on: its path and its title."""
+    rules = sorted((dest, src) for _, _, src, dest in t.entries
+                   if dest.startswith(".claude/rules/") and dest.endswith(".md"))
+    return "\n".join(f"- `{dest}`: {title(read(t, src))}" for dest, src in rules) + "\n"
+
+
+def check_command(tool, project_dir):
+    """The shell command a tool's session-start hook runs: `majles check` in that tool's output
+    format, quiet and exit 0 whatever happens, so a missing or old majles never breaks a session."""
+    check = f"check --for {tool} {project_dir} 2>/dev/null"
+    return (f"if command -v majles >/dev/null 2>&1; then majles {check}; "
+            f"elif python3 -c 'import majles' >/dev/null 2>&1; then python3 -m majles {check}; fi; exit 0")
+
+
+def as_json(data):
+    return (json.dumps(data, indent=2) + "\n").encode("utf-8")
+
+
 def render_agents_md(t):
     """AGENTS.md, which every tool reads: where to start, the rules, the team and its limits,
     and the skills. It points to CLAUDE.md rather than copying it: the status there changes
     with every milestone, and a copy would go stale until the next sync."""
-    rules, agents, skills = [], [], []
+    agents, skills = [], []
     for _, _, src, dest in sorted(t.entries, key=lambda e: e[3]):
-        if dest.startswith(".claude/rules/") and dest.endswith(".md"):
-            rules.append(f"- `{dest}`: {title(read(t, src))}")
-        elif dest.startswith(".claude/agents/") and dest.endswith(".md"):
+        if dest.startswith(".claude/agents/") and dest.endswith(".md"):
             fields, _ = frontmatter(read(t, src))
             agents.append(f"- `{value(fields, 'name')}` (`{dest}`): {value(fields, 'tools')}")
         elif SKILL_FILE.fullmatch(dest):
@@ -111,7 +148,7 @@ def render_agents_md(t):
              "they bind Claude Code.\n"
              "3. Where a rule names a Claude Code feature (the `Agent` tool, a subagent, a question "
              "tool, a session-start hook), use your tool's equivalent, or do the step by hand and say so.\n",
-             "## The rules\n", "\n".join(rules) + "\n"]
+             "## The rules\n", rule_list(t)]
     if agents:
         parts += ["## The team\n",
                   "The roles are in `.claude/agents/`. When you act as one, or hand work to one, read "
@@ -146,18 +183,89 @@ def render_skills(t):
     return out
 
 
+def render_cursor_rule(t):
+    """`.cursor/rules/majles.mdc`, always applied: Cursor reads `CLAUDE.md`, `AGENTS.md` and
+    `.claude/agents/` itself, but not `.claude/rules/`, so this puts the rules in every chat."""
+    text = ("---\nalwaysApply: true\n---\n" + header("`.claude/rules/`") + "\n# The project's rules\n\n"
+            "Read `CLAUDE.md` before any work. Before your first change, read every rule below: Cursor "
+            "does not load `.claude/rules/` by itself, and they bind you as they bind Claude Code. "
+            "`AGENTS.md` lists the team and the skills.\n\n" + rule_list(t))
+    return {CURSOR_RULE: text.encode("utf-8")}
+
+
+def render_cursor_hook(t):
+    """`.cursor/hooks.json`: the session-start notice. Cursor runs project hooks from the project
+    root and fires `sessionStart` without waiting for it, so a slow check never holds a chat."""
+    hook = {"command": check_command("cursor", '"${CURSOR_PROJECT_DIR:-.}"'), "timeout": HOOK_TIMEOUT}
+    return {CURSOR_HOOKS: as_json({"version": 1, "hooks": {"sessionStart": [hook]}})}
+
+
+def render_copilot_agents(t):
+    """Each role at `.github/agents/<name>.agent.md`. Copilot enforces a `tools` list, so the
+    Claude names are mapped to its aliases. `model` is left out: Copilot takes its own model
+    names, and which of them matches Claude Code's `opus` or `sonnet` is not confirmed, so the
+    agent inherits the default model and the body names the one Claude Code uses."""
+    out = {}
+    for _, _, src, dest in t.entries:
+        match = AGENT_FILE.fullmatch(dest)
+        if not match:
+            continue
+        name = match.group(1)
+        fields, body = frontmatter(read(t, src))
+        front = [f"name: {name}", *fields.get("description", [f"description: The {name} role."])]
+        claude = [n.strip() for n in value(fields, "tools").split(",") if n.strip()]
+        notes = []
+        if claude:
+            mapped = list(dict.fromkeys(COPILOT_TOOLS[n] for n in claude if n in COPILOT_TOOLS))
+            front.append(f"tools: {json.dumps(mapped)}")
+            notes.append(f"In Claude Code this role may use only {', '.join(claude)}; here that is "
+                         f"{', '.join(mapped) or 'no tools'}.")
+            unknown = [n for n in claude if n not in COPILOT_TOOLS]
+            if unknown:
+                notes.append(f"Copilot has no tool matching {', '.join(unknown)}; do that step by hand.")
+        if value(fields, "model"):
+            notes.append(f"Claude Code runs it on `{value(fields, 'model')}`; pick the closest model in Copilot.")
+        note = f"**{' '.join(notes)}**\n\n" if notes else ""
+        text = f"---\n{chr(10).join(front)}\n---\n{header(f'`{dest}`')}\n{note}{body.lstrip(chr(10))}"
+        out[f".github/agents/{name}.agent.md"] = text.encode("utf-8")
+    return out
+
+
+def render_copilot_instructions(t):
+    """`.github/copilot-instructions.md`, which every Copilot surface reads: a pointer to
+    `AGENTS.md`, so the two never disagree."""
+    text = (header("`AGENTS.md`") + "\n# Working in this project\n\n"
+            "Read `AGENTS.md` at the project root before any work, and do what it says: read `CLAUDE.md`, "
+            "then every rule it lists in `.claude/rules/`. The team's roles are in `.github/agents/`.\n")
+    return {COPILOT_INSTRUCTIONS: text.encode("utf-8")}
+
+
+def render_copilot_hook(t):
+    """`.github/hooks/majles.json`: the session-start notice, for Copilot CLI and the cloud
+    agent. Unix only: a Windows entry would need a `powershell` command, not written yet."""
+    hook = {"type": "command", "bash": check_command("copilot", "."), "cwd": ".", "timeoutSec": HOOK_TIMEOUT}
+    return {COPILOT_HOOKS: as_json({"version": 1, "hooks": {"sessionStart": [hook]}})}
+
+
+def session_notice(tool, context):
+    """The JSON `majles check --for <tool>` prints: `context` under the key that tool reads."""
+    return {HOOK_CONTEXT_KEY[tool]: context} if context else {}
+
+
 # ---------------------------------------------------------------- the table
 
 Tool = collections.namedtuple("Tool", "title renders pending")
 SHARED = (render_agents_md, render_skills)  # the cross-tool files, rendered once for any tool that needs them
 
 # The name a project uses, then the tool's name, its renderers, and why its own files are
-# not built yet ("" once they are). The agent team and the session hook per tool come next.
+# not built yet ("" once they are). Codex's agent files and hook come next.
 ADAPTERS = {
     "claude": Tool("Claude Code", (), ""),  # the source: renders nothing
     "codex": Tool("OpenAI Codex CLI", SHARED, ""),
-    "cursor": Tool("Cursor", SHARED, ""),
-    "copilot": Tool("GitHub Copilot", SHARED, ""),
+    # Cursor reads CLAUDE.md, AGENTS.md and .claude/agents/ itself: it needs only the rules and the hook.
+    "cursor": Tool("Cursor", SHARED + (render_cursor_rule, render_cursor_hook), ""),
+    "copilot": Tool("GitHub Copilot", SHARED + (render_copilot_agents, render_copilot_instructions,
+                                                render_copilot_hook), ""),
     "gemini": Tool("Gemini CLI", SHARED,
                    "its own adapter is not built yet: Gemini CLI or its successor, Antigravity CLI, "
                    "is still to be decided"),

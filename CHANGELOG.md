@@ -7,6 +7,12 @@ the bold first sentence of each entry since your project's version, and lists ev
 
 ## Unreleased
 
+- **Other agent tools.** `majles new --tools claude,cursor,copilot,codex` and `majles tools
+  add|remove <name>` record the tools a project is worked in, in `.majles.json`. For any
+  tool besides Claude Code, the next `majles sync` renders `AGENTS.md` and copies the skills
+  to `.agents/skills/`, marked as generated; an edit to them is a conflict, as with a shared
+  file. `gemini` is accepted and gets those files only. Nothing changes in a project that
+  names no other tool. Each tool's own agent files come in later releases.
 - **`majles sync` tells you what changed for your project.** When your project is on an
   older Majles, the preview opens with the bold first sentence of each entry here since
   your version, then the steps only you can do, then the files; `--apply` repeats them at

@@ -4,7 +4,8 @@ majles: create projects from the Majles template, and keep them in step with it.
 
 Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`):
 
-    majles new <slug>                    create <root>/<slug>
+    majles new <slug> [--tools claude,cursor,...]
+                                           create <root>/<slug>
     majles adopt [project] --modules M,... [--apply]
                                            bring an existing project under Majles
     majles enable <module> [project]        turn a module on (ui, i18n, content, ai, legal, beads)
@@ -27,6 +28,9 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
     majles migrate [project]               move a project made before the rename onto Majles
     majles doctor [project]                check this machine, and the project when run in one:
                                            each check says pass, warn or fail, with its fix
+    majles tools [add|remove <name>] [project]
+                                           the agent tools the project uses besides Claude Code;
+                                           sync renders their files (majles/tools.py)
 
 [project] defaults to the current directory. <root>, the directory that holds
 your projects, is --root if given, else $MAJLES_ROOT, else the current
@@ -72,7 +76,7 @@ import subprocess
 import sys
 import textwrap
 
-from . import __version__, whatsnew
+from . import __version__, tools, whatsnew
 
 BP_ROOT = pathlib.Path(__file__).resolve().parent.parent  # the checkout, when run from one
 PACKAGED = pathlib.Path(__file__).resolve().parent / "template"  # the template, in a built wheel
@@ -434,9 +438,10 @@ def shell_path(path):
     return shlex.quote(text)
 
 
-def cmd_new(bp, target, root=None):
+def cmd_new(bp, target, root=None, tool_names=None):
     project = pathlib.Path(target).expanduser()
     check_slug(project.name)  # a path's last part is the project's name, so it is checked too
+    tool_names = tools.parse(tool_names or tools.DEFAULT_TOOLS)
     if "/" not in target and not project.is_absolute():
         project = (root or projects_root()) / target
     project = project.resolve()
@@ -450,7 +455,8 @@ def cmd_new(bp, target, root=None):
         raise MajlesError(f"{project} already exists and is not empty")
     source = as_source(bp)
     ref = source.current()
-    lock = {"modules": list(DEFAULT_MODULES), "files": {}, "once": [], "detached": []}
+    lock = {"modules": list(DEFAULT_MODULES), "files": {}, "once": [], "detached": [],
+            tools.TOOLS_KEY: tool_names}
     set_ref(source, lock, ref)
     for module, kind, src, dest in source.manifest(ref):
         if module not in DEFAULT_MODULES:
@@ -462,8 +468,11 @@ def cmd_new(bp, target, root=None):
         else:
             lock["once"].append(dest)
     lock["once"].sort()
+    tools.render_new(source, ref, project, lock)
     save_lock(project, lock)
     print(f"Created {shown(project)} from Majles @{source.label(ref)}.")
+    for note in tools.notes(tool_names):
+        print(f"  {note}")
     print(f"Next: cd {shell_path(project)} && claude, then say \"set up this project\".")
     return 0
 
@@ -794,7 +803,9 @@ def cmd_sync(bp, project, apply, show_diff, take):
     commit = source.current()
     take = {t.strip("/") for t in take}
     actions, conflicts = plan_sync(source, project, lock, commit, take)
-    visible = [a for a in actions if a[0] not in ("track", "forget")]
+    rendered, rendered_conflicts = tools.plan(source, project, lock, commit, take)
+    conflicts += rendered_conflicts
+    visible = [a for a in actions + rendered if a[0] not in ("track", "forget")]
     print(f"{project.name}: @{recorded_label(lock)} -> majles @{source.label(commit)}")
     news = whatsnew.news(source, lock)  # what changed for this project, from the CHANGELOG
     hook, step = whatsnew.hook_offer(project, source, commit, actions)
@@ -804,7 +815,7 @@ def cmd_sync(bp, project, apply, show_diff, take):
         print("\n".join(told + (["  Files:"] if visible or conflicts or hook else [])))
     if not visible and not conflicts and not told and not hook:
         print("  up to date")
-    for action, dest, data, old in actions:
+    for action, dest, data, old in actions + rendered:
         describe(project, action, dest, data, show_diff, old)
     if hook:
         print(f"  merge   {SETTINGS}  (adds the session-start hook that brings update notices; your own settings stay)")
@@ -838,6 +849,7 @@ def cmd_sync(bp, project, apply, show_diff, take):
         elif action == "release":
             lock["files"].pop(dest, None)
             lock["detached"] = sorted(set(lock.get("detached", [])) | {dest})
+    tools.apply(project, lock, rendered)
     lock["modules"] = [m for m in lock["modules"] if m not in RETIRED]
     if not conflicts:
         set_ref(source, lock, commit)
@@ -1002,9 +1014,10 @@ def cmd_migrate(project):
 def cmd_detach(project, path):
     lock = load_lock(project)
     path = path.strip("/")
-    if path not in lock["files"]:
-        raise MajlesError(f"{path} is not a shared file in this project")
-    del lock["files"][path]
+    owner = next((d for d in (lock["files"], lock.get(tools.GENERATED, {})) if path in d), None)
+    if owner is None:
+        raise MajlesError(f"{path} is not a shared or generated file in this project")
+    del owner[path]
     lock["detached"] = sorted(set(lock.get("detached", [])) | {path})
     save_lock(project, lock)
     print(f"{path} now belongs to this project. Sync will skip it.")
@@ -2229,6 +2242,9 @@ def build_parser():
 
     p = command("new", "create a new project from the template", project=False)
     p.add_argument("slug", help="the project's name, such as my-idea, or a path ending in it")
+    p.add_argument("--tools", default="claude", metavar="NAMES",
+                   help=f"the agent tools it is worked on in, separated by commas: {', '.join(tools.ADAPTERS)} "
+                        "(default: claude)")
     p = command("adopt", "bring an existing project under Majles")
     p.add_argument("--modules", default=",".join(DEFAULT_MODULES),
                    help=f"the modules to turn on, separated by commas (default: {','.join(DEFAULT_MODULES)})")
@@ -2257,6 +2273,11 @@ def build_parser():
     p.add_argument("words", nargs="+", help="words that must all appear in the research")
     command("migrate", "move a project made before the rename onto Majles")
     command("doctor", "check this machine and the project for what Majles needs; each problem comes with its fix")
+    p = command("tools", "show the agent tools the project uses besides Claude Code, or add or remove one",
+                project=False)
+    p.add_argument("words", nargs="*", metavar="[add|remove <name>] [project]",
+                   help="nothing to show the list; add or remove and a tool's name to change it; "
+                        "then the project folder (default: the current folder)")
     for p in sub.choices.values():  # --root is accepted after the command too
         p.add_argument("--root", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     return ap
@@ -2270,7 +2291,7 @@ def main(argv=None):
         BP = default_source() if a.cmd not in ("detach", "lint", "placeholders", "research-find", "migrate",
                                                  "assumptions", "doctor") else None
         if a.cmd == "new":
-            return cmd_new(BP, a.slug, root)
+            return cmd_new(BP, a.slug, root, a.tools)
         if a.cmd == "adopt":
             mods = [m.strip() for m in a.modules.split(",") if m.strip()]
             return cmd_adopt(BP, resolve_project(a.project), mods, a.apply, a.diff)
@@ -2302,6 +2323,13 @@ def main(argv=None):
             return cmd_migrate(resolve_project(a.project))
         if a.cmd == "doctor":
             return cmd_doctor(None, resolve_project(a.project))
+        if a.cmd == "tools":
+            words = list(a.words)
+            action = words.pop(0) if words and words[0] in ("add", "remove") else None
+            name = words.pop(0) if action and words else None
+            if len(words) > 1:
+                ap.error(f"tools: too many arguments: {' '.join(words)}")
+            return tools.cmd_tools(BP, resolve_project(words[0] if words else None), action, name)
     except MajlesError as e:
         print(f"majles: {e}", file=sys.stderr)
         return 2

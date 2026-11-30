@@ -10,8 +10,9 @@ up yet. Before any other work, follow `SETUP.md` in this project. In short:
 
 1. Get the project description from the developer.
 2. Interview them in two rounds. Round 1: what you understood, and at most
-   four questions, always the pace (a week or a month) and whether they already
-   know how it should be built. Round 2: one summary, with the account setup
+   four questions, always the pace (a week or a month), whether they already
+   know how it should be built, and where the code lives (GitHub, another host,
+   or this computer only). Round 2: one summary, with the account setup
    (owner, remote, email, visibility) read from this machine, and their yes
    before writing any file or creating the repo. If they skip the questions,
    draft labelled defaults instead; the summary and its yes still come. Then

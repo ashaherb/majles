@@ -4,7 +4,8 @@ majles: create projects from the Majles template, and keep them in step with it.
 
 Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`):
 
-    majles new <slug>                    create <root>/<slug>
+    majles new <slug> [--tools claude,cursor,...]
+                                           create <root>/<slug>
     majles adopt [project] --modules M,... [--apply]
                                            bring an existing project under Majles
     majles enable <module> [project]        turn a module on (ui, i18n, content, ai, legal, beads)
@@ -27,6 +28,9 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
     majles migrate [project]               move a project made before the rename onto Majles
     majles doctor [project]                check this machine, and the project when run in one:
                                            each check says pass, warn or fail, with its fix
+    majles tools [add|remove <name>] [project]
+                                           the agent tools the project uses besides Claude Code;
+                                           sync renders their files (majles/tools.py)
 
 [project] defaults to the current directory. <root>, the directory that holds
 your projects, is --root if given, else $MAJLES_ROOT, else the current
@@ -72,7 +76,7 @@ import subprocess
 import sys
 import textwrap
 
-from . import __version__
+from . import __version__, tools, whatsnew
 
 BP_ROOT = pathlib.Path(__file__).resolve().parent.parent  # the checkout, when run from one
 PACKAGED = pathlib.Path(__file__).resolve().parent / "template"  # the template, in a built wheel
@@ -434,9 +438,10 @@ def shell_path(path):
     return shlex.quote(text)
 
 
-def cmd_new(bp, target, root=None):
+def cmd_new(bp, target, root=None, tool_names=None):
     project = pathlib.Path(target).expanduser()
     check_slug(project.name)  # a path's last part is the project's name, so it is checked too
+    tool_names = tools.parse(tool_names or tools.DEFAULT_TOOLS)
     if "/" not in target and not project.is_absolute():
         project = (root or projects_root()) / target
     project = project.resolve()
@@ -450,7 +455,8 @@ def cmd_new(bp, target, root=None):
         raise MajlesError(f"{project} already exists and is not empty")
     source = as_source(bp)
     ref = source.current()
-    lock = {"modules": list(DEFAULT_MODULES), "files": {}, "once": [], "detached": []}
+    lock = {"modules": list(DEFAULT_MODULES), "files": {}, "once": [], "detached": [],
+            tools.TOOLS_KEY: tool_names}
     set_ref(source, lock, ref)
     for module, kind, src, dest in source.manifest(ref):
         if module not in DEFAULT_MODULES:
@@ -462,8 +468,11 @@ def cmd_new(bp, target, root=None):
         else:
             lock["once"].append(dest)
     lock["once"].sort()
+    tools.render_new(source, ref, project, lock)
     save_lock(project, lock)
     print(f"Created {shown(project)} from Majles @{source.label(ref)}.")
+    for note in tools.notes(tool_names):
+        print(f"  {note}")
     print(f"Next: cd {shell_path(project)} && claude, then say \"set up this project\".")
     return 0
 
@@ -794,21 +803,33 @@ def cmd_sync(bp, project, apply, show_diff, take):
     commit = source.current()
     take = {t.strip("/") for t in take}
     actions, conflicts = plan_sync(source, project, lock, commit, take)
-    visible = [a for a in actions if a[0] not in ("track", "forget")]
+    rendered, rendered_conflicts = tools.plan(source, project, lock, commit, take)
+    conflicts += rendered_conflicts
+    visible = [a for a in actions + rendered if a[0] not in ("track", "forget")]
     print(f"{project.name}: @{recorded_label(lock)} -> majles @{source.label(commit)}")
-    if not visible and not conflicts:
+    news = whatsnew.news(source, lock)  # what changed for this project, from the CHANGELOG
+    hook, step = whatsnew.hook_offer(project, source, commit, actions)
+    steps = [step] if step else []
+    told = whatsnew.told(news, "What's new for your project", steps)
+    if told:
+        print("\n".join(told + (["  Files:"] if visible or conflicts or hook else [])))
+    if not visible and not conflicts and not told and not hook:
         print("  up to date")
-    for action, dest, data, old in actions:
+    for action, dest, data, old in actions + rendered:
         describe(project, action, dest, data, show_diff, old)
+    if hook:
+        print(f"  merge   {SETTINGS}  (adds the session-start hook that brings update notices; your own settings stay)")
     for dest, why in conflicts:
         print(f"  CONFLICT {dest}: {why}. Left untouched.")
     if conflicts:
         print(f"  Resolve each one: `--take {conflicts[0][0]}` replaces it with the Majles "
               f"version, or `majles detach {conflicts[0][0]}` keeps this project's version for good.")
     if not apply:
-        if visible:
+        if visible or hook or (news and news.sections):
             print("  (dry run: nothing written. Add --apply to write.)")
         return 1 if conflicts else 0
+    if hook:
+        write(project, SETTINGS, hook)
     for action, dest, data, old in actions:
         if action == "move":
             write(project, dest, data)
@@ -828,6 +849,7 @@ def cmd_sync(bp, project, apply, show_diff, take):
         elif action == "release":
             lock["files"].pop(dest, None)
             lock["detached"] = sorted(set(lock.get("detached", [])) | {dest})
+    tools.apply(project, lock, rendered)
     lock["modules"] = [m for m in lock["modules"] if m not in RETIRED]
     if not conflicts:
         set_ref(source, lock, commit)
@@ -836,6 +858,8 @@ def cmd_sync(bp, project, apply, show_diff, take):
         state = "synced" if not conflicts else "partly synced; the recorded version stays until conflicts are resolved"
         print(f"  {state}. Review with `git diff`, then: "
               f"git add -A && git commit -m \"sync majles @{source.label(commit)}\"")
+    for line in whatsnew.done(news, steps):
+        print(line)
     return 1 if conflicts else 0
 
 
@@ -868,9 +892,14 @@ def update_notice(bp, project):
         changed = [d for a, d, _, _ in actions if a not in ("track", "forget")] + [d for d, _ in conflicts]
     if not changed:
         return None
-    n = len(changed)
-    return (f"Majles update available: {n} shared file{'s' if n != 1 else ''} changed "
-            f"since this project last synced. Preview with: {SELF} sync")
+    n, news = len(changed), whatsnew.news(source, lock)
+    releases = news.releases if news else 0
+    files = f"{n} shared file{'s' if n != 1 else ''} changed"
+    if releases:
+        files = f"{releases} new version{'s' if releases != 1 else ''} since {news.since}, and {files}"
+    else:
+        files += " since this project last synced"
+    return f"Majles update available: {files}. `{SELF} sync` shows what's new for you."
 
 
 def lint_notice(project):
@@ -986,9 +1015,10 @@ def cmd_migrate(project):
 def cmd_detach(project, path):
     lock = load_lock(project)
     path = path.strip("/")
-    if path not in lock["files"]:
-        raise MajlesError(f"{path} is not a shared file in this project")
-    del lock["files"][path]
+    owner = next((d for d in (lock["files"], lock.get(tools.GENERATED, {})) if path in d), None)
+    if owner is None:
+        raise MajlesError(f"{path} is not a shared or generated file in this project")
+    del owner[path]
     lock["detached"] = sorted(set(lock.get("detached", [])) | {path})
     save_lock(project, lock)
     print(f"{path} now belongs to this project. Sync will skip it.")
@@ -1242,6 +1272,7 @@ def cmd_board(bp, project, system=None):
 # command that fixes it. Only a fail exits non-zero. It never names an account or an
 # address of its own: it compares what the project records (git-account.md, the remote,
 # the git config) with what gh and git report. Only `gh auth status` may use the network.
+# In a project whose code is not on GitHub, the GitHub checks print info instead (entry 31).
 
 PYTHON_MIN = (3, 10)
 GIT_MIN = (2, 24)  # sync passes git `--end-of-options` (entry 25)
@@ -1251,6 +1282,8 @@ GH_INSTALL = "https://cli.github.com"
 PYTHON_INSTALL = "https://www.python.org/downloads/"
 GIT_ACCOUNT = ".claude/rules/git-account.md"  # where setup records the project's account
 GH_HOST = "github.com"
+OFF_GITHUB = {"other": "this project's code is on a host other than GitHub",  # recorded_host's values
+              "local": "this project's code lives on this computer only"}
 REINSTALL = {"uv": "uv tool install --force --reinstall --no-cache majles",
              "pipx": "pipx install --force majles"}
 UNINSTALL = {"uv": "uv tool uninstall majles", "pipx": "pipx uninstall majles"}
@@ -1442,7 +1475,19 @@ def active_login(accounts, host=GH_HOST):
     return None
 
 
-def doctor_github(accounts, system):
+def doctor_github(accounts, system, host=None):
+    """gh and its sign-in. While the project records that its code is not on GitHub (`host` is
+    "other" or "local"), a missing or doubtful gh is only info (DECISIONS.md, entry 31)."""
+    found = github_findings(accounts, system)
+    if host not in OFF_GITHUB:
+        return found
+    if not shutil.which("gh") or not accounts:
+        return [Finding("info", f"The GitHub CLI (gh): not needed, {OFF_GITHUB[host]}")]
+    return [f._replace(status="info", text=f"{f.text} Not needed here: {OFF_GITHUB[host]}.", fix=())
+            if f.status in ("warn", "fail") else f for f in found]
+
+
+def github_findings(accounts, system):
     if not shutil.which("gh"):
         install = ["brew install gh", f"or: {GH_INSTALL}"] if system == "Darwin" else [GH_INSTALL]
         return [Finding("fail", "The GitHub CLI (gh) is not installed: setup uses it to create the "
@@ -1489,6 +1534,23 @@ def recorded_account(project):
             "gh": writes_as}
 
 
+def recorded_host(project):
+    """Where git-account.md says the code lives: "github", "other" (a host the developer named),
+    "local" (this computer only), or None while unrecorded or a placeholder. None is read as
+    GitHub, as every project set up before the choice existed (DECISIONS.md, entry 31)."""
+    try:
+        text = (project / GIT_ACCOUNT).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    m = re.search(r"The code lives on:\s*`([^`]+)`", text)
+    if not m or "{{" in m.group(1):
+        return None
+    value = m.group(1).strip().lower()
+    if value.startswith("github"):
+        return "github"
+    return "local" if value.startswith("this computer") else "other"
+
+
 def remote_parts(url):
     """(host, owner) of a remote URL in scp, ssh or https form, or (None, None)."""
     m = (re.match(r"^[\w.-]+@([^:/]+):/?([^/]+)/", url)
@@ -1504,6 +1566,8 @@ def git_value(project, *args):
 def doctor_identity(project, accounts):
     """The remote and the commit email, against the record and the account gh writes as."""
     record = recorded_account(project)
+    code_host = recorded_host(project)
+    on_github = code_host not in OFF_GITHUB
     found = []
     url = git_value(project, "remote", "get-url", "origin")
     host, owner = remote_parts(url) if url else (None, None)
@@ -1517,17 +1581,19 @@ def doctor_identity(project, accounts):
             found.append(Finding("warn", f"The origin remote is {url}, and {GIT_ACCOUNT} records "
                                          f"{record['remote']}.",
                                  [f"git remote set-url origin {record['remote']}   (if the record is right)"]))
-        if record["gh"] and accounts is not None and record["gh"].lower() not in logins:
+        if not on_github:
+            found.append(Finding("info", f"The remote's owner: not compared with gh, {OFF_GITHUB[code_host]}"))
+        elif record["gh"] and accounts is not None and record["gh"].lower() not in logins:
             found.append(Finding("warn", f"{GIT_ACCOUNT} says gh writes as {record['gh']}, and gh is not "
                                          "signed in to that account.", ["gh auth login"]))
-        if owner and writes_as and owner.lower() != writes_as.lower():
+        if on_github and owner and writes_as and owner.lower() != writes_as.lower():
             fix = ([f"gh auth switch --user {owner}"] if owner.lower() in logins
                    else ["gh auth login   (as the remote's owner)"])
             found.append(Finding("warn", f"The remote's owner is {owner}, and gh writes as {writes_as}: a gh "
                                          "command here (a pull request, a merge) acts as the wrong account. "
                                          f"If {owner} is an organisation {writes_as} belongs to, this is fine.",
                                  fix))
-        elif owner and writes_as:
+        elif on_github and owner and writes_as:
             found.append(Finding("pass", f"The remote's owner, {owner}, is the account gh writes as"))
     email = git_value(project, "config", "user.email")
     local = git_value(project, "config", "--local", "user.email")
@@ -1538,10 +1604,10 @@ def doctor_identity(project, accounts):
     elif record["email"] and email.lower() != record["email"].lower():
         found.append(Finding("warn", f"Commits here are made as {email}, and {GIT_ACCOUNT} records "
                                      f"{record['email']}.", [set_it]))
-    elif noreply and owner and noreply.group(1).lower() != owner.lower():
+    elif on_github and noreply and owner and noreply.group(1).lower() != owner.lower():
         found.append(Finding("warn", f"Commits here are made as {email}, which belongs to "
                                      f"{noreply.group(1)}, and the remote's owner is {owner}.", [set_it]))
-    elif not record["email"] and not local and len(accounts or ()) > 1:
+    elif on_github and not record["email"] and not local and len(accounts or ()) > 1:
         found.append(Finding("warn", f"Commits here are made as {email}, from your global git config, and "
                                      "more than one GitHub account is signed in: check it is this project's.",
                              [set_it]))
@@ -1681,9 +1747,10 @@ def cmd_doctor(bp, project, system=None, running=None, python=None):
     accounts = guarded(gh_accounts) if shutil.which("gh") else None
     if accounts and not all(isinstance(a, Account) for a in accounts):
         accounts = None
+    host = recorded_host(project) if in_project else None
     sections = [("The tool", guarded(doctor_python, python) + guarded(doctor_majles, running)),
                 ("Claude Code", guarded(doctor_claude)),
-                ("git and GitHub", guarded(doctor_git, system) + guarded(doctor_github, accounts, system))]
+                ("git and GitHub", guarded(doctor_git, system) + guarded(doctor_github, accounts, system, host))]
     lock = None
     if in_project:
         try:
@@ -2308,6 +2375,9 @@ def build_parser():
 
     p = command("new", "create a new project from the template", project=False)
     p.add_argument("slug", help="the project's name, such as my-idea, or a path ending in it")
+    p.add_argument("--tools", default="claude", metavar="NAMES",
+                   help=f"the agent tools it is worked on in, separated by commas: {', '.join(tools.ADAPTERS)} "
+                        "(default: claude)")
     p = command("adopt", "bring an existing project under Majles")
     p.add_argument("--modules", default=",".join(DEFAULT_MODULES),
                    help=f"the modules to turn on, separated by commas (default: {','.join(DEFAULT_MODULES)})")
@@ -2336,6 +2406,11 @@ def build_parser():
     p.add_argument("words", nargs="+", help="words that must all appear in the research")
     command("migrate", "move a project made before the rename onto Majles")
     command("doctor", "check this machine and the project for what Majles needs; each problem comes with its fix")
+    p = command("tools", "show the agent tools the project uses besides Claude Code, or add or remove one",
+                project=False)
+    p.add_argument("words", nargs="*", metavar="[add|remove <name>] [project]",
+                   help="nothing to show the list; add or remove and a tool's name to change it; "
+                        "then the project folder (default: the current folder)")
     for p in sub.choices.values():  # --root is accepted after the command too
         p.add_argument("--root", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     return ap
@@ -2349,7 +2424,7 @@ def main(argv=None):
         BP = default_source() if a.cmd not in ("detach", "lint", "placeholders", "research-find", "migrate",
                                                  "assumptions", "doctor") else None
         if a.cmd == "new":
-            return cmd_new(BP, a.slug, root)
+            return cmd_new(BP, a.slug, root, a.tools)
         if a.cmd == "adopt":
             mods = [m.strip() for m in a.modules.split(",") if m.strip()]
             return cmd_adopt(BP, resolve_project(a.project), mods, a.apply, a.diff)
@@ -2381,6 +2456,13 @@ def main(argv=None):
             return cmd_migrate(resolve_project(a.project))
         if a.cmd == "doctor":
             return cmd_doctor(None, resolve_project(a.project))
+        if a.cmd == "tools":
+            words = list(a.words)
+            action = words.pop(0) if words and words[0] in ("add", "remove") else None
+            name = words.pop(0) if action and words else None
+            if len(words) > 1:
+                ap.error(f"tools: too many arguments: {' '.join(words)}")
+            return tools.cmd_tools(BP, resolve_project(words[0] if words else None), action, name)
     except MajlesError as e:
         print(f"majles: {e}", file=sys.stderr)
         return 2

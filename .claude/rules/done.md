@@ -8,7 +8,9 @@ levels.
 
 CI, or the local gate where CI is off, passed on the pull request's last commit,
 and that gate runs the end-to-end tests (`.claude/rules/git.md`). A local run
-is progress, not verification.
+is progress, not verification. Without pull requests (`git.md`), the local
+gate on the branch's last commit is the evidence, run before the local merge
+and named in its commit message.
 
 ## 2. Every external service was called for real
 

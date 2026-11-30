@@ -22,8 +22,9 @@ cd my-idea && claude
 ```
 
 Then say **"set up this project"** and describe your idea in a sentence or two. You need
-Python 3.10 or later, Git, [Claude Code](https://docs.claude.com/en/docs/claude-code) and
-the GitHub CLI (`gh`), signed in ([requirements](#requirements)).
+Python 3.10 or later, Git and [Claude Code](https://docs.claude.com/en/docs/claude-code),
+plus the GitHub CLI (`gh`), signed in, if the code is to live on GitHub
+([requirements](#requirements)).
 
 ## What you get
 
@@ -196,9 +197,12 @@ code. Majles is built for a project you will keep building.
 
 ### Requirements
 
-Python 3.10 or later, Git, [Claude Code](https://docs.claude.com/en/docs/claude-code),
-and the GitHub CLI (`gh`), signed in. Setup uses `gh` to create a private GitHub repo for
-the project.
+Python 3.10 or later, Git and [Claude Code](https://docs.claude.com/en/docs/claude-code).
+Setup asks where the code lives: on GitHub, which needs the GitHub CLI (`gh`), signed in,
+to create a private repo; on another host such as GitLab, where you create the empty
+project and paste its address; or on this computer only, with an optional backup folder.
+Off GitHub there are no pull requests: the session merges each piece of work on your
+machine after its checks pass.
 
 For [the board](#the-board), one of Majles's core features, you also need Beads (`bd`),
 Node 22 or later, and the board view, beads-ui. Setup checks for them, and if any is
@@ -233,8 +237,9 @@ Claude follows `SETUP.md`, in order:
 
 1. **It interviews you in two rounds.** Round 1 shows what it understood of the idea and
    the product, one line each, tagged [you], [working assumption] or [default]. It asks
-   at most four questions: always the pace (a week or a month, a week by default) and
-   whether you already know how it should be built, plus at most two more, the guesses
+   at most four questions: always the pace (a week or a month, a week by default),
+   whether you already know how it should be built, and where the code lives (GitHub,
+   another host, or this computer only), plus at most one more, the guess
    that would most change the plan. It never asks what you already said. It asks a
    follow-up only when an answer is too vague to check, when two answers contradict, or
    when a wrong guess would be costly, and it says which. The GitHub account, the commit
@@ -247,8 +252,9 @@ Claude follows `SETUP.md`, in order:
    pace and your design go in `CLAUDE.md` as **Pace.** and **The developer's design.**,
    for the architect to read. A project without a **Pace.** line is read as a week.
 3. It turns [modules](#modules) on or off to match your answers.
-4. It runs `git init`, creates a private GitHub repo with `gh`, and turns on a git hook
-   that refuses pushes to `main`.
+4. It runs `git init`, makes the remote where you chose (a private GitHub repo with `gh`,
+   the address you pasted, or a backup folder), and turns on a git hook that refuses
+   pushes to `main`.
 5. It sets up [the board](#the-board). If `bd`, Node 22 or the board view is missing, it
    stops, tells you what is missing and why it matters, gives you the install commands,
    and asks: install now, or go on without the board for now. It never decides that for
@@ -454,13 +460,52 @@ pipx upgrade majles    # or: uv tool upgrade majles
 Then, in the project:
 
 ```bash
-majles sync            # preview: what changes, with line counts
+majles sync            # preview: what's new for you, your own steps, then the files
 majles sync --apply    # write it; review with git diff, commit on a branch
 ```
+
+The preview opens with what changed for your project since its version, one line per
+change, and then **Steps only you can do**: the few changes sync cannot make for you,
+such as a line in your own `CLAUDE.md`, with the exact text. If your own
+`.claude/settings.json` lacks the session-start hook that brings update notices, sync
+offers to add it, keeping everything else in the file, and writes it only with `--apply`.
 
 If you edited a shared file, sync calls it a conflict and leaves it alone while the rest
 updates. Take Majles's version with `--take <path>`, or keep yours for good with
 `majles detach <path>`. Each release's changes are in [CHANGELOG.md](CHANGELOG.md).
+
+### Using Majles with other tools
+
+Majles is written for Claude Code, and a project can also be worked on in OpenAI Codex
+CLI, Cursor, GitHub Copilot's agent mode or Gemini CLI. Name them when you create the
+project, or later:
+
+```bash
+majles new my-idea --tools claude,cursor,copilot
+majles tools add codex        # then: majles sync, and majles sync --apply
+majles tools remove codex
+```
+
+The Claude files stay the one source. For any tool besides Claude Code, sync renders
+`AGENTS.md`, which those tools read, and copies each skill to `.agents/skills/`. Both open
+with a line saying Majles generated them: edit the source, not the copy. Sync treats an
+edit to them like an edit to a shared file, and removing a tool deletes its files only
+when you have not changed them.
+
+So far only these shared files exist; each tool's own agent files and session-start
+notice come next. What each tool loses today:
+
+- **No tool reads `.claude/rules/`.** `AGENTS.md` lists the rules and tells the agent to
+  read them, so they hold only as far as it does.
+- **Codex and Cursor cannot limit which tools an agent uses.** `AGENTS.md` states each
+  role's list in words instead.
+- **The session-start notice is Claude Code's.** Elsewhere, run `majles sync` yourself
+  to see updates.
+- **A skill's Claude-only settings are dropped,** such as `/autonomous` being started by
+  you alone; its copy says so in words. Codex starts a skill with `$autonomous`.
+- **Gemini is pending:** Google moved most individual users from Gemini CLI to
+  Antigravity CLI in June 2026, and which one Majles supports is not decided. `gemini`
+  gets the shared files only.
 
 ### An existing project
 
@@ -484,7 +529,9 @@ then `majles sync --apply`, on a branch.
 ### Commands
 
 ```text
-majles new <slug>             create a project in the current directory
+majles new <slug>             create a project in the current directory; --tools names
+                              the other agent tools it is worked in
+majles tools                  the agent tools the project uses; add or remove <name>
 majles enable <module>        turn a module on
 majles disable <module>       turn a module off
 majles sync                   preview updates: --apply, --diff, --take <path>, --all

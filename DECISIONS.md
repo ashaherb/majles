@@ -713,6 +713,113 @@ against a list of known work domains, which would hard-code someone's accounts.
 sign. An owner that is an organisation the account belongs to is a false warning, said so in
 its line. Tests in `Doctor` put stand-in tools on a PATH that holds only them.
 
+## 29. Other agent tools get files rendered from the Claude files, which stay the one source
+
+Problem. Majles should work in OpenAI Codex CLI, Cursor, GitHub Copilot's agent mode and
+Gemini CLI, not only Claude Code. Each reads other files: all four read `AGENTS.md` and
+Agent Skills under `.agents/skills/`, each has its own agent format, and none reads
+`.claude/rules/`. Codex stops reading `AGENTS.md` at 32 KiB. Keeping a hand-written copy
+per tool would drift from the Claude files within a release.
+
+Choice. The Claude files stay the one source. The lock records the project's tools under
+`tools` (no key means Claude Code only), set by `majles new --tools` and `majles tools
+add|remove`. For any tool besides Claude Code, sync renders `AGENTS.md` and a copy of each
+skill at `.agents/skills/<name>/SKILL.md`, records each under `generated` in the lock with
+its digest, and handles them as it does shared files: an edited or pre-existing one is a
+conflict it leaves alone, `--take` replaces it, `detach` keeps it, and one no tool needs is
+removed only when unedited. They sit apart from `files` so the shared-file sync, which
+removes a recorded file the manifest no longer lists, never touches them. `majles/tools.py`
+holds a table of tools and the renderers each needs, so each tool's own agent files and
+session-start hook arrive as a row and a renderer.
+
+`AGENTS.md` points to `CLAUDE.md` instead of copying it, and lists each rule by its title,
+each agent with its tool list, and each skill: about 3 KB with every module on, against
+Codex's 32 KiB, which a test checks. Rejected: copying `CLAUDE.md` in. Its status and
+**Next:** line change with every milestone, and sync runs only when the developer asks, so
+a copy would be stale most of the time and disagree with the file it came from. Inlining
+the rules' text was rejected too: with every module on it is over 50 KB, past the cap.
+The skill copy keeps only the portable frontmatter (`name`, `description`, `license`,
+`compatibility`, `metadata`); a skill Claude Code keeps from starting itself
+(`disable-model-invocation`) says so in words instead.
+
+**Consequence:** another tool keeps the rules only as far as its agent reads them, and
+Codex and Cursor cannot enforce an agent's tool list; the README says so. A project that
+names no other tool sees no change. Each generated file opens with a line naming its
+source.
+
+**Still open:** each tool's own agent files and hook (Cursor and Copilot first, then
+Codex); Gemini CLI or Antigravity CLI, which Google moved most individual users to in June
+2026.
+
+## 30. Sync tells a project what changed for it, from the CHANGELOG, and names the steps it cannot take
+
+Problem. Projects made on 0.1.x and 0.2.0 got the shared files from `majles sync`, but not
+what the changes meant for them, and some changes need a hand step in a file the project
+owns (the session-start hook, a `Ships when:` line in its `CLAUDE.md`) that only the
+CHANGELOG mentioned. A developer does not read the CHANGELOG.
+
+Choice. The CHANGELOG is the one source. `majles sync` opens its preview with the sections
+after the project's recorded version, up to the installed one, each entry cut to its bold
+lead, then "Steps only you can do", then the files; `--apply` repeats it at the end. A step
+is a `Your step:` line, last in its entry, listed word for word (MAINTAINING.md says how to
+write one). The project's version is the lock's `version`, or `__version__` at the lock's
+commit in a checkout; a version this Majles cannot read is said to be unknown, and the
+files still sync. From a checkout, `## Unreleased` is shown while the project is behind
+HEAD, since its next sync brings those changes too. The wheel carries `CHANGELOG.md` in its
+template folder, which the manifest never lists, so no project receives it. The one fix
+sync makes in a project-owned file is the hook: when `.claude/settings.json` lacks it, sync
+offers `adopt`'s merge (entry 23, the same function) and writes it only with `--apply`; a
+file it cannot merge becomes a step. `CLAUDE.md` is never edited. The session notice counts
+the new versions. The logic is in `majles/whatsnew.py`; `cli.py` only calls it.
+
+Rejected: a separate upgrade notes file per release, which would drift from the
+CHANGELOG; comparing entries between the old and new CHANGELOG text, which re-shows any
+entry whose wording was edited; editing `CLAUDE.md` with a text splice, since the project
+writes it in its own words.
+
+**Consequence:** a CHANGELOG entry's bold lead must stand alone, and a manual step must be a
+`Your step:` line or sync never shows it. From a checkout between releases, a project
+synced after part of `## Unreleased` landed sees that part again; the files list is still
+exact. Entry 23's "sync never touches the file" no longer holds for the hook.
+
+## 31. Setup asks where the code lives: GitHub, another host, or this computer only
+
+Problem. Setup assumed GitHub: `gh repo create`, an owner question, pull requests and CI
+there (issue #8). A developer with no GitHub account, one who wants none, or one on GitLab,
+Gitea or only a local repo had no documented path. The benchmark had a narrow way round it,
+`MAJLES_BENCH`, that skipped GitHub and nothing else.
+
+Choice. Round 1 asks where the code lives, in plain words, only when `gh` has no account
+signed in, with this computer only as the default; with an account, GitHub is the default,
+stated in the summary, so round 1 still always asks just two questions (d-86). Three answers:
+GitHub (the flow as it was); another host, where the developer makes the empty private
+project and pastes its address, since Majles has no CLI for each host; and this computer
+only, with an optional backup folder that becomes a bare repository and `origin`. The answer
+is recorded as `CODE_HOST` in `git-account.md` and shown in the summary. `MAJLES_BENCH` is
+now this computer only, asked nothing, with its folder as the backup, so the benchmark runs
+through the general path.
+
+Off GitHub the workflow keeps its two invariants, one branch per unit of work and `main`
+changed only by a merge after the gate. The gate is the local gate, which `done.md` already
+allowed where CI is off; the merge is a local squash-merge that only the main session makes,
+with the gate named in its commit message; and `main` reaches the remote right after with
+`ALLOW_MAIN_PUSH=1`, the one routine use of that variable. The pre-push hook is unchanged:
+it still refuses an accidental push to `main`, a local bare remote included. `doctor` reads
+the recorded host and turns its GitHub checks into info lines off GitHub; a project with no
+recorded host is read as GitHub, which every project set up before this was. Rejected:
+teaching the hook to read `git-account.md` and let `main` through off GitHub, which would
+put a parser of a project-owned file in a shared shell script and take away the one guard
+that remains; and asking for a host CLI (`glab`, `tea`), which would add a dependency per
+host for a step the developer does once in a browser.
+
+**Consequence:** when the host question is asked, round 1 guesses at most one more item;
+the second most costly guess becomes a labelled working assumption in the summary.
+`git-account.md` gains a line; it is the project's own file, so projects made before this
+lack it, and `doctor` treats them as GitHub.
+
+**Still open:** whether another host's own merge requests and CI should get a written
+flow, rather than "can take them instead".
+
 ## 32. Every document opens with a TLDR and the developer's call, within a word budget
 
 > **TLDR.** A shared rule, `writing.md`, opens each ADR, spec, research file, review and report with three lines, and gives each kind a word budget; `majles lint` checks both.

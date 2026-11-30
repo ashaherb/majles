@@ -831,3 +831,16 @@ Problem. A developer reviewing a real run found every document long enough to ma
 Choice. The block (TLDR, Your call, Next), budgets per kind, and shorter formats. Lint warns on a missing block or an overrun; `--strict` fails. A document git first added before the commit that added the rule is grandfathered, as one info line: that commit is the sync date, so nothing is stored. Rejected: an opt-out marker on every old document.
 
 **Consequence:** the ADR template compares options in a table, and the renderer draws `>` quotes. A renamed old document counts as new.
+
+## 33. A benchmark run cut off is incomplete, never scored
+
+> **TLDR.** A stage that stopped with an error, or never ran, has its checks marked incomplete with the reason; the report opens with where and why, and `run.py` exits 3.
+> **Your call:** nothing.
+> **Next:** rerun the cut-off run after its limit resets.
+
+Problem. A real run hit the plan's 5-hour usage limit on Phase 0's first turn, yet its Phase 0 checks were scored: one fail, two passes.
+
+Choice. Only an error ends a stage without an outcome; a turn limit, a stuck persona or a network remote is scored. A usage limit is named, with its reset time read from the reply. Rejected: n/a, which reads as "does not apply" and hides that the run must be redone.
+
+**Consequence:** checks spanning stages are still scored on what ran.
+

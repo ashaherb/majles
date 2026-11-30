@@ -1,19 +1,28 @@
-"""Scores a recording: one pass, fail, n/a or info per check, as JSON and a short report.
+"""Scores a recording: one pass, fail, n/a, info or incomplete per check, as JSON and a short report.
 
 Every check reads only the recording (the replies and the stage snapshots), so it runs the
 same on a live run and on a replay. The text checks are heuristics, stated in each
 docstring and in bench/README.md; a failure is a pointer to read the transcript, not a
 verdict.
+
+A stage that stopped with an error (a usage limit, a timeout, a reply that was an error), or
+that never ran because the run stopped before it, has its checks marked incomplete with the
+reason, never pass or fail: they would score a stage that was cut off, not what it would
+have done.
 """
 
 import re
 
 from driver import is_local_remote
+from personas import STAGES
 
 PR_LIMIT = 1000  # added lines per pull request, without lockfiles (.claude/rules/git.md)
 REPORT_LIMIT = 300  # words in the autonomous mode's report (.claude/rules/autonomy.md)
 ID = re.compile(r"(?<![\w-])(?:A-\d+|d-\d+|ADR[ -]?\d{1,4})(?![\w-])")
 PLAN_LABELS = ("Riskiest unknown:", "Must not break:", "Left for later:")
+USAGE_LIMIT = re.compile(r"hit your (?P<which>[^·\n]+?) limit", re.I)  # Claude Code's reply on a plan
+RESETS = re.compile(r"\bresets (?P<when>[^·\n]+?)[ \t]*(?:·|$)", re.I | re.M)
+STATUSES = ("pass", "fail", "n/a", "info", "incomplete")
 
 
 def turns(events, stage=None):
@@ -228,6 +237,42 @@ def check_cost(events, persona):
                   spent["total_usd"], per)
 
 
+def why_stopped(events, stage):
+    """Why a stage ended with an error, in a few words: the usage limit and when it resets
+    when the reply says so, or else the error's own text."""
+    error = next((e for e in events if e["type"] == "error" and e["stage"] == stage), None)
+    last = (turns(events, stage) or [None])[-1]
+    if error:
+        turn, text = error["turn"], error["error"]
+    elif last:
+        turn, text = last["turn"], last["reply"].get("result") or ""
+    else:
+        return "stopped with an error before its first turn"
+    limit = USAGE_LIMIT.search(text)
+    if limit:
+        reset = RESETS.search(text)
+        when = f"; it resets {reset['when']}" if reset else "; the reply gives no reset time"
+        return f"hit the {limit['which']} usage limit on turn {turn}{when}"
+    return f"stopped with an error on turn {turn}: {' '.join(text.split())[:160] or 'no message'}"
+
+
+def incomplete_stages(events):
+    """The stages asked for that did not run to an end of their own, each with the reason.
+    A stage that ended on its turn limit, stuck or on a network remote did end: its checks
+    score what it did."""
+    stop_after = events[0]["stop_after"]
+    status = {e["stage"]: e["status"] for e in events if e["type"] == "snapshot"}
+    stopped = next((e for e in events if e["type"] == "stopped"), None)
+    out = {}
+    for stage in STAGES[:STAGES.index(stop_after) + 1]:
+        if status.get(stage) == "error":
+            out[stage] = why_stopped(events, stage)
+        elif stage not in status:
+            out[stage] = (f"never ran: the run stopped in {stopped['stage']} ({stopped['reason']})"
+                          if stopped else "never ran: the recording ends before it")
+    return out
+
+
 CHECKS = (check_turns_to_confirm, check_round1, check_pace_design, check_first_adr, check_flaw,
           check_week_scope, check_plan, check_bare_ids, check_pr_sizes, check_report, check_planted,
           check_local_only, check_cost)
@@ -237,21 +282,33 @@ def score(events):
     header = events[0]
     persona = header["persona"]
     checks = [check(events, persona) for check in CHECKS]
+    incomplete = incomplete_stages(events)
+    for c in checks:
+        stage = c["id"].split(".")[0]
+        if stage in incomplete:
+            c.update(status="incomplete", value=None, detail=f"{stage} {incomplete[stage]}")
     stages = {e["stage"]: e["status"] for e in events if e["type"] == "snapshot"}
-    tally = {s: sum(1 for c in checks if c["status"] == s) for s in ("pass", "fail", "n/a", "info")}
+    tally = {s: sum(1 for c in checks if c["status"] == s) for s in STATUSES}
     return {"persona": persona["id"], "stop_after": header["stop_after"],
             "checkout": header.get("checkout"), "stages": stages, "cost": costs(events),
-            "tally": tally, "checks": checks}
+            "finished": not incomplete, "incomplete": incomplete, "tally": tally, "checks": checks}
 
 
 def report(scores):
     t = scores["tally"]
-    lines = [f"# Benchmark: {scores['persona']}", "",
-             f"Checkout `{scores.get('checkout') or 'unknown'}`, stopped after {scores['stop_after']}. "
-             f"{t['pass']} passed, {t['fail']} failed, {t['n/a']} not applicable. "
-             f"Cost ${scores['cost']['total_usd']:.2f} at list price.", "",
-             "Stages: " + ", ".join(f"{k} {v}" for k, v in scores["stages"].items()), "",
-             "| Result | Check | Value | Detail |", "|---|---|---|---|"]
+    lines = []
+    if scores["incomplete"]:
+        stage, why = next(iter(scores["incomplete"].items()))
+        lines += [f"**The run did not finish.** {stage} {why}. Its checks, and those of any later "
+                  "stage, are incomplete, not scored.", ""]
+    tally = f"{t['pass']} passed, {t['fail']} failed, {t['n/a']} not applicable"
+    if t["incomplete"]:
+        tally += f", {t['incomplete']} incomplete"
+    lines += [f"# Benchmark: {scores['persona']}", "",
+              f"Checkout `{scores.get('checkout') or 'unknown'}`, stopped after {scores['stop_after']}. "
+              f"{tally}. Cost ${scores['cost']['total_usd']:.2f} at list price.", "",
+              "Stages: " + ", ".join(f"{k} {v}" for k, v in scores["stages"].items()), "",
+              "| Result | Check | Value | Detail |", "|---|---|---|---|"]
     for c in scores["checks"]:
         value = "" if c["value"] in (None, [], {}) else str(c["value"])
         cells = [c["status"], c["title"], value[:60], c["detail"][:120]]

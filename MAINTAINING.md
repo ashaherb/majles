@@ -84,6 +84,14 @@ ways:
 The project's recorded version does not advance while a conflict stands, so the
 notice keeps appearing until the conflict is resolved.
 
+The preview opens with **what's new for the project**: the `CHANGELOG.md` sections after
+its recorded version, up to the installed one, each entry cut to its bold lead, then
+**Steps only you can do**, then the files. Run from a checkout, `## Unreleased` is
+included while the project is behind HEAD. A project whose version this Majles cannot
+read (a commit from another checkout, or from before the rename) is told so. Sync also
+offers adopt's session-start hook merge when the project's own settings lack the hook
+(`majles/whatsnew.py`).
+
 Sync only reaches projects that have a `.majles.json`. A project without one
 is never touched.
 
@@ -252,6 +260,8 @@ majles/cli.py             new, adopt, enable, disable, sync, check, board,
                           detach, lint, assumptions, research-find, migrate,
                           doctor;
                           `python3 -m majles`
+majles/tools.py           `majles tools`, and the files sync renders for other
+                          agent tools: AGENTS.md, .agents/skills/
 majles/manifest.txt       every shipped file, as shared or once, by module
 majles/test_*.py          tests for the CLI, and checks on the template itself
 .githooks/pre-push        refuses pushes to main, then runs pre-push.local
@@ -308,7 +318,29 @@ checkout `majles` runs from, so keep that checkout on `main` and pull it after
 each merge. Projects on the installed package receive it at the next release.
 
 To release, bump `__version__` in `majles/__init__.py`, add a `CHANGELOG.md`
-entry that says what changes in a project, and merge. The wheel holds only the
+entry that says what changes in a project (written as below), and merge.
+
+### Writing a CHANGELOG entry
+
+`majles sync` shows each entry to the projects behind it, so write it for them:
+
+```markdown
+- **What changes in your project, as one bold sentence.** The detail, wrapped over as
+  many lines as it needs: which files change, and what a project already set up keeps.
+  Your step: the exact thing the developer does by hand, such as the line to add to
+  their own `CLAUDE.md`.
+```
+
+- The bold lead is all sync shows of the entry, so it must stand alone. A lead that is
+  not a sentence runs on to the end of the first sentence; one ending in a colon stops
+  there.
+- Add a `Your step:` line whenever a project needs a manual change to get the entry: a
+  file it owns (`CLAUDE.md`, `settings.json`, `constraints.md`, a CI workflow), or a
+  choice only the developer makes. Put it last in the entry, on a line of its own, two
+  spaces in. It runs to the end of the entry; a second `Your step:` starts another.
+  Sync lists every one under "Steps only you can do", word for word.
+- Keep the version headings as `## <version>: ...`. Sync reads the release number before
+  the colon; a heading it cannot read is skipped with its entries. The wheel holds only the
 files the manifest lists, so a file missing from the manifest never ships.
 Build one locally to look with `python3 -m pip wheel . --no-deps -w dist`.
 

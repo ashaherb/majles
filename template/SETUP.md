@@ -121,6 +121,7 @@ and do not ask.
 | The languages, and whether any is written right to left. Default: the language of the description | `LANGUAGES`; more than one language turns on the i18n module |
 | Whether people use it on a screen; whether its content is itself the product (articles, templates, courses, skills); whether it calls an AI model while it runs | whether the ui module stays on; the content module, with `CONTENT_UNIT`, `CONTENT_FORMAT`, `CONTENT_HARD_RULES` and `EDITORIAL_STANDARD` taken from what they said or written as working assumptions; the ai module |
 | Anything already made (drafts, designs, specs) to treat as input. Default: none | `EXISTING_MATERIAL` and `EXISTING_MATERIAL_PATH` in `constraints.md` |
+| One line, "Tools: <the `tools` list in `.majles.json`>". Not asked: `majles new --tools` set it, and `majles tools` changes it later | nothing |
 | A to-do board on this machine that the agents share, so you can see who is doing what. Default: yes | whether the beads module stays on; a no goes to step 4b, never straight to `majles disable beads` |
 
 A no to the board is not acted on here. Step 4b tells the developer what the

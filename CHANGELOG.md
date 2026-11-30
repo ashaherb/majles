@@ -11,6 +11,11 @@ the bold first sentence of each entry since your project's version, and lists ev
   and `.codex/hooks.json`; with `gemini`, `.gemini/agents/` and `.gemini/settings.json`,
   merged into yours if you have one. Every tool's session hook now allows 60 seconds, as
   Claude Code's does. Your step: trust the Codex hook once in `/hooks`.
+- **Majles can update itself.** Each session checks PyPI, at most every 6 hours; the first
+  time a release is out, it asks whether to turn on automatic updates (default yes). On,
+  a session start upgrades Majles, syncs your project, and each reply reminds you to start
+  a new session; `majles autoupdate on|off` changes it. Sync adds the prompt hook to
+  `.claude/settings.json` and raises the session hook's time limit to 60 seconds.
 - **Cursor and Copilot get their own files.** With `cursor` on, sync adds
   `.cursor/rules/majles.mdc` and `.cursor/hooks.json`; with `copilot`, `.github/agents/`,
   `.github/copilot-instructions.md` and `.github/hooks/majles.json`.

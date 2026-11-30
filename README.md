@@ -464,8 +464,19 @@ Majles records what each project received, and splits the files in two:
 - **Owned** files (`CLAUDE.md`, `README.md`, your settings and constraints, and
   everything you create) belong to the project. Sync never touches them.
 
-The notice compares your project with the `majles` installed on your machine. Majles
-never checks PyPI by itself, so a new release shows up only after you upgrade it:
+The notice compares your project with the `majles` installed on your machine, and that
+with the latest release on PyPI, asked at most every 6 hours; offline it stays quiet. The
+first time a new release is out, the session asks whether to turn on automatic updates
+(default yes), and records your answer with `majles autoupdate on` or `off`:
+
+- **On:** at session start, Majles upgrades itself with uv or pipx, whichever installed
+  it, then runs the new version's `majles sync --apply`. Each reply then ends with a line
+  saying which version arrived and what it brings, until you start a new session. If a
+  step fails, the session says which, and you update by hand.
+- **Off:** each session says a new release is out, with the one command that installs it.
+
+The reminder in each reply is a Claude Code prompt hook; in other tools only the session
+notice runs. To update by hand:
 
 ```bash
 pipx upgrade majles    # or: uv tool upgrade majles
@@ -481,8 +492,8 @@ majles sync --apply    # write it; review with git diff, commit on a branch
 The preview opens with what changed for your project since its version, one line per
 change, and then **Steps only you can do**: the few changes sync cannot make for you,
 such as a line in your own `CLAUDE.md`, with the exact text. If your own
-`.claude/settings.json` lacks the session-start hook that brings update notices, sync
-offers to add it, keeping everything else in the file, and writes it only with `--apply`.
+`.claude/settings.json` lacks the hooks that bring update notices, sync offers to add
+them, keeping everything else in the file, and writes it only with `--apply`.
 
 If you edited a shared file, sync calls it a conflict and leaves it alone while the rest
 updates. Take Majles's version with `--take <path>`, or keep yours for good with
@@ -556,7 +567,9 @@ majles lint                   check the research, ADR, size and main-branch rule
                               --strict fails on a limit with no source or a long document
 majles assumptions            the limits the team assumed, by status, with their age
 majles placeholders           list the setup placeholders left in the project's files
-majles check                  what the session-start hook runs; quiet unless there is news
+majles check                  what the session-start hook runs; quiet unless there is news;
+                              --prompt is the prompt hook's restart reminder
+majles autoupdate [on|off]    show or record whether sessions update Majles by themselves
 majles board                  check what the board needs, and turn it on
 majles board --off            go without the board on purpose; the session line shows weekly
 majles research-find <words>  search earlier research in every project under the root

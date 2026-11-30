@@ -908,3 +908,15 @@ Choice. Gemini CLI now, Antigravity later (the developer's call). Codex roles st
 **Consequence:** a merged file is the project's own: an edit outside Majles's entries is no conflict.
 
 **Still open:** whether Codex accepts a hyphen in an agent's name; until then a hyphen becomes an underscore.
+
+## 39. Majles updates itself when the developer says yes, and asks for a new session
+
+> **TLDR.** The session-start check asks PyPI for the latest release; the first new one asks the developer to turn automatic updates on, default yes.
+> **Your call:** nothing.
+> **Next:** one real run on a uv install, then a pipx one.
+
+Problem. A new release reached a project only after the developer upgraded by hand.
+
+Choice. The answer lives in `.majles.json`. On: upgrade with uv or pipx, run the new binary's `sync --apply`, write `.majles/restart-needed.json`; a `UserPromptSubmit` hook then ends each reply with a restart line. Off: a notice with the command. PyPI is asked at most every 6 hours; offline is silent. Rejected: syncing with the old in-memory code.
+
+**Consequence:** the session hook's limit rises to 60 seconds. Other tools get the notices, not the reminder.

@@ -7,6 +7,15 @@ the bold first sentence of each entry since your project's version, and lists ev
 
 ## Unreleased
 
+- **Phase 0 ends with a running v0.** Once the ADRs are accepted, the builder makes the
+  thinnest version that runs: one command, one real screen, where the deployment model
+  says, with the must-not-break test. The gate's v0 check keeps it running in every pull
+  request. Changes `agents.md`, `done.md`, the architect, builder, tester and ops agents,
+  and `docs/status/README.md`.
+  Your step: Under `## Current phase` in your `CLAUDE.md`, add a `**Try it:**` line above
+  `**Next:**`: where to open the current version and what it should show. Before slice 1,
+  also add a `v0:` line above the slices in `## Phases`: the one screen, the command that
+  starts it, and where it runs.
 - **Other agent tools.** `majles new --tools claude,cursor,copilot,codex` and `majles tools
   add|remove <name>` record the tools a project is worked in, in `.majles.json`. For any
   tool besides Claude Code, the next `majles sync` renders `AGENTS.md` and copies the skills

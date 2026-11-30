@@ -34,6 +34,17 @@ Then it writes, in a few honest lines, how it felt to use, and fixes or reports
 what that person would trip over. A screen that works but would not make them
 come back is not done.
 
+## v0 keeps running
+
+Phase 0 ends with v0, the thinnest version that runs (`agents.md`). From then
+on the gate runs the tester's **v0 check**: it starts the app with its one
+command and opens v0's screen. A pull request that breaks the running version
+is not done. **Try it:** in `CLAUDE.md`, and the status page's TLDR, always
+name where to try the current version. At v0 the main session sends the
+developer a two-line try-it: "open X, you should see Y".
+
+**Why:** until something runs, the developer can judge only plans.
+
 ## A slice is done when the developer has tried it
 
 At the end of each slice the tester writes a **try-it checklist**: three to

@@ -1294,6 +1294,50 @@ class ShippingASlice(unittest.TestCase):
         for part in ("`main`'s last commit", "never from a branch", "`ops/deploy.md`"):
             self.assertIn(part, deploy, part)
 
+class V0(unittest.TestCase):
+    # DECISIONS.md entry 37: Phase 0 ends with a running v0, and every pull request keeps it running.
+    def section(self, rel, heading):
+        return " ".join(text(rel).split(f"## {heading}", 1)[1].split("\n## ", 1)[0].split())
+
+    def test_the_phase_0_brief_ends_with_v0_and_a_two_line_try_it(self):
+        brief = PhaseZero().brief()
+        v0 = brief.split("**v0, the last step:**", 1)[1].split(" - ", 1)[0]
+        for part in ("one command", "one real screen", "hard-coded data is fine", "deployment model",
+                     "minutes-long step", "must-not-break test", "planted bug", "v0 check"):
+            self.assertIn(part, v0, part)
+        self.assertIn("two-line try-it", brief)
+        self.assertIn("set **Try it:** to v0's address", brief)
+
+    def test_the_phase_plan_opens_with_a_v0_line_and_the_status_says_where_to_try(self):
+        claude = text("template/CLAUDE.md")
+        block = claude.split("```markdown\n", 1)[1].split("```", 1)[0]
+        self.assertLess(block.index("v0: "), block.index("### Slice N. <name>"))
+        status = claude.split("## Current phase\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("\n**Try it:** ", status)
+        self.assertLess(status.index("**Try it:**"), status.index("**Next:**"))
+
+    def test_the_rules_keep_v0_running(self):
+        phase0 = self.section(".claude/rules/agents.md", "Phase 0 is the foundation only")
+        self.assertIn("ends with **v0**", phase0)
+        self.assertIn("iterates on v0, keeps it running", flat(".claude/rules/agents.md"))
+        done = self.section(".claude/rules/done.md", "v0 keeps running")
+        for part in ("**v0 check**", "one command", "breaks the running version is not done",
+                     "**Try it:**", "two-line try-it"):
+            self.assertIn(part, done, part)
+        for rel in (".claude/rules/agents.md", ".claude/rules/done.md"):
+            self.assertLessEqual(len((ROOT / rel).read_bytes()), bp.MAX_RULE_BYTES, rel)
+
+    def test_the_agents_build_check_and_run_v0(self):
+        builder = self.section(".claude/agents/builder.md", "v0, Phase 0's last step")
+        for part in ("one command", "`README.md`", "`v0:`", "hard-coded data is fine",
+                     "deployment-model ADR", "breaks v0 is not done"):
+            self.assertIn(part, builder, part)
+        self.assertIn("**The v0 check**", flat(".claude/agents/tester.md"))
+        self.assertIn("against v0", self.section(".claude/agents/tester.md", "The one thing that must not break"))
+        self.assertIn("`v0:` line", flat(".claude/agents/architect.md"))
+        self.assertIn("first version for v0", flat(".claude/agents/ops.md"))
+
+
 class Writing(unittest.TestCase):
     # DECISIONS.md entry 32: every document opens with the TLDR block, within a word budget.
     RULE = ".claude/rules/writing.md"

@@ -155,6 +155,10 @@ approves it (`.claude/rules/agents.md`).
   booked slot is never given to two people"), as `Must not break:` in slice
   1's entry. The tester proves its test catches a planted bug before slice 1's
   build counts.
+- Write the plan's `v0:` line: the one screen of the core flow v0 shows,
+  where the must-not-break behaviour happens, the one command that starts
+  it, and where it runs. v0 is Phase 0's last step, built once your ADRs are
+  accepted; every slice iterates on it and keeps it running.
 - Give every slice an exit test: one observable check that says it works.
 
 ## Research

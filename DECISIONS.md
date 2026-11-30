@@ -844,3 +844,15 @@ Choice. Only an error ends a stage without an outcome; a turn limit, a stuck per
 
 **Consequence:** checks spanning stages are still scored on what ran.
 
+
+## 37. Phase 0 ends with a running v0, and every pull request keeps it running
+
+> **TLDR.** Once Phase 0's ADRs are accepted, the builder makes v0: one command, one real screen, running where the deployment model says, with the must-not-break test.
+> **Your call:** nothing.
+> **Next:** projects get it at their next sync.
+
+Problem. A developer asked to see a working version early, then iterate on it. Nothing ran until slice 1 ended.
+
+Choice. A `v0:` line in the phase plan names the screen. Hard-coded data is fine; a deploy that needs the developer's account stays theirs, and v0 runs locally meanwhile. The tester's v0 check joins the gate, and `**Try it:**` in the status says where to open it. Rejected: v0 as slice 1's first pull request, which keeps Phase 0 all documents.
+
+**Consequence:** ops writes the deploy runbook's first version at v0.

@@ -7,6 +7,8 @@ the bold first sentence of each entry since your project's version, and lists ev
 
 ## Unreleased
 
+- **Setup's summary shows assumptions in plain words, without numbers.** A number is given
+  only when the assumption is recorded after your yes.
 - **Codex and Gemini CLI get their own files.** With `codex` on, sync adds `.codex/agents/`
   and `.codex/hooks.json`; with `gemini`, `.gemini/agents/` and `.gemini/settings.json`,
   merged into yours if you have one. Every tool's session hook now allows 60 seconds, as

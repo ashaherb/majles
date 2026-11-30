@@ -33,7 +33,7 @@ ADRs), it does not apply to this repo.
 
   ```bash
   python3 -m unittest discover -s majles -p 'test_*.py'
-  python3 -m unittest tools/test_render_decisions.py tools/test_render_status.py
+  python3 -m unittest tools/test_render_decisions.py tools/test_render_status.py tools/test_statusline.py
   python3 -m unittest discover -s bench -p 'test_*.py'
   ```
 

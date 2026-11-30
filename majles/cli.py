@@ -32,6 +32,9 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
     majles tools [add|remove <name>] [project]
                                            the agent tools the project uses besides Claude Code;
                                            sync renders their files (majles/tools.py)
+    majles usage [project] [--check] [--statusline]
+                                           the plan usage the status line last recorded;
+                                           --check exits 1 at the wrap-up threshold
 
 [project] defaults to the current directory. <root>, the directory that holds
 your projects, is --root if given, else $MAJLES_ROOT, else the current
@@ -77,7 +80,7 @@ import subprocess
 import sys
 import textwrap
 
-from . import __version__, tools, whatsnew
+from . import __version__, tools, usage, whatsnew
 
 BP_ROOT = pathlib.Path(__file__).resolve().parent.parent  # the checkout, when run from one
 PACKAGED = pathlib.Path(__file__).resolve().parent / "template"  # the template, in a built wheel
@@ -2421,6 +2424,10 @@ def build_parser():
     p.add_argument("words", nargs="*", metavar="[add|remove <name>] [project]",
                    help="nothing to show the list; add or remove and a tool's name to change it; "
                         "then the project folder (default: the current folder)")
+    p = command("usage", "show the plan usage the status line last recorded, and its age")
+    p.add_argument("--check", action="store_true", help="exit 1 when a window is at the wrap-up threshold")
+    p.add_argument("--statusline", action="store_true",
+                   help="add the status line that records usage, if the project has none")
     for p in sub.choices.values():  # --root is accepted after the command too
         p.add_argument("--root", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     return ap
@@ -2432,7 +2439,7 @@ def main(argv=None):
     root = projects_root(a.root)
     try:
         BP = default_source() if a.cmd not in ("detach", "lint", "placeholders", "research-find", "migrate",
-                                                 "assumptions", "doctor") else None
+                                                 "assumptions", "doctor", "usage") else None
         if a.cmd == "new":
             return cmd_new(BP, a.slug, root, a.tools)
         if a.cmd == "adopt":
@@ -2473,6 +2480,8 @@ def main(argv=None):
             if len(words) > 1:
                 ap.error(f"tools: too many arguments: {' '.join(words)}")
             return tools.cmd_tools(BP, resolve_project(words[0] if words else None), action, name)
+        if a.cmd == "usage":
+            return usage.cmd_usage(resolve_project(a.project), a.check, a.statusline)
     except MajlesError as e:
         print(f"majles: {e}", file=sys.stderr)
         return 2

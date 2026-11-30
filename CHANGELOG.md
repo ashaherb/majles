@@ -10,6 +10,10 @@ the bold first sentence of each entry since your project's version, and lists ev
 - **Cursor and Copilot get their own files.** With `cursor` on, sync adds
   `.cursor/rules/majles.mdc` and `.cursor/hooks.json`; with `copilot`, `.github/agents/`,
   `.github/copilot-instructions.md` and `.github/hooks/majles.json`.
+- **Autonomous mode sees your usage limit and wraps up before it.** A new status line
+  (`tools/statusline.py`) shows the 5-hour and 7-day usage and records it; `majles usage`
+  prints it. At 90%, `/autonomous` starts nothing new, pushes its branch and reports.
+  Your step: if your `.claude/settings.json` has no status line, run `majles usage --statusline`.
 - **Other agent tools.** `majles new --tools claude,cursor,copilot,codex` and `majles tools
   add|remove <name>` record the tools a project is worked in, in `.majles.json`. For any
   tool besides Claude Code, the next `majles sync` renders `AGENTS.md` and copies the skills

@@ -855,3 +855,15 @@ Problem. Neither tool reads `.claude/rules/` or Claude Code's hook, and Copilot 
 Choice. Render only what each lacks. Cursor reads `CLAUDE.md` and `.claude/agents/` itself, so it gets no agent files. Copilot's agents map Claude tool names to its aliases, which it enforces; a name with no alias is left out and named in words. `model` is left out: which Copilot model matches `opus` is unconfirmed. `majles check --for cursor|copilot` prints the JSON key each hook reads.
 
 **Consequence:** the hooks are JSON, so they carry no generated-file line; the lock still records them.
+
+## 35. Autonomous mode sees plan usage, and wraps up before the limit
+
+> **TLDR.** A status line records plan usage in `.majles/usage.json`, and `/autonomous` stops starting work when a window reaches 90%.
+> **Your call:** nothing; the threshold is a default in the state file.
+> **Next:** a second pull request adds the job that resumes the run after the reset.
+
+Problem. A run that hits the 5-hour limit in `claude -p` ends its turn mid-item, with work unpushed.
+
+Choice. A shipped status line script (`tools/statusline.py`) shows the 5-hour and 7-day share and writes them, with the reset times and the session id, to `.majles/usage.json`. `majles usage --check` exits 1 at the run's `usage_threshold`; the skill then commits, pushes and reports. Rejected: a `StopFailure` hook alone, which fires only after the limit and carries no reset time.
+
+**Consequence:** the template's settings set a status line. A project with its own keeps it; `majles usage --statusline` adds ours only where there is none.

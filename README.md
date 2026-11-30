@@ -323,6 +323,12 @@ detail is in `.claude/rules/autonomy.md` and [MAINTAINING.md](MAINTAINING.md).
 To leave it truly unattended, run the session in a permission mode that does not stop to
 ask before each tool call. In manual mode, a permission prompt waits for you.
 
+**Usage limits.** On a claude.ai plan, the status line shows your 5-hour and 7-day usage
+(`5h 62% · resets 15:40 · 7d 41%`) and records it in `.majles/usage.json`; `majles usage`
+prints it. When a window reaches 90% (`usage_threshold` in the state file), the run starts
+nothing new, pushes its branch, and gives its report with the reset time, so you can
+continue it after the reset.
+
 ### Where decisions land
 
 | What | Where |
@@ -547,6 +553,8 @@ majles board --off            go without the board on purpose; the session line 
 majles research-find <words>  search earlier research in every project under the root
 majles adopt                  bring an existing project in
 majles migrate                move a project made under an earlier name onto Majles
+majles usage                  the plan usage last recorded; --check exits 1 at the
+                              threshold; --statusline adds the status line if there is none
 ```
 
 Commands that act on one project use the current directory, or take its path as a last

@@ -551,7 +551,7 @@ python3 tools/render_status.py <scratchpad>/<slug>-status.html --decisions-url <
 Then run the tests:
 
 ```bash
-python3 -m unittest tools/test_render_decisions.py tools/test_render_status.py
+python3 -m unittest tools/test_render_decisions.py tools/test_render_status.py tools/test_statusline.py
 ```
 
 ## 6. Finish

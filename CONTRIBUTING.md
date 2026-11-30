@@ -44,7 +44,7 @@ git config core.hooksPath .githooks     # refuses pushes to main
 git checkout -b short-name-for-the-change
 # edit, then run the tests (Python 3.10 or later, standard library only):
 python3 -m unittest discover -s majles -p 'test_*.py'
-python3 -m unittest tools/test_render_decisions.py tools/test_render_status.py
+python3 -m unittest tools/test_render_decisions.py tools/test_render_status.py tools/test_statusline.py
 ```
 
 To try your change as the installed command, run `uv tool install --force .` (or

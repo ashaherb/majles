@@ -48,6 +48,8 @@ shared tools/render_decisions.py
 shared tools/test_render_decisions.py
 shared tools/render_status.py
 shared tools/test_render_status.py
+shared tools/statusline.py
+shared tools/test_statusline.py
 once   template/CLAUDE.md -> CLAUDE.md
 once   template/README.md -> README.md
 once   template/SETUP.md -> SETUP.md

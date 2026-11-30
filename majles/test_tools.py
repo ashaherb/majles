@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from majles import __version__, cli, tools  # noqa: E402
@@ -349,7 +350,9 @@ class Copilot(Base):
 
 class SessionCheck(Base):
     def check(self, tool="claude"):
-        return quiet(cli.cmd_check, self.bp, self.project, tool)
+        # The board notice depends on whether bd is on this machine's PATH; test_cli covers it.
+        with mock.patch.object(cli, "board_notice", return_value=None):
+            return quiet(cli.cmd_check, self.bp, self.project, tool)
 
     def test_another_tool_gets_its_key_or_an_empty_object(self):
         self.assertEqual(self.check("cursor"), (0, "{}\n"))

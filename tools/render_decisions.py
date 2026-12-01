@@ -7,7 +7,8 @@ Zero dependencies. Python 3.9+.
     python3 tools/render_decisions.py OUT.html
 
 Reads every docs/adr/NNNN-*.md, every docs/research/*/decision.md, the
-assumptions in docs/assumptions.md and every .claude/rules/*.md, and writes a single self-contained page. The repo is the source of truth: this page is only
+assumptions in docs/assumptions.md and every .claude/rules/*.md, and, in a workspace
+(`"kind": "workspace"` in .majles.json), plan/DECISIONS.md, and writes a single self-contained page. The repo is the source of truth: this page is only
 ever regenerated from it, never edited by hand, so the two cannot drift.
 
 Understands the small Markdown subset the ADRs use: headings, paragraphs,
@@ -18,6 +19,7 @@ script.
 """
 
 import html
+import json
 import pathlib
 import re
 import sys
@@ -28,6 +30,9 @@ RESEARCH_DIR = ROOT / "docs" / "research"
 RULES_DIR = ROOT / ".claude" / "rules"
 ASSUMPTIONS = ROOT / "docs" / "assumptions.md"
 README = ROOT / "README.md"
+LOCK = ROOT / ".majles.json"
+PROJECT_LOG = ROOT / "plan" / "DECISIONS.md"  # a workspace's own decision log
+LOG_HEAD = re.compile(r"^##\s+(\d+)\.\s+(.*)$")
 
 
 def project_name():
@@ -281,6 +286,52 @@ def render_rules():
     return "".join(cards) or '<p class="empty">No rules yet.</p>'
 
 
+def is_workspace(lock=LOCK):
+    """Whether .majles.json records this project as a workspace. Anything unreadable is not."""
+    try:
+        return json.loads(lock.read_text(encoding="utf-8")).get("kind") == "workspace"
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def project_log(path=PROJECT_LOG):
+    """A workspace's plan/DECISIONS.md: (number, title, body html) per `## N. Title` entry,
+    in file order. A heading inside a code fence is not an entry."""
+    if not path.exists():
+        return []
+    entries, current, fence = [], None, False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("```"):
+            fence = not fence
+        m = None if fence else LOG_HEAD.match(line)
+        if m:
+            current = (m.group(1), m.group(2).strip(), [])
+            entries.append(current)
+        elif current is not None:
+            current[2].append(line)
+    return [(n, t, "".join(f"<h3>{inline(b[0])}</h3>" if k == "h" else render_block(k, b, None)
+                           for k, b in blocks(body)))
+            for n, t, body in entries]
+
+
+def render_project_log(path=PROJECT_LOG):
+    """The workspace's log as a section of the page, newest last as in the file."""
+    entries = "".join(f"""
+    <article class="entry" id="log-{n}">
+      <p class="entry-num">{n}</p>
+      <div>
+        <div class="entry-head"><h2>{inline(t)}</h2></div>
+        <div class="entry-body">{body}</div>
+      </div>
+    </article>""" for n, t, body in project_log(path))
+    body = (f'<div class="log">{entries}</div>' if entries else
+            '<p class="empty">No entries yet. Each decision about how this workspace is run '
+            "is appended to plan/DECISIONS.md, and shows here.</p>")
+    return (f'<section class="research" aria-labelledby="log-h">'
+            f'<p class="section-label">plan/DECISIONS.md</p>'
+            f'<h2 id="log-h">How the workspace is run</h2>{body}</section>')
+
+
 CSS = """
   /* The decision log's own house style, the same for every project built from
      the template. It is deliberately not the product's design system, which
@@ -495,6 +546,7 @@ def main():
     <h2>Architecture decisions</h2>
   </div>
   {adr_html}
+  {render_project_log() if is_workspace() else ""}
   <section class="research" aria-labelledby="research-h">
     <p class="section-label">docs/research/</p>
     <h2 id="research-h">Choices agents made from research</h2>

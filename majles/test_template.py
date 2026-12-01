@@ -275,7 +275,8 @@ class SetupGuide(unittest.TestCase):
         twice = {p: r for p, r in where.items() if len(r) > 1}
         self.assertFalse(twice, f"filled in more than one row: {twice}")
         shipped = {name for _, _, src, _ in ENTRIES for name in PLACEHOLDER.findall(text(src))}
-        missing = sorted(shipped - EXAMPLES - self.FILLED_LATER - set(where))
+        workspace = self.placeholders_in(self.table(Workspace().setup()))  # a workspace's own
+        missing = sorted(shipped - EXAMPLES - self.FILLED_LATER - set(where) - workspace)
         self.assertFalse(missing, f"the interview fills none of: {missing}")
 
     def test_the_account_facts_are_read_from_the_machine_not_asked(self):
@@ -868,7 +869,8 @@ class PhaseZero(unittest.TestCase):
 
     def brief(self):
         claude = text("template/CLAUDE.md")
-        return " ".join(claude.split("## Phase 0 brief\n", 1)[1].split("\n---\n", 1)[0].split())
+        brief = claude.split("## Phase 0 brief\n", 1)[1].split("\n---\n", 1)[0]
+        return " ".join(brief.split("<!-- /PRODUCT -->", 1)[0].split())  # not the workspace's block
 
     def test_the_phase_0_brief_has_one_version_per_pace_with_deployment_first(self):
         # The critic on PR #29: the brief asked for Deep research and hosting inside the
@@ -1380,6 +1382,63 @@ class Writing(unittest.TestCase):
         for agent in ("architect", "product", "researcher", "critic", "security", "100x-engineer",
                       "builder", "tester", "designer"):
             self.assertIn("`.claude/rules/writing.md`", flat(f".claude/agents/{agent}.md"), agent)
+
+
+class Workspace(unittest.TestCase):
+    # Issue #6, DECISIONS.md entry 40: one template, a block per kind of project.
+    MARKERS = ("<!-- PRODUCT -->", "<!-- /PRODUCT -->", "<!-- WORKSPACE -->", "<!-- /WORKSPACE -->")
+
+    def render(self, rel, kind):
+        return bp.variant(rel.split("/")[-1], (ROOT / rel).read_bytes(), kind).decode()
+
+    def setup(self):
+        return text("template/SETUP.md").split("\n## A workspace instead of a product\n", 1)[1] \
+            .split("<!-- /WORKSPACE -->", 1)[0]
+
+    def test_a_workspace_gets_workstreams_a_log_and_built_parts_and_no_mvp(self):
+        claude = self.render("template/CLAUDE.md", "workspace")
+        flat_claude = " ".join(claude.split())
+        for part in ("## The workstreams", "| Workstream | What it is | Cadence | Where its files live |",
+                     "{{WORKSTREAMS}}", "## The decision log", "`plan/DECISIONS.md`",
+                     "TLDR block", "## Built parts", "{{BUILT_WORKSTREAMS}}", "\nv0: ",
+                     "\nShips when: ", "## Current phase", "**Next:**", "# How we work",
+                     "A workspace instead of a product"):
+            self.assertIn(part, claude if part.startswith("\n") else flat_claude, part)
+        for part in ("## The MVP", "{{CORE_LOOP}}", "{{MVP_MUST_DO}}", "## Phase 0 brief",
+                     "## Phases", "{{HARDEST_TECHNICAL_QUESTION}}", "<!-- PRODUCT", "<!-- /WORKSPACE"):
+            self.assertNotIn(part, claude, part)
+        self.assertNotIn("\n\n\n", claude)
+
+    def test_a_product_gets_the_template_as_before(self):
+        claude = self.render("template/CLAUDE.md", "product")
+        self.assertNotIn("## The workstreams", claude)
+        self.assertNotIn("## Built parts", claude)
+        self.assertNotIn("A workspace instead", " ".join(claude.split()))
+        self.assertNotIn("\n\n\n", claude)
+        for part in ("## The MVP", "## Phase 0 brief", "{{CORE_LOOP}}"):
+            self.assertIn(part, claude)
+        self.assertNotIn("A workspace instead of a product", self.render("template/SETUP.md", "product"))
+        # Every marker opens and closes in pairs, so no block runs on to the end of the file.
+        for rel in ("template/CLAUDE.md", "template/SETUP.md"):
+            body = text(rel)
+            self.assertEqual(body.count(self.MARKERS[0]), body.count(self.MARKERS[1]), rel)
+            self.assertEqual(body.count(self.MARKERS[2]), body.count(self.MARKERS[3]), rel)
+
+    def test_setup_asks_a_workspace_at_most_four_questions_and_the_pace_only_when_built(self):
+        questions = SetupGuide.table(self.setup())
+        self.assertLessEqual(len(questions), 4)
+        self.assertIn("never more than four", " ".join(self.setup().split()))
+        asked = {q[1].split(":**", 1)[0].strip("*") for q in questions}
+        for topic in ("What it runs", "The workstreams", "What is built"):
+            self.assertIn(topic, asked)
+        pace = next(q for q in questions if q[1].startswith("**The pace"))
+        self.assertTrue(pace[-1].startswith("only when something is built"), pace)
+
+    def test_setup_makes_one_epic_per_workstream_and_the_log(self):
+        body = " ".join(self.setup().split())
+        for part in ("one epic per workstream", "-t epic", "`plan/DECISIONS.md` with entry 1",
+                     "TLDR block", "Step 4b"):
+            self.assertIn(part, body, part)
 
 
 if __name__ == "__main__":

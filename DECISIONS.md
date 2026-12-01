@@ -933,6 +933,18 @@ Choice. The message only. A deleted shared or generated file gets its own line: 
 
 **Consequence:** detaching is the one way to drop any shared file, with no list of optional ones.
 
+## 41. A workspace is a second kind of project, from the same template file
+
+> **TLDR.** `majles new --workspace` records `kind: workspace`; its `CLAUDE.md` has workstreams, a decision log in `plan/DECISIONS.md` and built parts in place of the MVP and phases.
+> **Your call:** nothing.
+> **Next:** one real setup of a workspace, to see the interview hold at four questions.
+
+Problem. A repo that runs ongoing work had to rewrite the MVP section by hand (issue #6).
+
+Choice. One `template/CLAUDE.md` with `PRODUCT` and `WORKSPACE` marker blocks, and a short workspace section in `SETUP.md`; `new` and `adopt` keep the project's kind and drop the markers. The log goes in `plan/`, the developer's folder, never a second `plans/` beside it (issue #3). Rejected: a second `CLAUDE.workspace.md`, which would copy "How we work" and drift.
+
+**Consequence:** sync never changes the kind; a lock without one is a product. `tools/render_decisions.py` renders the log for a workspace.
+
 ## 42. A "done" is checked against its evidence, and a second opinion is the developer's call
 
 > **TLDR.** `majles done-check` reports each item `done.md` asks for as present or missing, and exits 1 on a missing one. `majles second-opinion` sends the critic's brief and a diff to another vendor's tool, after a yes.

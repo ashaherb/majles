@@ -16,6 +16,50 @@ Follow it in order. The last step deletes this file.
 - Step 4 is shorter when the repo already exists.
 - Step 6's commit goes on a branch and a pull request, never straight to `main`.
 
+<!-- WORKSPACE -->
+## A workspace instead of a product
+
+This project is a workspace (`.majles.json` records `"kind": "workspace"`): it
+runs ongoing work, such as release planning, videos, posts, a brand and a
+website, and only some of it is built. Follow the steps below, with these
+changes.
+
+**Round 1** shows "The idea" as usual and, in place of "The product", one line
+per workstream: what it is, its cadence (weekly, per release or on demand) and
+the folder its files live in. It asks these questions instead of the usual
+ones, never more than four:
+
+| # | Question | Fills | When |
+|---|---|---|---|
+| 1 | **What it runs:** "What does this workspace run, and for whom?" | the idea's lines | only if the description does not say |
+| 2 | **The workstreams:** "Here are the workstreams I understood, each with how often it comes round and its folder. What should change?" | `WORKSTREAMS` | always |
+| 3 | **What is built:** "Which of them ship something built, such as a website or an app? The rest stay recurring work on the board." | `BUILT_WORKSTREAMS` | always |
+| 4 | **The pace,** the usual question, for the built parts only | `PACE` | only when something is built; otherwise where the code lives, when `gh` has no account |
+
+Not asked: the developer's design (`none given: the architect decides`, unless
+they gave one) and where the code lives when question 4 is the pace; both are
+labelled defaults in the summary. A workspace's `CLAUDE.md` has no MVP lines
+and no `HARDEST_TECHNICAL_QUESTION`, so skip those rows.
+
+**Step 2:** `WORKSTREAMS` is one table row per workstream, such as
+`| Videos | the launch cuts | weekly | media/ |`. `BUILT_WORKSTREAMS` names the
+built ones, or is `none`; with none, `PACE` is `none: nothing is built`. Each
+workstream's folder gets a `README.md` saying what it holds and who writes it
+(`.claude/rules/ownership.md`). Then write `plan/DECISIONS.md` with entry 1:
+the workstreams and why each has its cadence, opening with the TLDR block
+(`.claude/rules/writing.md`).
+
+**Step 4b,** once the queue is set up: one epic per workstream, with
+`bd create "<workstream>" -t epic -d "<what it is>. Cadence: <cadence>. Files: <folder>"`.
+Its recurring work becomes tasks under it (`--parent <epic id>`) as it comes up.
+
+**Step 5:** `tools/render_decisions.py` reads `.majles.json`, and for a
+workspace it renders `plan/DECISIONS.md` on the published page too.
+
+**Step 6:** the next step is the workstream due soonest, or, for a built part,
+"run the architect on Built parts in CLAUDE.md".
+
+<!-- /WORKSPACE -->
 ## 1. Interview
 
 The interview is two rounds. Round 1 shows what you understood and asks at most

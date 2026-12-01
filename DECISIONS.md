@@ -944,3 +944,15 @@ Problem. A repo that runs ongoing work had to rewrite the MVP section by hand (i
 Choice. One `template/CLAUDE.md` with `PRODUCT` and `WORKSPACE` marker blocks, and a short workspace section in `SETUP.md`; `new` and `adopt` keep the project's kind and drop the markers. The log goes in `plan/`, the developer's folder, never a second `plans/` beside it (issue #3). Rejected: a second `CLAUDE.workspace.md`, which would copy "How we work" and drift.
 
 **Consequence:** sync never changes the kind; a lock without one is a product. `tools/render_decisions.py` renders the log for a workspace.
+
+## 42. A "done" is checked against its evidence, and a second opinion is the developer's call
+
+> **TLDR.** `majles done-check` reports each item `done.md` asks for as present or missing, and exits 1 on a missing one. `majles second-opinion` sends the critic's brief and a diff to another vendor's tool, after a yes.
+> **Your call:** nothing.
+> **Next:** one real second opinion, on Codex or Gemini.
+
+Problem. A slice could be called done with no planted bug, no try, or a red gate.
+
+Choice. Files come from the tester's folder, which now names them; checks from `gh`. An item it can't check here fails, unless the developer vouches with `--checked-by-hand`. The second opinion shows the prompt and its size, sends nothing without a yes, and runs the tool in an empty temporary folder.
+
+**Consequence:** a prompt over 120,000 bytes is refused, under Linux's one-argument limit.

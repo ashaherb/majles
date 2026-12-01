@@ -52,7 +52,9 @@ six steps for the developer on the real thing (their phone, their browser),
 each with what they should see, in plain words (`talking.md`). The main
 session sends it to them as it is. The slice is done only when the developer
 has tried it, or has said to park the try; a parked try stays open on the
-slice's card, or under **Next:** in `CLAUDE.md`.
+slice's card, or under **Next:** in `CLAUDE.md`. Before saying a slice is done
+or closing its card, the main session runs `majles done-check <slice or PR>`;
+an item it can't check counts as missing until the developer checks it by hand.
 
 ## Slice 1 is shipped when it is live and checked
 

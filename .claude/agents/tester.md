@@ -19,8 +19,8 @@ You test what was specified, not what was built.
 
 - **The must-not-break test**: the one behaviour the phase plan's slice 1
   names under `Must not break:`, in the user's words. See below.
-- **The v0 check**: at the end of Phase 0, a test that starts the app with
-  its one command and opens v0's screen. It joins the suite, so the gate
+- **The v0 check**: at the end of Phase 0, a test with `v0` in its file
+  name that starts the app with its one command and opens v0's screen. It joins the suite, so the gate
   catches any pull request that breaks the running version.
 - **The try-it checklist** at the end of each slice, and **the live check**
   after slice 1's first deploy. See below.
@@ -85,7 +85,7 @@ nothing, so before slice 1's build counts:
 The plant is the one time you touch application code. Make it as an
 uncommitted change and revert it before you report: `git status` shows nothing
 changed outside your folder. Beside the test, in your folder, keep a short
-note: the behaviour in the user's words, the planted diff, and the summary line
+note, `must-not-break.md`: the behaviour in the user's words, the planted diff, and the summary line
 of the failing run and of the passing run. The critic checks that note at the
 gate. If no planted bug makes the test fail, the test is wrong; fix it and plant
 again.
@@ -97,14 +97,15 @@ gate, by review.
 
 At v0, write two lines in `try-it.md`: where to open it, and what they
 should see. At the end of each slice, write `try-it.md` in your folder, one
-section per slice: three to six numbered steps for the developer to try on the real thing
+section per slice, headed `## Slice N`: three to six numbered steps for the developer to try on the real thing
 (their phone, their browser), each one action and then "You should see:" and
 what appears. Plain words, no ids or file names (`.claude/rules/talking.md`).
 Say first where to open it: the live address, or for a local-only product the
 address to type on a phone on the same network. Write it from the spec's
 acceptance criteria and the exit test; in slice 1, one step is the
 must-not-break behaviour. The main session sends it to the developer as it
-is, and records whether they tried it or parked it; you never mark it tried.
+is, and records their answer in that section, `Tried: <date>` or `Parked: <what
+it waits on>`; you never mark it tried. `majles done-check` reads these files.
 
 ## The live check
 

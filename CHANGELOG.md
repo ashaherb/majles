@@ -7,6 +7,12 @@ the bold first sentence of each entry since your project's version, and lists ev
 
 ## Unreleased
 
+- **`majles done-check` refuses an unproven "done".** It lists each item `done.md` asks
+  for, present or missing; `done.md` and `/autonomous` run it before a slice or pull request
+  is called done; an item it can't check fails until you vouch for it with
+  `--checked-by-hand`. The tester names its files for it: `must-not-break.md`, `## Slice N`, and
+  `Tried:` or `Parked:` lines in `try-it.md`. `majles second-opinion` sends the critic's
+  brief and a diff to Codex, Gemini CLI, Copilot or Cursor, only after your yes.
 - **`majles new --workspace` makes a workspace instead of a product.** Its `CLAUDE.md` has a
   workstreams table (cadence and folder each), a decision log in `plan/DECISIONS.md` and
   slices only for the built parts; setup makes one board epic per workstream, and

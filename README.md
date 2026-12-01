@@ -561,12 +561,14 @@ It finds the first of `codex`, `gemini`, `copilot` and Cursor's `agent` on your 
 the size. The full text is in `.majles/second-opinion-prompt.md`. Nothing is sent until you
 say yes at the prompt, or run it again with `--yes`. The reply is saved to
 `docs/reviews/second-opinion-<date>.md`, its summary first. No tool is given leave to
-change files.
+change files, and each runs in an empty temporary folder, away from your project; Codex
+also runs read-only.
 
 `majles done-check slice-1` (or a pull request number) lists the evidence a slice needs
 before it is called done, each item present or missing, and exits 1 when one is missing.
 It reads the tester's files, and the pull request's checks with `gh` when the project is
-on GitHub; what it cannot check there, it says so.
+on GitHub. An item it cannot check there counts as missing, with how to check it by hand;
+once you have, `--checked-by-hand gate` (or `all`) says so.
 
 ### An existing project
 
@@ -609,7 +611,8 @@ majles board                  check what the board needs, and turn it on
 majles board --off            go without the board on purpose; the session line shows weekly
 majles research-find <words>  search earlier research in every project under the root
 majles done-check <slice-N|PR> the evidence done.md asks for, each present or missing;
-                              exits 1 if any is missing; --pr N, --tests <dir>
+                              exits 1 if any is missing or unchecked; --pr N,
+                              --tests <dir>, --checked-by-hand <item|all>
 majles second-opinion <PR|range>
                               the critic's brief and the diff, to another vendor's tool,
                               only after your yes; --tool <name>, --yes

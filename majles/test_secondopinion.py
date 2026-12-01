@@ -23,10 +23,11 @@ class Fake:
     """Stands in for every command: records each call, answers from `replies` by its name."""
 
     def __init__(self, **replies):
-        self.calls, self.replies = [], replies
+        self.calls, self.replies, self.where = [], replies, []
 
     def __call__(self, argv, cwd=None, timeout=None):
         self.calls.append(argv)
+        self.where.append((argv[0], pathlib.Path(cwd), sorted(pathlib.Path(cwd).iterdir())))
         code, out, err = self.replies.get(argv[0], (0, "", ""))
         return subprocess.CompletedProcess(argv, code, out, err)
 
@@ -107,6 +108,16 @@ class SecondOpinion(unittest.TestCase):
         self.assertEqual(lines[7], "> **Next:** the builder fixes it.")
         self.assertIn("Some preamble.", lines)
         self.assertEqual(sum("**TLDR.**" in line for line in lines), 1)
+
+    def test_the_tool_runs_in_an_empty_temporary_folder_never_the_project(self):
+        code, out = self.go("main..feature", yes=True)
+        self.assertEqual(code, 0, out)
+        (name, folder, held) = self.run.where[-1]
+        self.assertEqual((name, held), ("codex", []))
+        self.assertNotEqual(folder.resolve(), self.project.resolve())
+        self.assertNotIn(self.project.resolve(), folder.resolve().parents)
+        self.assertFalse(folder.exists())  # removed once the tool is done
+        self.assertEqual(self.run.where[0][:2], ("git", self.project))  # the diff is read in the project
 
     def test_a_reply_with_no_block_gets_one_and_a_second_review_a_new_file(self):
         self.go("main..feature", yes=True)

@@ -7,13 +7,17 @@ or a yes typed at the prompt. The reply is saved to `docs/reviews/second-opinion
 its TLDR block first. The call runs on the developer's own subscription to that tool.
 
 Each tool's headless form is from its docs, read 30 November 2026: `codex exec`, `gemini -p`,
-`copilot -p`, and Cursor's `agent -p`. None is given a flag that lets it write files.
+`copilot -p`, and Cursor's `agent -p`. None is given a flag that lets it write files, and
+each runs in an empty temporary folder, so whatever its defaults it cannot reach the
+project: the brief and the diff are in the prompt only. Codex also gets
+`--sandbox read-only`, the one read-only flag confirmed in its docs.
 
 Invariants, each guarded by a test in test_secondopinion.py:
 - Nothing is sent without a yes: without `--yes` and without a terminal to ask at, it
   prints the preview and stops.
 - The preview, with the size, is printed before anything is sent.
 - Nothing is saved when the tool fails or says nothing.
+- The tool runs in an empty temporary folder, never in the project.
 - Tests never start a real tool: every call goes through an injected `run`.
 """
 
@@ -21,6 +25,7 @@ import datetime
 import re
 import shutil
 import sys
+import tempfile
 
 from . import cli, donecheck
 
@@ -157,7 +162,8 @@ def cmd_second_opinion(project, target, tool=None, yes=False, run=default_run, w
         if ask(f"Send it to {tool}? [y/N] ").strip().lower() not in ("y", "yes"):
             print("Nothing sent.")
             return 0
-    r = run([*TOOLS[tool], text], cwd=project, timeout=TIMEOUT)
+    with tempfile.TemporaryDirectory(prefix="majles-second-opinion-") as empty:
+        r = run([*TOOLS[tool], text], cwd=empty, timeout=TIMEOUT)
     if r is None or r.returncode != 0 or not (r.stdout or "").strip():
         said = ((r.stderr or "").strip().splitlines() or ["no reply"])[-1] if r else "it did not start"
         print(f"{tool} gave no review ({said}). Nothing saved.", file=sys.stderr)

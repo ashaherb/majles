@@ -33,9 +33,10 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
     majles migrate [project]               move a project made before the rename onto Majles
     majles doctor [project]                check this machine, and the project when run in one:
                                            each check says pass, warn or fail, with its fix
-    majles done-check <slice-N|PR> [project] [--pr N] [--tests DIR]
+    majles done-check <slice-N|PR> [project] [--pr N] [--tests DIR] [--checked-by-hand ITEM]
                                            the evidence done.md asks for, each present or
-                                           missing; exits 1 if any is missing (majles/donecheck.py)
+                                           missing; exits 1 if any is missing or unchecked
+                                           (majles/donecheck.py)
     majles second-opinion <PR|range> [project] [--tool NAME] [--yes]
                                            the critic's brief and the diff, to another vendor's
                                            tool; shows what it would send first (majles/secondopinion.py)
@@ -2521,6 +2522,9 @@ def build_parser():
     p.add_argument("project", nargs="?", help=PROJECT_HELP)
     p.add_argument("--pr", type=int, help="the slice's last pull request (default: the current branch's)")
     p.add_argument("--tests", metavar="DIR", help="the tester's folder (default: the one that holds try-it.md)")
+    p.add_argument("--checked-by-hand", action="append", default=[], metavar="ITEM",
+                   help="an item it can't check here that the developer checked: "
+                        + ", ".join(donecheck.KEYS.values()) + ", or all (repeat for more)")
     p = command("second-opinion", "send the critic's brief and a diff to another vendor's tool, after your yes",
                 project=False)
     p.add_argument("target", help="a pull request number, or a git range such as main..my-branch")
@@ -2606,7 +2610,8 @@ def main(argv=None):
         if a.cmd == "doctor":
             return cmd_doctor(None, resolve_project(a.project))
         if a.cmd == "done-check":
-            return donecheck.cmd_done_check(resolve_project(a.project), a.target, a.pr, a.tests)
+            return donecheck.cmd_done_check(resolve_project(a.project), a.target, a.pr, a.tests,
+                                            a.checked_by_hand)
         if a.cmd == "second-opinion":
             return secondopinion.cmd_second_opinion(resolve_project(a.project), a.target, a.tool, a.yes)
         if a.cmd == "tools":

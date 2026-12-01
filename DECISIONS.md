@@ -953,8 +953,6 @@ Choice. One `template/CLAUDE.md` with `PRODUCT` and `WORKSPACE` marker blocks, a
 
 Problem. A slice could be called done with no planted bug, no try, or a red gate.
 
-Choice. Files come from the tester's folder, which now names them; checks from `gh`. Off GitHub, that item says it can't be checked here and does not fail alone. The second opinion shows the prompt and its size, and sends nothing without a yes.
+Choice. Files come from the tester's folder, which now names them; checks from `gh`. An item it can't check here fails, unless the developer vouches with `--checked-by-hand`. The second opinion shows the prompt and its size, sends nothing without a yes, and runs the tool in an empty temporary folder.
 
 **Consequence:** a prompt over 120,000 bytes is refused, under Linux's one-argument limit.
-
-**Still open:** whether each tool's `-p` mode stays read-only.

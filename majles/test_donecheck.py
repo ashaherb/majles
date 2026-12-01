@@ -70,7 +70,7 @@ class DoneCheck(unittest.TestCase):
         items = self.items()
         self.assertEqual([i.status for i in items.values()], [donecheck.PRESENT] * 5, items)
         self.assertEqual(self.github.calls[-1][:4], ["gh", "pr", "view", "7"])
-        code, out = quiet(donecheck.cmd_done_check, self.project, "slice-1", 7, None, self.github, has_gh)
+        code, out = quiet(donecheck.cmd_done_check, self.project, "slice-1", 7, None, (), self.github, has_gh)
         self.assertEqual(code, 0, out)
         self.assertIn("#7 at 3f2a1c9, 2 checks green", out)
 
@@ -92,17 +92,31 @@ class DoneCheck(unittest.TestCase):
         self.assertEqual((item.status, run.calls[-1][:4]), (donecheck.MISSING, ["gh", "pr", "view", "--json"]))
         self.assertIn("--pr N", item.detail)
 
-    def test_off_github_or_without_gh_the_gate_cant_be_checked_and_does_not_fail(self):
+    def test_off_github_or_without_gh_the_gate_cant_be_checked_and_counts_as_missing(self):
         local = Fake(git=(0, "/srv/git/app.git\n", ""))
         self.assertEqual(self.status(donecheck.GATE, run=local), donecheck.UNKNOWN)
         self.assertEqual(self.status(donecheck.GATE, which=lambda name: None), donecheck.UNKNOWN)
         self.assertEqual(self.status(donecheck.GATE, run=Fake(git=(0, REMOTE, ""), gh=(1, "", "timeout"))),
                          donecheck.UNKNOWN)
         self.assertFalse([c for c in local.calls if c[0] == "gh"])
-        code, out = quiet(donecheck.cmd_done_check, self.project, "slice-1", None, None, local, has_gh)
-        self.assertEqual(code, 0, out)
+        code, out = quiet(donecheck.cmd_done_check, self.project, "slice-1", None, None, (), local, has_gh)
+        self.assertEqual(code, 1, out)
         self.assertIn("can't check here", out)
-        self.assertIn("by hand", out)
+        self.assertIn("to check it by hand: open the pull request's checks", out)
+        self.assertIn("--checked-by-hand gate", out)
+
+    def test_the_developer_can_vouch_for_an_item_it_cant_check_but_not_for_a_missing_one(self):
+        local = Fake(git=(0, "/srv/git/app.git\n", ""))
+        for vouch in (["gate"], ["all"]):
+            code, out = quiet(donecheck.cmd_done_check, self.project, "slice-1", None, None, vouch, local, has_gh)
+            self.assertEqual(code, 0, out)
+            self.assertIn("checked by hand   gate", out)
+        (self.tests / "live-check.md").unlink()
+        code, out = quiet(donecheck.cmd_done_check, self.project, "slice-1", None, None, ["all"], local, has_gh)
+        self.assertEqual(code, 1, out)
+        self.assertIn("missing           live-check", out)
+        with self.assertRaises(cli.MajlesError):
+            donecheck.cmd_done_check(self.project, "slice-1", None, None, ["gates"], local, has_gh)
 
     def test_the_planted_bug_note_missing_or_incomplete(self):
         self.write("must-not-break.md", "Behaviour: a booked slot is never given twice. It passed.\n")
@@ -140,7 +154,7 @@ class DoneCheck(unittest.TestCase):
         self.assertEqual([i.status for i in list(items.values())[1:]], [donecheck.MISSING] * 4)
         self.assertIn("--tests DIR", items[donecheck.V0].detail)
         self.assertEqual(self.status(donecheck.V0, tests="web/e2e"), donecheck.PRESENT)
-        code, out = quiet(donecheck.cmd_done_check, self.project, "slice-1", 7, None, self.github, has_gh)
+        code, out = quiet(donecheck.cmd_done_check, self.project, "slice-1", 7, None, (), self.github, has_gh)
         self.assertEqual(code, 1, out)
         self.assertIn("Not done: 4 items missing", out)
 
@@ -153,6 +167,9 @@ class DoneCheck(unittest.TestCase):
             donecheck.parse_target("main")
 
     def test_the_command_line_reaches_it(self):
+        code, out = quiet(cli.main, ["done-check", "slice-1", str(self.project), "--checked-by-hand", "nope"])
+        self.assertEqual(code, 2)
+        self.assertIn("no item called nope", out)
         code, out = quiet(cli.main, ["done-check", "nonsense", str(self.project)])
         self.assertEqual(code, 2)
         self.assertIn("neither a slice", out)

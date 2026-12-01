@@ -11,8 +11,9 @@ can't be checked here.
 
 Invariants, each guarded by a test in test_donecheck.py:
 - It changes nothing: it reads files and asks `git` and `gh`, and writes nowhere.
-- A missing item exits 1. An item it can't check here is printed for a person to check,
-  and does not fail the check on its own.
+- A missing item exits 1, and so does one it can't check here, unless the developer
+  vouches for it with `--checked-by-hand <item>`. Only those items can be vouched for: a
+  missing file or a red check stays missing.
 - Tests never call GitHub: every `git` and `gh` call goes through an injected `run`.
 """
 
@@ -25,13 +26,16 @@ import shutil
 
 from . import cli
 
-PRESENT, MISSING, UNKNOWN = "present", "missing", "can't check here"
+PRESENT, MISSING, UNKNOWN, BY_HAND = "present", "missing", "can't check here", "checked by hand"
 Item = collections.namedtuple("Item", "what status detail")
 GATE = "the gate passed on the pull request's last commit"
 PLANTED = "the must-not-break test was shown failing on a planted bug"
 TRY = "the try-it checklist exists, and the developer tried it or parked it"
 LIVE = "the live check passed after the first deploy"
 V0 = "the v0 check is in the suite"
+KEYS = {GATE: "gate", PLANTED: "planted-bug", TRY: "try-it", LIVE: "live-check", V0: "v0-check"}
+# How a person checks an item this command can't check here.
+HOW = {GATE: "open the pull request's checks on GitHub, or find the merge's `Gate:` line (git.md)"}
 
 TRY_IT, MUST_NOT_BREAK, LIVE_CHECK = "try-it.md", "must-not-break.md", "live-check.md"
 SKIP = {"node_modules", "dist", "build", "target", "venv", "__pycache__"}  # and every hidden folder
@@ -215,20 +219,34 @@ def evidence(project, slice_no=None, pr=None, tests=None, run=default_run, which
     return items
 
 
-def cmd_done_check(project, target, pr=None, tests=None, run=default_run, which=shutil.which):
+def vouched(items, by_hand):
+    """The items with each one the developer checked by hand marked so; only an item this
+    command can't check here can be vouched for."""
+    by_hand = set(by_hand or ())
+    unknown = sorted(by_hand - set(KEYS.values()) - {"all"})
+    if unknown:
+        raise cli.MajlesError(f"done-check: no item called {', '.join(unknown)}; "
+                              f"the items are {', '.join(KEYS.values())}, or all")
+    return [i._replace(status=BY_HAND) if i.status == UNKNOWN and ({"all", KEYS[i.what]} & by_hand) else i
+            for i in items]
+
+
+def cmd_done_check(project, target, pr=None, tests=None, by_hand=(), run=default_run, which=shutil.which):
     slice_no, pr_named = parse_target(target)
     pr = pr or pr_named
-    items = evidence(project, slice_no, pr, tests, run, which)
+    items = vouched(evidence(project, slice_no, pr, tests, run, which), by_hand)
     head = f"slice {slice_no}" if slice_no is not None else f"pull request #{pr}"
     print(f"Done check: {head}")
     for item in items:
-        print(f"  {item.status:<17} {item.what}: {item.detail}")
-    missing = sum(i.status == MISSING for i in items)
-    unknown = sum(i.status == UNKNOWN for i in items)
+        print(f"  {item.status:<17} {KEYS[item.what]}: {item.what}: {item.detail}")
+        if item.status == UNKNOWN:
+            print(f"{'':<20}to check it by hand: {HOW.get(item.what, 'read its evidence yourself')}; then "
+                  f"--checked-by-hand {KEYS[item.what]}")
+    missing = sum(i.status in (MISSING, UNKNOWN) for i in items)
     if missing:
-        print(f"Not done: {missing} item{'s' if missing != 1 else ''} missing. Do not tell the developer it is "
-              "done, or close its card, until each is present (.claude/rules/done.md).")
+        print(f"Not done: {missing} item{'s' if missing != 1 else ''} missing or unchecked. Do not tell the "
+              "developer it is done, or close its card, until each is present (.claude/rules/done.md).")
         return 1
-    print("Every item it could check has its evidence." + (
-        f" Check the {unknown} it could not by hand before you call it done." if unknown else ""))
+    hand = sum(i.status == BY_HAND for i in items)
+    print("Every item has its evidence" + (f", {hand} checked by hand." if hand else "."))
     return 0

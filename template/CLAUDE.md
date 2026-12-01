@@ -99,11 +99,11 @@ product's "The MVP" does, and "Built parts" where its "Phases" do.
 ## The decision log
 
 Decisions about running this workspace (a workstream, its cadence, what goes in
-a release, the brand) go in `plans/DECISIONS.md`: numbered, newest last, each
+a release, the brand) go in `plan/DECISIONS.md`: numbered, newest last, each
 opening with the TLDR block (`.claude/rules/writing.md`), and committed with the
 work they explain. An entry is superseded by a new one, never rewritten. This
 log is a fifth place beside the four in `.claude/rules/decisions.md`, not an
-orientation document. A built part's architecture still goes in `docs/adr/`,
+orientation document, and the published decision log shows it. A built part's architecture still goes in `docs/adr/`,
 and what its users get in `docs/specs/`.
 
 <!-- /WORKSPACE -->

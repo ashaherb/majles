@@ -1399,7 +1399,7 @@ class Workspace(unittest.TestCase):
         claude = self.render("template/CLAUDE.md", "workspace")
         flat_claude = " ".join(claude.split())
         for part in ("## The workstreams", "| Workstream | What it is | Cadence | Where its files live |",
-                     "{{WORKSTREAMS}}", "## The decision log", "`plans/DECISIONS.md`",
+                     "{{WORKSTREAMS}}", "## The decision log", "`plan/DECISIONS.md`",
                      "TLDR block", "## Built parts", "{{BUILT_WORKSTREAMS}}", "\nv0: ",
                      "\nShips when: ", "## Current phase", "**Next:**", "# How we work",
                      "A workspace instead of a product"):
@@ -1436,7 +1436,7 @@ class Workspace(unittest.TestCase):
 
     def test_setup_makes_one_epic_per_workstream_and_the_log(self):
         body = " ".join(self.setup().split())
-        for part in ("one epic per workstream", "-t epic", "`plans/DECISIONS.md` with entry 1",
+        for part in ("one epic per workstream", "-t epic", "`plan/DECISIONS.md` with entry 1",
                      "TLDR block", "Step 4b"):
             self.assertIn(part, body, part)
 

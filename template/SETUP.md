@@ -45,7 +45,7 @@ and no `HARDEST_TECHNICAL_QUESTION`, so skip those rows.
 `| Videos | the launch cuts | weekly | media/ |`. `BUILT_WORKSTREAMS` names the
 built ones, or is `none`; with none, `PACE` is `none: nothing is built`. Each
 workstream's folder gets a `README.md` saying what it holds and who writes it
-(`.claude/rules/ownership.md`). Then write `plans/DECISIONS.md` with entry 1:
+(`.claude/rules/ownership.md`). Then write `plan/DECISIONS.md` with entry 1:
 the workstreams and why each has its cadence, opening with the TLDR block
 (`.claude/rules/writing.md`).
 
@@ -53,8 +53,8 @@ the workstreams and why each has its cadence, opening with the TLDR block
 `bd create "<workstream>" -t epic -d "<what it is>. Cadence: <cadence>. Files: <folder>"`.
 Its recurring work becomes tasks under it (`--parent <epic id>`) as it comes up.
 
-**Step 5:** `tools/render_decisions.py` does not read `plans/DECISIONS.md`. Tell
-the developer the log is read in the repo.
+**Step 5:** `tools/render_decisions.py` reads `.majles.json`, and for a
+workspace it renders `plan/DECISIONS.md` on the published page too.
 
 **Step 6:** the next step is the workstream due soonest, or, for a built part,
 "run the architect on Built parts in CLAUDE.md".

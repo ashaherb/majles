@@ -540,7 +540,7 @@ posts, a brand, a website. Make one with `majles new <slug> --workspace` (or
 `majles adopt --workspace`). It gets the same agents and rules. In place of the MVP and the
 phase plan, its `CLAUDE.md` has a table of workstreams, each with a cadence (weekly, per
 release or on demand) and the folder its files live in, a decision log in
-`plans/DECISIONS.md`, and slices, with a v0 and `Ships when:`, only for the workstreams that
+`plan/DECISIONS.md`, and slices, with a v0 and `Ships when:`, only for the workstreams that
 build something. Setup asks what the workspace runs, its workstreams and which are built,
 and the pace only when something is; then it makes one board epic per workstream.
 `.majles.json` records `"kind": "workspace"`, and sync keeps it.

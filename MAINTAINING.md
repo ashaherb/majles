@@ -79,7 +79,8 @@ ways:
 
 - `--take <path>` replaces the project's edit with the template's version.
 - `majles detach <path>` makes the file the project's own, and sync skips it
-  from then on.
+  from then on. It works on a file the project deleted, which then stays gone;
+  sync names it for a deleted file instead of the generic advice (#3).
 
 The project's recorded version does not advance while a conflict stands, so the
 notice keeps appearing until the conflict is resolved.

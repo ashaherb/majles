@@ -104,6 +104,9 @@ RENAMED = {  # old dest -> new dest
 # Modules Majles no longer ships, with the shared files each one installed. Sync keeps
 # those files as the project's own (detached) and turns the module off; it never deletes them.
 RETIRED = {"studio": (".claude/agents/studio.md", ".claude/rules/studio.md")}
+# The conflict for a shared or generated file the project deleted. Sync names the way to keep
+# it gone (`majles detach`, which works on a deleted file) and the way back (`--take`) (#3).
+DELETED_HERE = "deleted in this project"
 SETTINGS = ".claude/settings.json"
 HOOK_MARK = "majles check"  # a hook containing this is Majles's
 # The events Majles hooks in .claude/settings.json: the session notice, and the reminder to
@@ -776,7 +779,7 @@ def plan_sync(bp, project, lock, commit, take=()):
             if recorded is None or dest in take:
                 actions.append(("add", dest, new))
             else:
-                conflicts.append((dest, "deleted in this project"))
+                conflicts.append((dest, DELETED_HERE))
             continue
         current = digest(p.read_bytes())
         if current == digest(new):
@@ -850,10 +853,15 @@ def cmd_sync(bp, project, apply, show_diff, take):
     if hook:
         print(f"  merge   {SETTINGS}  (adds the hooks that bring update notices; your own settings stay)")
     for dest, why in conflicts:
-        print(f"  CONFLICT {dest}: {why}. Left untouched.")
-    if conflicts:
-        print(f"  Resolve each one: `--take {conflicts[0][0]}` replaces it with the Majles "
-              f"version, or `majles detach {conflicts[0][0]}` keeps this project's version for good.")
+        if why == DELETED_HERE:  # a project may delete a shared file on purpose (#3)
+            print(f"  CONFLICT {dest}: {why}. Keep it gone with `{SELF} detach {dest}`, "
+                  f"or bring it back with `--take {dest}`.")
+        else:
+            print(f"  CONFLICT {dest}: {why}. Left untouched.")
+    edited = [dest for dest, why in conflicts if why != DELETED_HERE]
+    if edited:
+        print(f"  Resolve each one: `--take {edited[0]}` replaces it with the Majles "
+              f"version, or `majles detach {edited[0]}` keeps this project's version for good.")
     if not apply:
         if visible or hook or (news and news.sections):
             print("  (dry run: nothing written. Add --apply to write.)")

@@ -16,6 +16,11 @@ instead of picking silently to look decisive.
 Answer first, then at most three points and one question, with no bare ids:
 `.claude/rules/talking.md`.
 
+## Autonomous mode
+
+`/autonomous 4h <goal>`, or "be autonomous for 4 hours": read
+`.claude/skills/autonomous/SKILL.md` first and follow it to the end of the run.
+
 ## Keep documentation true in the same commit
 
 When a change makes a `README.md`, a rule or `CLAUDE.md` wrong, fix it in the

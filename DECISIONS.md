@@ -981,3 +981,14 @@ Choice. Six habits join the list, and the ones that need a render go in their ow
 
 **Consequence:** each check is a regex, so `majles-allow` silences one line. The rule is under 3 KB, and its test holds it there.
 
+## 45. Autonomous mode lives in its skill, and the team asks one question at a time
+
+> **TLDR.** The mode's rule moved into `/autonomous`'s skill, so the rules every call carries are 4,779 bytes lighter; a one-line pointer in `working-style.md` keeps "be autonomous for 4 hours" working. `asking.md` now asks one question at a time, as `talking.md` does.
+> **Your call:** nothing.
+> **Next:** one bench run of `/autonomous`, to check the stop list and the report hold.
+
+Problem. `autonomy.md` was 4,984 bytes, about 9% of the rules a default project loads on every call, and only the skill used it. The skill could not start on its own and its first step was to read the rule. The two had drifted: the pull request split and the end report were written twice, in different words. Separately, `asking.md` said "at most two questions at a time" while `talking.md` said one, and both load on every call.
+
+Choice. One file, the skill, holds the whole mode: start, during, the stop list word for word, and the end report, each step written once. Its frontmatter is unchanged, so only the developer starts it. A sibling reference file was rejected: other tools get only `SKILL.md` rendered. The words trigger is a pointer in `working-style.md`, which reaches existing projects by sync, and in the rules list of a new project's `CLAUDE.md`. `asking.md` defers to `talking.md` on how many questions.
+
+**Consequence:** sync removes an unedited `autonomy.md` and reports an edited one as a conflict. A project's `CLAUDE.md` is its own, so its old `autonomy.md` line stays until the developer edits it. A test holds the core rules under 45,000 bytes and keeps the mode out of every rule but the pointer and `done.md`'s citation.

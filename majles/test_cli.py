@@ -484,6 +484,25 @@ class Sync(Base):
         self.assertFalse((self.project / "rules/b.md").exists())
         self.assertNotIn("rules/b.md", self.lock()["files"])
 
+    def test_a_rule_folded_into_a_skill_leaves_unedited_copies_and_keeps_edited_ones(self):
+        # DECISIONS.md entry 45: autonomy.md left the manifest when it moved into the skill.
+        self.put("rules/autonomy.md", "the mode\n", commit=False)
+        self.put("majles/manifest.txt", MANIFEST.replace("shared rules/b.md\n",
+                                                         "shared rules/b.md\nshared rules/autonomy.md\n"))
+        edited = pathlib.Path(self.tmp.name) / "edited"
+        quiet(bp.cmd_new, self.bp, str(edited))
+        self.sync()
+        self.assertTrue((self.project / "rules/autonomy.md").exists())
+        (edited / "rules/autonomy.md").write_text("the mode, our way\n")
+        self.put("majles/manifest.txt", MANIFEST)
+        self.sync()
+        self.assertFalse((self.project / "rules/autonomy.md").exists())
+        self.assertNotIn("rules/autonomy.md", self.lock()["files"])
+        code, out = quiet(bp.cmd_sync, self.bp, edited, True, False, [])
+        self.assertEqual(code, 1)
+        self.assertIn("CONFLICT rules/autonomy.md: removed from Majles, but edited here", out)
+        self.assertEqual((edited / "rules/autonomy.md").read_text(), "the mode, our way\n")
+
     def test_detached_file_is_skipped_for_good(self):
         (self.project / "rules/a.md").write_text("ours now\n")
         quiet(bp.cmd_detach, self.project, "rules/a.md")

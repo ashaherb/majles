@@ -17,7 +17,7 @@ from driver import is_local_remote
 from personas import STAGES
 
 PR_LIMIT = 1000  # added lines per pull request, without lockfiles (.claude/rules/git.md)
-REPORT_LIMIT = 300  # words in the autonomous mode's report (.claude/rules/autonomy.md)
+REPORT_LIMIT = 300  # words in the autonomous mode's report (.claude/skills/autonomous/SKILL.md)
 ID = re.compile(r"(?<![\w-])(?:A-\d+|d-\d+|ADR[ -]?\d{1,4})(?![\w-])")
 PLAN_LABELS = ("Riskiest unknown:", "Must not break:", "Left for later:")
 USAGE_LIMIT = re.compile(r"hit your (?P<which>[^·\n]+?) limit", re.I)  # Claude Code's reply on a plan

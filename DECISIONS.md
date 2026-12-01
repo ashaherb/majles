@@ -981,3 +981,14 @@ Choice. Six habits join the list, and the ones that need a render go in their ow
 
 **Consequence:** each check is a regex, so `majles-allow` silences one line. The rule is under 3 KB, and its test holds it there.
 
+## 47. The screen lint reads screens, not comments, sketches or computed values
+
+> **TLDR.** `majles lint` no longer reads a line that is only a comment, the sketches in a top-level `design/` folder, a colour built in a template literal, or a read of `style.paddingLeft`.
+> **Your call:** nothing.
+> **Next:** count the false alarms again on the next real project with the ui module.
+
+Problem. Run on two real projects, none of the screen lint's findings outside one video folder was a screen defect. They were comments that named a banned value, the designer's throwaway sketches, colours computed from tokens at run time, and code that measured a box. Each lands in the session notice and fails `--strict`, so a notice that is always wrong teaches everyone to ignore it.
+
+Choice. A line that holds only comments is skipped: `//` (not in plain CSS), and a `/* */` or `<!-- -->` block that starts a line. A block opened after code is not followed, so a glob such as `src/**/*.css` hides nothing below it. Files under a top-level `design/` are not read, since the designer's previews are not screens. `rgb(${...})` is not a hard-coded colour. A camelCase `paddingLeft` counts as a key or an assignment, not a read. The skips cover every check, the side bar, glows and letter-spacing included.
+
+**Consequence:** `design` is skipped in the file filter, not in `SKIP_DIRS`, which would also hide a token file there and so turn the colour check off for a project whose tokens live in `design/`. Rejected: leaving `design/` in and adding `majles-allow` to each sketch line. A code line with a trailing comment is still read whole.

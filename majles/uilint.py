@@ -13,12 +13,16 @@ Where to start: `lint_ui`, then `check_line`. Each check finds one thing
   on, any letter-spacing below zero counts, since it breaks Arabic joins.
 
 A line is skipped when it, or the line above, holds `majles-allow` (a comment saying
-why), for a drawing that must not mirror (`.claude/rules/i18n.md`).
+why), for a drawing that must not mirror (`.claude/rules/i18n.md`). Also skipped, so the
+warnings stay real (DECISIONS.md, entry 47): a line that is wholly a comment (`comment_lines`);
+files under a top-level `design/` folder, the designer's sketches, which are not screens
+(yet a token file there still counts); a colour computed in a template literal,
+`rgb(${r} ...)`; and a read of `style.paddingLeft`, which measures a box and lays out nothing.
 
 Invariants, each guarded by a test in test_uilint.py:
 - It reads files and changes nothing.
 - Without the ui module, it finds nothing; without i18n, nothing about direction.
-- Dependencies, build output and tests are never read.
+- Dependencies, build output, tests and design/ sketches are never read.
 - Each finding is a warning; `lint --strict` makes it a failure.
 """
 
@@ -36,6 +40,9 @@ SKIP_DIRS = {"node_modules", "dist", "build", "out", ".next", ".nuxt", ".svelte-
              ".astro", "coverage", "vendor", ".git", ".claude", "docs", "test", "tests",
              "__tests__", "e2e", "playwright-report"}
 TEST_FILE = re.compile(r"(^test_|[._-](test|spec)\.)")
+# The designer's top-level folder holds sketches, not screens. It is not in SKIP_DIRS, which
+# would also hide a token file there and so turn the colour check off.
+SKETCHES = "design"
 MAX_BYTES = 500_000  # a larger file is generated or minified, not written by hand
 
 INERT = (
@@ -47,12 +54,13 @@ INERT = (
     (re.compile(r"<(?:button|link|a)(?=[\s>])[^\n]*coming soon", re.I), 'a "coming soon" control'),
 )
 COLOUR = re.compile(r"(?<![\w&/#])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])"
-                    r"|\b(?:rgba?|hsla?)\(\s*(?!var\()")
+                    r"|\b(?:rgba?|hsla?)\(\s*(?!var\(|\$\{)")  # ${...}: computed at run time
 LOGICAL = {"left": "inline-start", "right": "inline-end"}
 DIRECTION = (  # (pattern, the file kinds it applies to, the replacement for what it matched)
     (re.compile(r"(?<![\w-])(margin|padding|border)-(left|right)\b"), SCANNED,
      lambda m: f"{m[1]}-{LOGICAL[m[2]]}"),
-    (re.compile(r"\b(margin|padding|border)(Left|Right)\b"), SCRIPT | MARKUP,
+    # camelCase: a key or an assignment lays out; a read such as style.paddingLeft measures
+    (re.compile(r"\b(margin|padding|border)(Left|Right)\b(?=[\"']?\s*(?::|[-+]?=(?!=)))"), SCRIPT | MARKUP,
      lambda m: m[1] + {"Left": "InlineStart", "Right": "InlineEnd"}[m[2]]),
     (re.compile(r"(?<![\w-])(text-align|float)\s*:\s*(left|right)\b"), SCANNED,
      lambda m: f"{m[1]}: {'start' if m[2] == 'left' else 'end'}"
@@ -102,7 +110,7 @@ def lint_ui(project, modules):
     every = source_files(project)
     tokens = any(is_token_file(f) and not skipped(f, any_kind=True) for f in every)
     out = []
-    files = [f for f in every if not skipped(f)]
+    files = [f for f in every if not skipped(f) and f.split("/")[0] != SKETCHES]
     direction = "i18n" in modules
     for rel in files:
         path = project / rel
@@ -113,15 +121,41 @@ def lint_ui(project, modules):
         except OSError:
             continue
         colours = tokens and not is_token_file(rel)
-        stripes = side_stripes(lines)
+        comments = comment_lines(lines, ext(rel))
+        stripes = side_stripes(["" if n in comments else line for n, line in enumerate(lines, 1)])
         for n, line in enumerate(lines, 1):
-            if ALLOW in line or (n > 1 and ALLOW in lines[n - 2]):
+            if n in comments or ALLOW in line or (n > 1 and ALLOW in lines[n - 2]):
                 continue
             found = check_line(line, ext(rel), colours, direction)
             if n in stripes:
                 found.insert(0, f"{STRIPE}: drop it unless the screen's contract asks for it ({RULE})")
             out += [f"{rel}:{n}: {m}" for m in found]
     return out
+
+
+def comment_lines(lines, kind):
+    """The line numbers that hold only comments: a line starting with // (not in plain CSS,
+    where it is no comment), and the lines of a /* */ or <!-- --> block that starts a line.
+    A block opened after code, as in `"src/**/*.css"`, is not followed, so a glob or a
+    trailing comment never hides the lines below it; `* {` in CSS is a selector, not a comment."""
+    found, closing = set(), None
+    for n, line in enumerate(lines, 1):
+        rest, code = line.strip(), False
+        while rest and not code:
+            if closing:
+                end = rest.find(closing)
+                rest, closing = ("", closing) if end < 0 else (rest[end + len(closing):].lstrip(), None)
+            elif rest.startswith("/*"):
+                rest, closing = rest[2:], "*/"
+            elif rest.startswith("<!--") and kind in MARKUP:
+                rest, closing = rest[4:], "-->"
+            elif rest.startswith("//") and kind != ".css":
+                rest = ""
+            else:
+                code = True
+        if line.strip() and not code:
+            found.add(n)
+    return found
 
 
 def side_stripes(lines):

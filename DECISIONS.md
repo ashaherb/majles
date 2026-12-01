@@ -932,3 +932,17 @@ Problem. Deleting `plan/README.md` meant a conflict on every sync, with advice t
 Choice. The message only. A deleted shared or generated file gets its own line: keep it gone with `majles detach <path>`, or bring it back with `--take <path>`. Rejected: making `plan/README.md` a once file. A file that moves from shared to once leaves the lock's shared list, so sync would remove it from every project that kept it unedited.
 
 **Consequence:** detaching is the one way to drop any shared file, with no list of optional ones.
+
+## 42. A "done" is checked against its evidence, and a second opinion is the developer's call
+
+> **TLDR.** `majles done-check` reports each item `done.md` asks for as present or missing, and exits 1 on a missing one. `majles second-opinion` sends the critic's brief and a diff to another vendor's tool, after a yes.
+> **Your call:** nothing.
+> **Next:** one real second opinion, on Codex or Gemini.
+
+Problem. A slice could be called done with no planted bug, no try, or a red gate.
+
+Choice. Files come from the tester's folder, which now names them; checks from `gh`. Off GitHub, that item says it can't be checked here and does not fail alone. The second opinion shows the prompt and its size, and sends nothing without a yes.
+
+**Consequence:** a prompt over 120,000 bytes is refused, under Linux's one-argument limit.
+
+**Still open:** whether each tool's `-p` mode stays read-only.

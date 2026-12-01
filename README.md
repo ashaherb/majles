@@ -534,6 +534,28 @@ Code runs `.github/hooks/`, and whether Cursor also runs the Claude Code hook wh
 third-party hooks are on, which would show the notice twice. In Codex, a hyphen in an agent's name becomes an underscore (`100x_engineer`),
 as in its examples.
 
+### A second opinion from another vendor
+
+If you also pay for Codex, Gemini CLI, GitHub Copilot or Cursor, the critic can get a
+second reviewer on another company's model. It is off unless you ask for it, and it runs
+on that other subscription, not on Claude's:
+
+```bash
+majles second-opinion main..my-branch      # or a pull request number
+```
+
+It finds the first of `codex`, `gemini`, `copilot` and Cursor's `agent` on your machine
+(`--tool` picks one), and shows what it would send: the critic's brief and the diff, with
+the size. The full text is in `.majles/second-opinion-prompt.md`. Nothing is sent until you
+say yes at the prompt, or run it again with `--yes`. The reply is saved to
+`docs/reviews/second-opinion-<date>.md`, its summary first. No tool is given leave to
+change files.
+
+`majles done-check slice-1` (or a pull request number) lists the evidence a slice needs
+before it is called done, each item present or missing, and exits 1 when one is missing.
+It reads the tester's files, and the pull request's checks with `gh` when the project is
+on GitHub; what it cannot check there, it says so.
+
 ### An existing project
 
 ```bash
@@ -574,6 +596,11 @@ majles autoupdate [on|off]    show or record whether sessions update Majles by t
 majles board                  check what the board needs, and turn it on
 majles board --off            go without the board on purpose; the session line shows weekly
 majles research-find <words>  search earlier research in every project under the root
+majles done-check <slice-N|PR> the evidence done.md asks for, each present or missing;
+                              exits 1 if any is missing; --pr N, --tests <dir>
+majles second-opinion <PR|range>
+                              the critic's brief and the diff, to another vendor's tool,
+                              only after your yes; --tool <name>, --yes
 majles adopt                  bring an existing project in
 majles migrate                move a project made under an earlier name onto Majles
 majles usage                  the plan usage last recorded; --check exits 1 at the

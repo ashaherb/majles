@@ -7,6 +7,11 @@ the bold first sentence of each entry since your project's version, and lists ev
 
 ## Unreleased
 
+- **`majles done-check` refuses an unproven "done".** It lists each item `done.md` asks
+  for, present or missing; `done.md` and `/autonomous` run it before a slice or pull request
+  is called done. The tester names its files for it: `must-not-break.md`, `## Slice N`, and
+  `Tried:` or `Parked:` lines in `try-it.md`. `majles second-opinion` sends the critic's
+  brief and a diff to Codex, Gemini CLI, Copilot or Cursor, only after your yes.
 - **Sync tells you how to keep a shared file you deleted gone.** Its conflict line names
   `majles detach <path>`, which then skips the file for good, and `--take <path>` to bring it back.
 - **Setup's summary shows assumptions in plain words, without numbers.** A number is given

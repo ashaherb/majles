@@ -6,7 +6,9 @@ The critic runs at the end of every phase and before any decision that would be
 expensive to reverse; between those, only fix checks. Its findings live here so
 they are not re-argued next session.
 
-`NNNN-what-was-reviewed.md`, numbered in the order the reviews happened.
+`NNNN-what-was-reviewed.md`, numbered in the order the reviews happened. The one
+exception: `second-opinion-<date>.md`, another vendor's model's reply to the critic's
+brief, which `majles second-opinion` saves only when the developer asks for it.
 
 ## Shape
 

@@ -447,7 +447,7 @@ can later: `majles enable <module>`, `majles disable <module>`.
 
 | Module | For |
 | --- | --- |
-| `ui` | A visual interface: the designer and `design/`. On by default. |
+| `ui` | A visual interface: the designer, `design/` with a contract per screen, and the UI defaults rule. On by default. |
 | `beads` | [The board](#the-board): a shared work queue and its local view. On by default. |
 | `i18n` | More than one language, or any right-to-left one. |
 | `content` | Products where the content is the product: an editor agent. |

@@ -64,6 +64,8 @@ once   docs/assumptions.md
 [ui]
 shared .claude/agents/designer.md
 shared design/README.md
+shared design/contracts/README.md
+shared .claude/rules/ui-defaults.md
 
 [i18n]
 shared optional/i18n/.claude/rules/i18n.md -> .claude/rules/i18n.md

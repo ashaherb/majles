@@ -22,3 +22,8 @@ explains its *role*, not its appearance, then use the token.
 
 A preview (a page, or a scene) that renders every token and primitive ships
 with it and keeps working. A token added without a preview entry is invisible.
+
+## Screens
+
+Each screen gets a design contract in `design/contracts/` before it is built,
+from the template in `design/contracts/README.md`.

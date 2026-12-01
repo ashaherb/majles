@@ -38,7 +38,8 @@ The developer typed: $ARGUMENTS
    `majles resume schedule --at "<the message>"`. A continue clears `paused`.
    When every item left waits on the stop list, arm nothing: set `parked` to
    what they wait on, and any job already armed does nothing.
-7. End with one report under 300 words, in plain words
+7. Before calling any pull request or slice done, run `majles done-check` on
+   it; what it reports missing goes under Parked. End with one report under 300 words, in plain words
    (`.claude/rules/talking.md`), in exactly this shape:
 
    ```

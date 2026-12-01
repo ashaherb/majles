@@ -32,6 +32,12 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
     majles migrate [project]               move a project made before the rename onto Majles
     majles doctor [project]                check this machine, and the project when run in one:
                                            each check says pass, warn or fail, with its fix
+    majles done-check <slice-N|PR> [project] [--pr N] [--tests DIR]
+                                           the evidence done.md asks for, each present or
+                                           missing; exits 1 if any is missing (majles/donecheck.py)
+    majles second-opinion <PR|range> [project] [--tool NAME] [--yes]
+                                           the critic's brief and the diff, to another vendor's
+                                           tool; shows what it would send first (majles/secondopinion.py)
     majles tools [add|remove <name>] [project]
                                            the agent tools the project uses besides Claude Code;
                                            sync renders their files (majles/tools.py)
@@ -86,7 +92,7 @@ import subprocess
 import sys
 import textwrap
 
-from . import __version__, autoupdate, tools, usage, whatsnew
+from . import __version__, autoupdate, donecheck, secondopinion, tools, usage, whatsnew
 
 BP_ROOT = pathlib.Path(__file__).resolve().parent.parent  # the checkout, when run from one
 PACKAGED = pathlib.Path(__file__).resolve().parent / "template"  # the template, in a built wheel
@@ -2468,6 +2474,19 @@ def build_parser():
     p.add_argument("words", nargs="+", help="words that must all appear in the research")
     command("migrate", "move a project made before the rename onto Majles")
     command("doctor", "check this machine and the project for what Majles needs; each problem comes with its fix")
+    p = command("done-check", "check the evidence that a slice or pull request is done; exit 1 if any is missing",
+                project=False)
+    p.add_argument("target", help="the slice, such as slice-1, or a pull request number")
+    p.add_argument("project", nargs="?", help=PROJECT_HELP)
+    p.add_argument("--pr", type=int, help="the slice's last pull request (default: the current branch's)")
+    p.add_argument("--tests", metavar="DIR", help="the tester's folder (default: the one that holds try-it.md)")
+    p = command("second-opinion", "send the critic's brief and a diff to another vendor's tool, after your yes",
+                project=False)
+    p.add_argument("target", help="a pull request number, or a git range such as main..my-branch")
+    p.add_argument("project", nargs="?", help=PROJECT_HELP)
+    p.add_argument("--tool", choices=list(secondopinion.TOOLS),
+                   help="the tool to send it to (default: the first installed of " + ", ".join(secondopinion.TOOLS) + ")")
+    p.add_argument("--yes", action="store_true", help="the developer said yes to sending what the preview shows")
     p = command("tools", "show the agent tools the project uses besides Claude Code, or add or remove one",
                 project=False)
     p.add_argument("words", nargs="*", metavar="[add|remove <name>] [project]",
@@ -2504,7 +2523,8 @@ def main(argv=None):
         return autoupdate.cmd_prompt(resolve_project(a.project))
     try:
         BP = default_source() if a.cmd not in ("detach", "lint", "placeholders", "research-find", "migrate",
-                                                 "assumptions", "doctor", "usage", "resume") else None
+                                                 "assumptions", "doctor", "usage", "resume", "done-check",
+                                                 "second-opinion") else None
         if a.cmd == "new":
             return cmd_new(BP, a.slug, root, a.tools)
         if a.cmd == "adopt":
@@ -2544,6 +2564,10 @@ def main(argv=None):
             return cmd_migrate(resolve_project(a.project))
         if a.cmd == "doctor":
             return cmd_doctor(None, resolve_project(a.project))
+        if a.cmd == "done-check":
+            return donecheck.cmd_done_check(resolve_project(a.project), a.target, a.pr, a.tests)
+        if a.cmd == "second-opinion":
+            return secondopinion.cmd_second_opinion(resolve_project(a.project), a.target, a.tool, a.yes)
         if a.cmd == "tools":
             words = list(a.words)
             action = words.pop(0) if words and words[0] in ("add", "remove") else None

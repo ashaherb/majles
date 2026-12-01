@@ -23,6 +23,9 @@ the bold first sentence of each entry since your project's version, and lists ev
   skips a line that is only a comment, files under your top-level `design/` folder (a token
   file there still counts), colours built in a template literal such as `rgb(${r} ...)`,
   and reads like `style.paddingLeft`. Fewer lines in the session notice, and each one is real.
+- **Run from a checkout, `check`, `sync` and `new` read the template once per commit.**
+  Two git processes replace one per file, so the session-start notice and a sync preview
+  take a fraction of the time. The files they read are the same, byte for byte.
 
 ## 0.3.0: other tools, a v0 first, auto-update, and shorter documents, 1 December 2026
 

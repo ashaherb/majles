@@ -87,7 +87,7 @@ class Project(unittest.TestCase):
     def setUp(self):
         self.project = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.project)
-        self.modules(["core", "ui"])
+        self.modules(["core", "ui", "i18n"])
 
     def modules(self, modules):
         (self.project / cli.LOCK).write_text(json.dumps({"modules": modules, "files": {}}))
@@ -140,10 +140,19 @@ class Project(unittest.TestCase):
         self.assertEqual(len(out), 1, out)
         self.assertTrue(out[0].startswith("src/app.css:1:"), out)
 
+    def test_direction_waits_for_the_i18n_module(self):
+        self.write("src/app.css", "a { margin-left: 0; }\n")
+        self.write("src/App.tsx", '<a href="#" className="ml-4">x</a>\n')
+        self.modules(["core", "ui"])
+        out = self.lint()
+        self.assertEqual(len(out), 1, out)
+        self.assertIn("a link that goes nowhere", out[0])
+        self.assertEqual(uilint.check_line("margin-left: 0;", ".css", False, direction=False), [])
+
     def test_the_module_off_or_no_lock_finds_nothing(self):
         self.write("src/app.css", "a { margin-left: 0; }\n")
         self.assertEqual(len(self.lint()), 1)
-        self.modules(["core"])
+        self.modules(["core", "i18n"])
         self.assertEqual(self.lint(), [])
         (self.project / cli.LOCK).unlink()
         self.assertEqual(self.lint(), [])

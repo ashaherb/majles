@@ -10,8 +10,8 @@ the bold first sentence of each entry since your project's version, and lists ev
 - **Screens start from a design contract, and lint reads them.** The designer offers two or
   three directions for you to pick, writes `design/contracts/<screen>.md`, and drops the
   habits in the new `.claude/rules/ui-defaults.md`. With the ui module on, `majles lint` warns
-  on dead links and buttons, colours outside the token file, and left or right in CSS and
-  Tailwind.
+  on dead links and buttons, colours outside the token file, and, with i18n on, left or right
+  in CSS and Tailwind.
   Your step: add `ui-defaults.md` to the rules list in `CLAUDE.md`.
 
 ## 0.3.0: other tools, a v0 first, auto-update, and shorter documents, 1 December 2026

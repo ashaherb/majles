@@ -158,7 +158,8 @@ is grandfathered.
 
 With the ui module on, `lint` reads the screens (`majles/uilint.py`, `DECISIONS.md`
 entry 43): inert controls, colours hard-coded outside a token file once one exists, and
-left or right in CSS and Tailwind, each with the start or end equivalent. It reads the
+left or right in CSS and Tailwind, each with the start or end equivalent (with the i18n
+module on only, since `i18n.md` is the rule that asks for start and end). It reads the
 files git tracks or would track, skipping dependencies, build output, tests and files over
 500 KB. A line with `majles-allow`, or below one, is skipped. These warn, and fail under
 `--strict`.

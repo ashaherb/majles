@@ -7,14 +7,14 @@ Where to start: `lint_ui`, then `check_line`. Each check finds one thing
 - a colour hard-coded outside the token files, once the project has a token file
   (`is_token_file`);
 - left or right in layout, in CSS and in Tailwind classes, with the start or end
-  equivalent to use instead.
+  equivalent to use instead; only with the i18n module on, whose rule asks for start and end.
 
 A line is skipped when it, or the line above, holds `majles-allow` (a comment saying
 why), for a drawing that must not mirror (`.claude/rules/i18n.md`).
 
 Invariants, each guarded by a test in test_uilint.py:
 - It reads files and changes nothing.
-- Without the ui module, it finds nothing.
+- Without the ui module, it finds nothing; without i18n, nothing about direction.
 - Dependencies, build output and tests are never read.
 - Each finding is a warning; `lint --strict` makes it a failure.
 """
@@ -73,6 +73,7 @@ def lint_ui(project, modules):
     tokens = any(is_token_file(f) and not skipped(f, any_kind=True) for f in every)
     out = []
     files = [f for f in every if not skipped(f)]
+    direction = "i18n" in modules
     for rel in files:
         path = project / rel
         try:
@@ -85,18 +86,19 @@ def lint_ui(project, modules):
         for n, line in enumerate(lines, 1):
             if ALLOW in line or (n > 1 and ALLOW in lines[n - 2]):
                 continue
-            out += [f"{rel}:{n}: {m}" for m in check_line(line, ext(rel), colours)]
+            out += [f"{rel}:{n}: {m}" for m in check_line(line, ext(rel), colours, direction)]
     return out
 
 
-def check_line(line, kind, colours):
+def check_line(line, kind, colours, direction=True):
     """What one line breaks, as messages. `kind` is the file's extension; `colours` says
-    whether a hard-coded colour counts here (the project has tokens, and this is no token file)."""
+    whether a hard-coded colour counts here (the project has tokens, and this is no token file);
+    `direction` whether left and right do (the i18n module is on)."""
     out = [f"{what}: build it or leave it out ({RULE})" for pattern, what in INERT if pattern.search(line)]
     if colours:
         out += [f"{m.group(0).strip()}{'...)' if m.group(0).endswith('(') else ''} is a hard-coded colour: "
                 "use a design token (design/README.md)" for m in COLOUR.finditer(line)]
-    for pattern, kinds, logical in DIRECTION:
+    for pattern, kinds, logical in DIRECTION if direction else ():
         if kind in kinds:
             out += [f"{m.group(0).strip()} is physical: use {logical(m)}, which follows the "
                     f"language's direction (.claude/rules/i18n.md)" for m in pattern.finditer(line)]

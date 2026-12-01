@@ -138,6 +138,52 @@ To lift: remove the check in `pay.py`.
         self.assertEqual(rd.render_assumptions(pathlib.Path("/nonexistent/assumptions.md")), "")
 
 
+class WorkspaceLog(unittest.TestCase):
+    LOG = """# Decisions
+
+## 1. Videos go out weekly
+
+> **TLDR.** One video a week.
+> **Your call:** nothing.
+> **Next:** the first cut.
+
+Problem. No <cadence>.
+
+```markdown
+## 9. Not an entry
+```
+
+## 2. The brand is read, never copied
+
+Choice. One folder.
+"""
+
+    def test_only_a_workspace_renders_its_log(self):
+        with tempfile.TemporaryDirectory() as d:
+            lock = pathlib.Path(d) / ".majles.json"
+            self.assertFalse(rd.is_workspace(lock))  # no lock
+            lock.write_text('{"kind": "product"}')
+            self.assertFalse(rd.is_workspace(lock))
+            lock.write_text("not json")
+            self.assertFalse(rd.is_workspace(lock))
+            lock.write_text('{"kind": "workspace"}')
+            self.assertTrue(rd.is_workspace(lock))
+
+    def test_entries_render_in_order_with_their_tldr(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = pathlib.Path(d) / "DECISIONS.md"
+            log.write_text(self.LOG, encoding="utf-8")
+            entries = rd.project_log(log)
+            self.assertEqual([(n, t) for n, t, _ in entries],
+                             [("1", "Videos go out weekly"), ("2", "The brand is read, never copied")])
+            self.assertIn("<blockquote><p><strong>TLDR.</strong> One video a week.</p>", entries[0][2])
+            self.assertIn("No &lt;cadence&gt;.", entries[0][2])
+            out = rd.render_project_log(log)
+            self.assertIn('id="log-2"', out)
+            self.assertIn("plan/DECISIONS.md", out)
+        self.assertIn("No entries yet", rd.render_project_log(pathlib.Path("/nonexistent/DECISIONS.md")))
+
+
 class RealRepo(unittest.TestCase):
     def test_every_adr_in_the_repo_renders(self):
         for f in sorted(rd.ADR_DIR.glob("[0-9][0-9][0-9][0-9]-*.md")):

@@ -14,6 +14,9 @@ template is what ships to projects:
   `README.md`) or from their own paths (`.claude/settings.json`,
   `.claude/rules/constraints.md`, `docs/direction.md`, `docs/research/backlog.md`).
 - Modules are in `optional/`. `majles/manifest.txt` is the full list.
+- `template/CLAUDE.md` and `template/SETUP.md` hold `<!-- PRODUCT -->` and
+  `<!-- WORKSPACE -->` blocks. `majles new` keeps the blocks of the project's kind
+  and drops the markers (`variant` in `majles/cli.py`); a product stays the default.
 - This file, `README.md`, `LICENSE`, `DECISIONS.md`, `CHANGELOG.md`, the
   packaging files and `.github/` belong to this repo and never ship.
   `majles/test_template.py` keeps that list.

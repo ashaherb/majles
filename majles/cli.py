@@ -4,9 +4,10 @@ majles: create projects from the Majles template, and keep them in step with it.
 
 Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`):
 
-    majles new <slug> [--tools claude,cursor,...]
-                                           create <root>/<slug>
-    majles adopt [project] --modules M,... [--apply]
+    majles new <slug> [--tools claude,cursor,...] [--workspace]
+                                           create <root>/<slug>; --workspace for ongoing
+                                           workstreams instead of one product
+    majles adopt [project] --modules M,... [--workspace] [--apply]
                                            bring an existing project under Majles
     majles enable <module> [project]        turn a module on (ui, i18n, content, ai, legal, beads)
     majles disable <module> [project]       turn a module off
@@ -53,8 +54,8 @@ keeps projects identical to it) or "once" (a template copied at
 creation that the project owns from then on).
 
 Each project records what it received in .majles.json: the Majles version it
-last synced to, its modules, and a hash of every shared file as it
-was delivered. It also records, with the date, a decision to go without the board
+last synced to, its modules, its kind (a product, or with --workspace a workspace of
+ongoing workstreams), and a hash of every shared file as it was delivered. It also records, with the date, a decision to go without the board
 (`board_declined`). A shared file whose hash no longer matches was edited in the
 project. Sync reports it and leaves it alone rather than overwrite that work.
 
@@ -123,6 +124,13 @@ HOOK_COMMAND = (
     'elif python3 -c "import majles" >/dev/null 2>&1; then python3 -m majles check "$CLAUDE_PROJECT_DIR" 2>/dev/null; '
     "else echo '" + json.dumps({"systemMessage": HOOK_NOT_FOUND}) + "'; fi; exit 0")
 DEFAULT_MODULES = ["core", "ui", "beads"]
+# What a project is, recorded in the lock as "kind": one product built in slices, or a
+# workspace that runs ongoing workstreams, only some of them built (DECISIONS.md, entry 40).
+# A lock without "kind" is a product. The template CLAUDE.md and SETUP.md hold a block per
+# kind between marker lines; `variant` keeps the project's own and drops the markers.
+KINDS = ("product", "workspace")
+VARIANT_FILES = ("CLAUDE.md", "SETUP.md")
+VARIANT_MARK = re.compile(r"<!-- (/?)(PRODUCT|WORKSPACE) -->")
 SELF = "majles"
 # Where adopt writes the template CLAUDE.md when the project already has its own. Setup
 # merges the two (SETUP.md, "An adopted project") and deletes this file.
@@ -412,6 +420,28 @@ def check_lock_paths(project, lock, entries=()):
         inside(project, rel)
 
 
+def project_kind(lock):
+    kind = lock.get("kind", KINDS[0])
+    if kind not in KINDS:
+        raise MajlesError(f"{LOCK} records the kind {kind!r}; expected one of: {', '.join(KINDS)}")
+    return kind
+
+
+def variant(dest, data, kind):
+    """A once file as a project of this kind gets it: in CLAUDE.md and SETUP.md, the blocks
+    marked for the other kind are dropped, and every marker line goes."""
+    if dest not in VARIANT_FILES:
+        return data
+    out, keep = [], True
+    for line in data.decode("utf-8").splitlines(keepends=True):
+        mark = VARIANT_MARK.fullmatch(line.rstrip("\r\n"))
+        if mark:
+            keep = bool(mark.group(1)) or mark.group(2).lower() == kind
+        elif keep:
+            out.append(line)
+    return "".join(out).encode("utf-8")
+
+
 def save_lock(project, lock):
     lock_path(project).write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
@@ -454,7 +484,7 @@ def shell_path(path):
     return shlex.quote(text)
 
 
-def cmd_new(bp, target, root=None, tool_names=None):
+def cmd_new(bp, target, root=None, tool_names=None, kind="product"):
     project = pathlib.Path(target).expanduser()
     check_slug(project.name)  # a path's last part is the project's name, so it is checked too
     tool_names = tools.parse(tool_names or tools.DEFAULT_TOOLS)
@@ -472,21 +502,25 @@ def cmd_new(bp, target, root=None, tool_names=None):
     source = as_source(bp)
     ref = source.current()
     lock = {"modules": list(DEFAULT_MODULES), "files": {}, "once": [], "detached": [],
-            tools.TOOLS_KEY: tool_names}
+            tools.TOOLS_KEY: tool_names, "kind": kind}
+    project_kind(lock)
     set_ref(source, lock, ref)
-    for module, kind, src, dest in source.manifest(ref):
+    for module, how, src, dest in source.manifest(ref):
         if module not in DEFAULT_MODULES:
             continue
         data = source.read(ref, src)
+        if how == "once":
+            data = variant(dest, data, kind)
         write(project, dest, data)
-        if kind == "shared":
+        if how == "shared":
             lock["files"][dest] = digest(data)
         else:
             lock["once"].append(dest)
     lock["once"].sort()
     tools.render_new(source, ref, project, lock)
     save_lock(project, lock)
-    print(f"Created {shown(project)} from Majles @{source.label(ref)}.")
+    print(f"Created {shown(project)} from Majles @{source.label(ref)}"
+          + (", as a workspace." if kind == "workspace" else "."))
     for note in tools.notes(tool_names):
         print(f"  {note}")
     print(f"Next: cd {shell_path(project)} && claude, then say \"set up this project\".")
@@ -562,7 +596,7 @@ def cmd_disable(bp, module, project):
     return 0
 
 
-def cmd_adopt(bp, project, modules, apply, show_diff):
+def cmd_adopt(bp, project, modules, apply, show_diff, kind="product"):
     """Bring a project that was not created with `new` under Majles.
 
     Every shared file is set to the Majles version: added where missing,
@@ -583,15 +617,18 @@ def cmd_adopt(bp, project, modules, apply, show_diff):
     unknown = sorted(set(modules) - {m for m, _, _, _ in entries})
     if unknown:
         raise MajlesError(f"unknown modules: {', '.join(unknown)}")
-    lock = {"modules": modules, "files": {}, "once": [], "detached": []}
+    lock = {"modules": modules, "files": {}, "once": [], "detached": [], "kind": kind}
+    project_kind(lock)
     set_ref(source, lock, ref)
-    print(f"{project.name}: adopting Majles @{source.label(ref)} with modules {', '.join(modules)}")
+    print(f"{project.name}: adopting Majles @{source.label(ref)} with modules {', '.join(modules)}"
+          + (", as a workspace" if kind == "workspace" else ""))
     plan, missing = [], []  # missing: (file, how many template lines it lacks, what they are)
-    for module, kind, src, dest in entries:
+    for module, how, src, dest in entries:
         if module not in modules:
             continue
         data, p = source.read(ref, src), project / dest
-        if kind == "once":
+        if how == "once":
+            data = variant(dest, data, kind)
             lock["once"].append(dest)
             if not p.exists():
                 plan.append(("add-template", dest, data))
@@ -741,6 +778,7 @@ def plan_sync(bp, project, lock, commit, take=()):
     source = as_source(bp)
     entries = [e for e in source.manifest(commit) if e[0] in lock["modules"]]
     check_lock_paths(project, lock, entries)
+    project_is = project_kind(lock)  # product or workspace: which template blocks a re-added file keeps
     detached = set(lock.get("detached", []))
     actions, conflicts = [], []
     wanted = set()
@@ -770,7 +808,7 @@ def plan_sync(bp, project, lock, commit, take=()):
             if dest == SETUP_GUIDE:
                 continue
             if dest not in lock.get("once", []) and not p.exists():
-                actions.append(("add-template", dest, source.read(commit, src)))
+                actions.append(("add-template", dest, variant(dest, source.read(commit, src), project_is)))
             continue
         wanted.add(dest)
         new = source.read(commit, src)
@@ -2432,9 +2470,12 @@ def build_parser():
     p.add_argument("--tools", default="claude", metavar="NAMES",
                    help=f"the agent tools it is worked on in, separated by commas: {', '.join(tools.ADAPTERS)} "
                         "(default: claude)")
+    workspace_help = "a workspace that runs ongoing workstreams, only some of them built, instead of one product"
+    p.add_argument("--workspace", action="store_true", help=workspace_help)
     p = command("adopt", "bring an existing project under Majles")
     p.add_argument("--modules", default=",".join(DEFAULT_MODULES),
                    help=f"the modules to turn on, separated by commas (default: {','.join(DEFAULT_MODULES)})")
+    p.add_argument("--workspace", action="store_true", help=workspace_help)
     apply_and_diff(p)
     for name, text in (("enable", "turn a module on"), ("disable", "turn a module off")):
         p = command(name, text, project=False)
@@ -2506,10 +2547,10 @@ def main(argv=None):
         BP = default_source() if a.cmd not in ("detach", "lint", "placeholders", "research-find", "migrate",
                                                  "assumptions", "doctor", "usage", "resume") else None
         if a.cmd == "new":
-            return cmd_new(BP, a.slug, root, a.tools)
+            return cmd_new(BP, a.slug, root, a.tools, KINDS[a.workspace])
         if a.cmd == "adopt":
             mods = [m.strip() for m in a.modules.split(",") if m.strip()]
-            return cmd_adopt(BP, resolve_project(a.project), mods, a.apply, a.diff)
+            return cmd_adopt(BP, resolve_project(a.project), mods, a.apply, a.diff, KINDS[a.workspace])
         if a.cmd == "enable":
             return cmd_enable(BP, a.module, resolve_project(a.project))
         if a.cmd == "disable":

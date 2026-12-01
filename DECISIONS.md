@@ -932,3 +932,15 @@ Problem. Deleting `plan/README.md` meant a conflict on every sync, with advice t
 Choice. The message only. A deleted shared or generated file gets its own line: keep it gone with `majles detach <path>`, or bring it back with `--take <path>`. Rejected: making `plan/README.md` a once file. A file that moves from shared to once leaves the lock's shared list, so sync would remove it from every project that kept it unedited.
 
 **Consequence:** detaching is the one way to drop any shared file, with no list of optional ones.
+
+## 41. A workspace is a second kind of project, from the same template file
+
+> **TLDR.** `majles new --workspace` records `kind: workspace`; its `CLAUDE.md` has workstreams, a decision log in `plan/DECISIONS.md` and built parts in place of the MVP and phases.
+> **Your call:** nothing.
+> **Next:** one real setup of a workspace, to see the interview hold at four questions.
+
+Problem. A repo that runs ongoing work had to rewrite the MVP section by hand (issue #6).
+
+Choice. One `template/CLAUDE.md` with `PRODUCT` and `WORKSPACE` marker blocks, and a short workspace section in `SETUP.md`; `new` and `adopt` keep the project's kind and drop the markers. The log goes in `plan/`, the developer's folder, never a second `plans/` beside it (issue #3). Rejected: a second `CLAUDE.workspace.md`, which would copy "How we work" and drift.
+
+**Consequence:** sync never changes the kind; a lock without one is a product. `tools/render_decisions.py` renders the log for a workspace.

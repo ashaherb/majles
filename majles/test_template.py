@@ -1441,5 +1441,45 @@ class Workspace(unittest.TestCase):
             self.assertIn(part, body, part)
 
 
+class UiDefaults(unittest.TestCase):
+    # DECISIONS.md entry 43: a design contract per screen, and the habits generated screens fall into.
+    RULE = ".claude/rules/ui-defaults.md"
+    CONTRACTS = "design/contracts/README.md"
+
+    def test_the_rule_and_the_contract_template_ship_with_the_ui_module(self):
+        shared = {(m, d) for m, kind, _, d in ENTRIES if kind == "shared"}
+        for rel in (self.RULE, self.CONTRACTS):
+            self.assertIn(("ui", rel), shared)
+        self.assertLess(len((ROOT / self.RULE).read_bytes()), 2500)
+        self.assertIn("- `ui-defaults.md`:", text("template/CLAUDE.md"))
+
+    def test_the_rule_names_each_habit_and_both_defects(self):
+        rule = flat(self.RULE)
+        for habit in ("icon, a title and a line of text", "charts that decorate", "nested inside panels",
+                      "gradient", "glass", "pills", "same animation", "inert control",
+                      "`.claude/rules/i18n.md`", "majles-allow", "**Why:**"):
+            self.assertIn(habit, rule)
+
+    def test_the_contract_template_has_the_block_and_every_section(self):
+        body = text(self.CONTRACTS)
+        for label in Writing.LABELS:
+            self.assertEqual(body.count("> " + label), 1, label)
+        for heading in ("## Purpose", "## Composition", "## Type and colour roles", "## Phone and desktop",
+                        "## Languages and direction", "## States", "## Finished when"):
+            self.assertIn("\n" + heading + "\n", body, heading)
+        self.assertIn("`design/contracts/`", text("design/README.md"))
+
+    def test_the_designer_and_the_critic_name_the_contract_and_the_rule(self):
+        for agent in ("designer", "critic"):
+            body = flat(f".claude/agents/{agent}.md")
+            self.assertIn("design/contracts/", body, agent)
+            self.assertIn("`.claude/rules/ui-defaults.md`", body, agent)
+        designer = flat(".claude/agents/designer.md")
+        for phrase in ("two or three directions", "persuade", "no invented metrics", "a user can reach",
+                       "fonts loaded", "what you did not check"):
+            self.assertIn(phrase, designer)
+        self.assertIn("Invented substance", flat(".claude/agents/critic.md"))
+
+
 if __name__ == "__main__":
     unittest.main()

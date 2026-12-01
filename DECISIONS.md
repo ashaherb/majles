@@ -956,3 +956,15 @@ Problem. A slice could be called done with no planted bug, no try, or a red gate
 Choice. Files come from the tester's folder, which now names them; checks from `gh`. An item it can't check here fails, unless the developer vouches with `--checked-by-hand`. The second opinion shows the prompt and its size, sends nothing without a yes, and runs the tool in an empty temporary folder.
 
 **Consequence:** a prompt over 120,000 bytes is refused, under Linux's one-argument limit.
+
+## 43. A screen starts from a picked direction and a contract, and lint reads the screens
+
+> **TLDR.** The designer offers two or three directions, writes a contract per screen in `design/contracts/`, and drops the habits in `ui-defaults.md`; `majles lint` warns on inert controls and stray colours, and on left or right with i18n on.
+> **Your call:** nothing.
+> **Next:** one real screen built from a contract, then a look at lint's false alarms.
+
+Problem. Generated screens looked generated: the same cards, charts and gradients, and controls that did nothing.
+
+Choice. Ideas from [uizze](https://github.com/uizze/uizze), rewritten in our words; no text or code copied. The direction check is our own, since uizze says nothing on right to left. Rejected: its paid screen library and its keyword dashboard check.
+
+**Consequence:** the checks are regexes, so `majles-allow` on a line, or the line above, silences one. Left and right are checked only with the i18n module on, where `i18n.md` asks for start and end.

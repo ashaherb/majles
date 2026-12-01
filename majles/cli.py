@@ -26,7 +26,8 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
     majles detach <path> [project]          the project takes over a shared file
     majles lint [project] [--strict]        check research, ADRs, standing-text size, the main guard,
                                            where each limit came from and each document's TLDR and
-                                           length; --strict fails on an uncited limit or those too
+                                           length, and screens against ui-defaults.md; --strict
+                                           fails on an uncited limit or those too
     majles assumptions [project]            the limits the team assumed, by status, with their age
     majles placeholders [project]           placeholders left in the files the project owns
     majles research-find <words...>         find earlier research in every project
@@ -94,7 +95,7 @@ import subprocess
 import sys
 import textwrap
 
-from . import __version__, autoupdate, donecheck, secondopinion, tools, usage, whatsnew
+from . import __version__, autoupdate, donecheck, secondopinion, tools, uilint, usage, whatsnew
 
 BP_ROOT = pathlib.Path(__file__).resolve().parent.parent  # the checkout, when run from one
 PACKAGED = pathlib.Path(__file__).resolve().parent / "template"  # the template, in a built wheel
@@ -987,11 +988,13 @@ def update_notice(bp, project):
 
 def lint_notice(project):
     n, w, d = len(lint(project)), len(trace(project)[1]), len(lint_writing(project)[0])
-    if not n and not w and not d:
+    u = len(lint_ui(project))
+    if not n and not w and not d and not u:
         return None
     counts = [f"{n} finding{'s' if n != 1 else ''}"] if n else []
     counts += [f"{w} limit{'s' if w != 1 else ''} with no source"] if w else []
     counts += [f"{d} document{'s' if d != 1 else ''} off writing.md"] if d else []
+    counts += [f"{u} screen line{'s' if u != 1 else ''} off ui-defaults.md"] if u else []
     return f"Lint: {', '.join(counts)}. Run: {SELF} lint"
 
 
@@ -2009,11 +2012,20 @@ def lint(project, strict=False):
     out += lint_standing(project)
     out += lint_main_guard(project)
     found, uncited = trace(project)
-    out += found + (uncited + lint_writing(project)[0] if strict else [])
+    out += found + (uncited + lint_writing(project)[0] + lint_ui(project) if strict else [])
     # Before setup, placeholders are expected; after it (no setup block in CLAUDE.md), one left is a slip.
     if setup_done(project):
         out += [f"{f}: placeholder left after setup" for f in placeholders(project)]
     return out
+
+
+def lint_ui(project):
+    """Warnings for the screens, with the ui module on (majles/uilint.py); findings under --strict."""
+    try:
+        modules = load_lock(project).get("modules", [])
+    except (MajlesError, ValueError, OSError):
+        return []
+    return uilint.lint_ui(project, modules)
 
 
 def lint_standing(project):
@@ -2400,7 +2412,7 @@ def cmd_lint(project, strict=False):
         raise MajlesError(f"{project} is not a directory")
     findings = lint(project, strict)
     unwritten, info = lint_writing(project)
-    warnings = [] if strict else trace(project)[1] + unwritten
+    warnings = [] if strict else trace(project)[1] + unwritten + lint_ui(project)
     for f in findings:
         print(f)
     for w in warnings:

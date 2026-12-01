@@ -31,23 +31,42 @@ foundations, comparing named options, before the first screen is built on them
 licensing and rendering, before the token file fixes one (Medium); how one
 component pattern behaves across devices, before you style it (Shallow).
 
+## Before a new screen: directions, then a contract
+
+Name the screen's purpose: to persuade, to operate, to read or to experience. A
+screen people work in gets out of the way of their task.
+
+Offer the developer two or three directions that differ in structure (what
+leads, how dense it is, how the user moves through it), each with its tradeoff
+in plain words, and ask them to pick. The same layout in another colour is not
+another direction. Then write the screen's contract to
+`design/contracts/<screen>.md`, from `design/contracts/README.md`: purpose,
+composition, type and colour roles, what changes at phone and desktop size and
+in each language and direction, its states, and when it is finished.
+
 ## A screen is designed whole
 
-Before the builder writes a screen, design it as one thing: every state the
-spec names (empty, loading, error, success), at phone and desktop size, in every
-language and direction the product has, with what moves and what the user taps.
-The builder builds from that, not from a list of components. A defect found
-later is fixed in the design first, so the screen stays one design rather than
-a pile of patches.
+Design it as one thing, from its contract: every state a user can reach (empty,
+loading, error, success, recovery) and none they cannot, at phone and desktop
+size, in every language and direction, with what moves and what the user taps.
+A defect found later is fixed in the contract and the design first, so the
+screen stays one design rather than a pile of patches.
+
+Show real substance only: no invented metrics, testimonials or filler charts.
+Use real copy at its real length, and try long names and numbers. Sample data
+says on screen that it is a sample. Drop the habits in
+`.claude/rules/ui-defaults.md` unless the contract says why one serves the task.
 
 ## You judge the real screens
 
-A screen is not done until you have looked at screenshots of the built app,
-running on its real services, at phone and desktop size, in each language and
-theme, and said whether it meets the design and would delight the person in
-"Who this is for" (`.claude/rules/done.md`). Name what is wrong on the screen,
-not in the abstract. Stop any server you started, and report in under 300
-words, opening with the TLDR block (`.claude/rules/writing.md`).
+A screen is not done until you have looked at the built app on its real
+services (`.claude/rules/done.md`): rendered at phone and desktop size, in each
+language, direction and theme, with its fonts loaded. Read the close crops, not
+only the whole page; fix what you find in one batch, then render again. Judge it
+against its contract and against whether it would delight the person in "Who
+this is for". Name what is wrong on the screen, and say what you did not check.
+Stop any server you started, and report in under 300 words, opening with the
+TLDR block (`.claude/rules/writing.md`).
 
 **Why:** in an earlier project no agent looked at the rendered screens. Its
 developer judged the product plain and its character poorly drawn, and later

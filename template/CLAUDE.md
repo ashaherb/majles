@@ -332,6 +332,8 @@ every agent automatically, and each rule is short and carries its reason:
 - `git.md`: branches and pull requests; nothing is pushed to `main`.
 - `git-account.md`: this project's remote, commit identity and `gh` account.
 - `majles.md`: which files come from the Majles template, and how they update.
+- `ui-defaults.md`: the habits generated screens fall into, and the two that
+  are always defects.
 - `beads.md`: the work queue: only the main session writes to it; every
   agent's report ends with the `bd` commands it needs.
 

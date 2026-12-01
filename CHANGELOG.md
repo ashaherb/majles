@@ -5,7 +5,7 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it. Sync ope
 the bold first sentence of each entry since your project's version, and lists every
 `Your step:` line under "Steps only you can do".
 
-## Unreleased
+## 0.3.0: other tools, a v0 first, auto-update, and shorter documents, 1 December 2026
 
 - **`majles done-check` refuses an unproven "done".** It lists each item `done.md` asks
   for, present or missing; `done.md` and `/autonomous` run it before a slice or pull request

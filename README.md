@@ -600,8 +600,8 @@ majles disable <module>       turn a module off
 majles sync                   preview updates: --apply, --diff, --take <path>, --all
 majles detach <path>          the project takes over a shared file; sync skips it
 majles lint                   check the research, ADR, size and main-branch rules, where
-                              each limit came from, and each document's TLDR and length;
-                              --strict fails on a limit with no source or a long document
+                              each limit came from, each document's TLDR and length, and
+                              the screens against ui-defaults.md; --strict fails on these
 majles assumptions            the limits the team assumed, by status, with their age
 majles placeholders           list the setup placeholders left in the project's files
 majles check                  what the session-start hook runs; quiet unless there is news;

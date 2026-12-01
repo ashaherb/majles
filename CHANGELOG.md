@@ -5,6 +5,15 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it. Sync ope
 the bold first sentence of each entry since your project's version, and lists every
 `Your step:` line under "Steps only you can do".
 
+## Unreleased
+
+- **Screens start from a design contract, and lint reads them.** The designer offers two or
+  three directions for you to pick, writes `design/contracts/<screen>.md`, and drops the
+  habits in the new `.claude/rules/ui-defaults.md`. With the ui module on, `majles lint` warns
+  on dead links and buttons, colours outside the token file, and left or right in CSS and
+  Tailwind.
+  Your step: add `ui-defaults.md` to the rules list in `CLAUDE.md`.
+
 ## 0.3.0: other tools, a v0 first, auto-update, and shorter documents, 1 December 2026
 
 - **`majles done-check` refuses an unproven "done".** It lists each item `done.md` asks

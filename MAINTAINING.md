@@ -156,6 +156,13 @@ commit that added the rule is grandfathered: one `info:` line counts them, and
 nothing fails. One `git log` over `docs/` finds the dates; without git nothing
 is grandfathered.
 
+With the ui module on, `lint` reads the screens (`majles/uilint.py`, `DECISIONS.md`
+entry 43): inert controls, colours hard-coded outside a token file once one exists, and
+left or right in CSS and Tailwind, each with the start or end equivalent. It reads the
+files git tracks or would track, skipping dependencies, build output, tests and files over
+500 KB. A line with `majles-allow`, or below one, is skipped. These warn, and fail under
+`--strict`.
+
 The session-start hook runs `lint` too, and adds one line to its notice when it
 finds anything. Existing projects get this without changing their settings,
 because the hook already calls `majles check`.

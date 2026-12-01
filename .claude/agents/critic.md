@@ -109,9 +109,10 @@ blocking findings were resolved.
 **Product**
 - Anything that breaks a non-negotiable, or a rule in `.claude/rules/`.
 - Specs missing empty, error or loading states.
-- A screen that departs from its contract in `design/contracts/`, or keeps a
-  habit from `.claude/rules/ui-defaults.md` its contract does not justify. Add
-  what `majles lint` reports for the screens. Invented substance (a metric, a
+- A screen that departs from its contract in `design/contracts/`, keeps a
+  habit from `.claude/rules/ui-defaults.md` its contract does not justify, or
+  fails one of that rule's checks on the render, in each language. Add what
+  `majles lint` reports for the screens. Invented substance (a metric, a
   testimonial, a chart or sample data shown as real) is blocking.
 - Anything that puts friction in front of the product's core action.
 - Claims in the product's own content that overstate what it does.

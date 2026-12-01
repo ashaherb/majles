@@ -1450,14 +1450,17 @@ class UiDefaults(unittest.TestCase):
         shared = {(m, d) for m, kind, _, d in ENTRIES if kind == "shared"}
         for rel in (self.RULE, self.CONTRACTS):
             self.assertIn(("ui", rel), shared)
-        self.assertLess(len((ROOT / self.RULE).read_bytes()), 2500)
+        self.assertLess(len((ROOT / self.RULE).read_bytes()), 3000)
         self.assertIn("- `ui-defaults.md`:", text("template/CLAUDE.md"))
 
     def test_the_rule_names_each_habit_and_both_defects(self):
         rule = flat(self.RULE)
         for habit in ("icon, a title and a line of text", "charts that decorate", "nested inside panels",
                       "gradient", "glass", "pills", "same animation", "inert control",
-                      "`.claude/rules/i18n.md`", "majles-allow", "**Why:**"):
+                      "`.claude/rules/i18n.md`", "majles-allow", "**Why:**",
+                      "one side of a rounded card", "glows", "no blur", "label over every heading",
+                      "bounces", "letters join gets letter-spacing 0", "## Check these on the render",
+                      "4.5:1", "under 1.5 for a script that sets taller"):
             self.assertIn(habit, rule)
 
     def test_the_contract_template_has_the_block_and_every_section(self):

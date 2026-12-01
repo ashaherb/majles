@@ -80,6 +80,57 @@ class Lines(unittest.TestCase):
                      "clipPath={`url(#face-${id})`}"):
             self.assertEqual(self.hits(line, ".html", colours=True), [], line)
 
+    # DECISIONS.md entry 44: three of the habits in ui-defaults.md, checked in source.
+
+    def test_a_side_bar_counts_only_on_a_rounded_element(self):
+        for lines in (['<div className="rounded-xl border-l-4 border-indigo-500 p-4">'],
+                      ['<div class="rounded-lg border-s-[6px]">'],
+                      [".card {", "  border-radius: 12px;", "  border-left: 4px solid var(--accent);", "}"],
+                      ["const card = { borderRadius: 8, borderInlineStartWidth: '3px' };"],
+                      ['<div style="border-left: 5px solid red; border-radius: 6px">']):
+            self.assertTrue(uilint.side_stripes(lines), lines)
+        block = [".card {", "  border-radius: 12px;", "  border-left: 4px solid;", "}"]
+        self.assertEqual(uilint.side_stripes(block), {3})
+        for lines in (["blockquote { border-left: 4px solid #ccc; }"],        # not rounded
+                      ['<div className="rounded border-l-2">'],               # 2px is a rule, not a bar
+                      ['<div className="rounded-none border-l-4">'],
+                      [".a { border-radius: 0; border-left: 4px solid; }"],
+                      [".a { border-radius: 8px; }", ".b { border-left: 4px solid; }"]):  # two elements
+            self.assertEqual(uilint.side_stripes(lines), set(), lines)
+
+    def test_glows(self):
+        for line in ("box-shadow: 0 0 24px rgba(168, 85, 247, .6);", "box-shadow: 0 0 1rem #22d3ee;",
+                     "box-shadow: 0 1px 2px #0002, 0 0 40px var(--glow);",
+                     "style={{ boxShadow: '0 0 30px hsl(280 90% 60%)' }}",
+                     '<div className="shadow-lg shadow-purple-500/50">', '<div class="shadow-[0_0_30px_#a855f7]">',
+                     "background: radial-gradient(circle at top, #7c3aed55, transparent 60%);"):
+            found = [f for f in self.hits(line, ".tsx") if "glow" in f]
+            self.assertEqual(len(found), 1, (line, found))
+            self.assertIn("ui-defaults.md", found[0])
+        for line in ("box-shadow: 0 0 0 3px var(--focus);",      # a focus ring: no blur
+                     "box-shadow: 0 0 12px rgba(0, 0, 0, .15);",  # a neutral soft shadow
+                     "box-shadow: 0 4px 12px #7c3aed55;",         # offset, so a shadow, not a glow
+                     "box-shadow: inset 0 0 20px #7c3aed;", "box-shadow: 0 0 20px var(--shadow);",
+                     '<div className="shadow-lg shadow-black/20">', "background: linear-gradient(#fff, #eee);"):
+            self.assertEqual([f for f in self.hits(line, ".tsx") if "glow" in f], [], line)
+
+    def test_tight_letter_spacing_and_any_below_zero_with_i18n(self):
+        tight = ("letter-spacing: -0.05em;", "letter-spacing:-.06em", "letter-spacing: -2px;",
+                 "style={{ letterSpacing: -1 }}", '<h1 class="tracking-tighter">', '<h1 class="tracking-[-0.08em]">')
+        for line in tight:
+            for direction in (False, True):
+                found = uilint.check_line(line, ".tsx", False, direction)
+                self.assertEqual(len(found), 1, (line, direction, found))
+            self.assertIn("too tight", uilint.check_line(line, ".tsx", False, False)[0])
+            self.assertIn("breaks the joins of Arabic", uilint.check_line(line, ".tsx", False, True)[0])
+        for line in ("letter-spacing: -0.02em;", '<h1 class="tracking-tight">', "letter-spacing: -.5px"):
+            self.assertEqual(uilint.check_line(line, ".tsx", False, False), [], line)
+            self.assertEqual(len(uilint.check_line(line, ".tsx", False, True)), 1, line)
+        for line in ("letter-spacing: 0;", "letter-spacing: .08em;", '<p class="tracking-wide">',
+                     "letter-spacing: var(--track);"):
+            for direction in (False, True):
+                self.assertEqual(uilint.check_line(line, ".css", False, direction), [], line)
+
 
 class Project(unittest.TestCase):
     """lint_ui over a project, and through `majles lint`."""
@@ -108,6 +159,14 @@ class Project(unittest.TestCase):
         self.assertEqual(len(out), 3, out)
         self.assertTrue(out[0].startswith("src/App.tsx:2: a link that goes nowhere"), out)
         self.assertTrue(all(o.startswith("src/app.css:1: ") for o in out[1:]), out)
+
+    def test_a_side_bar_is_reported_at_its_border_line_and_can_be_allowed(self):
+        self.write("src/card.css", ".card {\n  border-radius: 12px;\n  border-inline-start: 4px solid;\n}\n"
+                                   ".quote {\n  border-radius: 4px;\n  /* majles-allow: a pull quote */\n"
+                                   "  border-inline-start: 4px solid;\n}\n")
+        out = self.lint()
+        self.assertEqual(len(out), 1, out)
+        self.assertTrue(out[0].startswith("src/card.css:3: a coloured bar down one side"), out)
 
     def test_colours_wait_for_a_token_file(self):
         self.write("src/app.css", "h1 { color: #222; }\n")

@@ -13,6 +13,12 @@ the bold first sentence of each entry since your project's version, and lists ev
   on dead links and buttons, colours outside the token file, and, with i18n on, left or right
   in CSS and Tailwind.
   Your step: add `ui-defaults.md` to the rules list in `CLAUDE.md`.
+- **`ui-defaults.md` names six more habits and a list to check on the render.** A bar down
+  one side of a rounded card, glows, hard offset shadows, a label over every heading,
+  bouncing easing, and letter-spacing away from zero (0 for Arabic). The render list covers
+  what no source check sees: hero numbers, busy backgrounds, fake live dots, flat type,
+  contrast. `majles lint` now also warns on the side bar, on glows and on tight
+  letter-spacing; with i18n on, on any letter-spacing below zero.
 
 ## 0.3.0: other tools, a v0 first, auto-update, and shorter documents, 1 December 2026
 

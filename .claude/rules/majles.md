@@ -20,7 +20,8 @@ listed in `.majles.json` belongs to the project.
 ## Diverging on purpose is allowed, and recorded
 
 If this project needs its own version of a shared file (for example, a renamed
-editor agent), run `majles detach <path>`. Sync then skips that file for good.
+editor agent), run `majles detach <path>`. Sync then skips that file for good. The same
+keeps a shared file the project deleted on purpose gone.
 
 ## Sync only when the developer asks
 

@@ -559,7 +559,7 @@ def plan(source, project, lock, ref, take=()):
             if was is None or dest in take:
                 actions.append(("add", dest, new, None))
             else:
-                conflicts.append((dest, "deleted in this project"))
+                conflicts.append((dest, cli.DELETED_HERE))
             continue
         data = p.read_bytes()
         current = cli.digest(data)

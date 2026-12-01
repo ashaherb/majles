@@ -921,6 +921,18 @@ Choice. The answer lives in `.majles.json`. On: upgrade with uv or pipx, run the
 
 **Consequence:** the session hook's limit rises to 60 seconds. Other tools get the notices, not the reminder.
 
+## 40. A shared file deleted on purpose stays gone with detach; plan/README.md stays shared
+
+> **TLDR.** `majles detach` already worked on a deleted file; sync now says so in the conflict line, instead of advice about keeping a version that is not there (#3).
+> **Your call:** nothing.
+> **Next:** nothing.
+
+Problem. Deleting `plan/README.md` meant a conflict on every sync, with advice to keep the project's version.
+
+Choice. The message only. A deleted shared or generated file gets its own line: keep it gone with `majles detach <path>`, or bring it back with `--take <path>`. Rejected: making `plan/README.md` a once file. A file that moves from shared to once leaves the lock's shared list, so sync would remove it from every project that kept it unedited.
+
+**Consequence:** detaching is the one way to drop any shared file, with no list of optional ones.
+
 ## 41. A workspace is a second kind of project, from the same template file
 
 > **TLDR.** `majles new --workspace` records `kind: workspace`; its `CLAUDE.md` has workstreams, a decision log in `plan/DECISIONS.md` and built parts in place of the MVP and phases.

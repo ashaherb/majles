@@ -11,6 +11,8 @@ the bold first sentence of each entry since your project's version, and lists ev
   workstreams table (cadence and folder each), a decision log in `plan/DECISIONS.md` and
   slices only for the built parts; setup makes one board epic per workstream, and
   `tools/render_decisions.py` publishes the log. Sync leaves your project's kind as it is.
+- **Sync tells you how to keep a shared file you deleted gone.** Its conflict line names
+  `majles detach <path>`, which then skips the file for good, and `--take <path>` to bring it back.
 - **Setup's summary shows assumptions in plain words, without numbers.** A number is given
   only when the assumption is recorded after your yes.
 - **Codex and Gemini CLI get their own files.** With `codex` on, sync adds `.codex/agents/`

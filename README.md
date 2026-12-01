@@ -497,7 +497,8 @@ them, keeping everything else in the file, and writes it only with `--apply`.
 
 If you edited a shared file, sync calls it a conflict and leaves it alone while the rest
 updates. Take Majles's version with `--take <path>`, or keep yours for good with
-`majles detach <path>`. Each release's changes are in [CHANGELOG.md](CHANGELOG.md).
+`majles detach <path>`. A shared file you deleted on purpose, such as `plan/README.md`
+when you keep no `plan/` folder, stays gone after `majles detach <path>` too. Each release's changes are in [CHANGELOG.md](CHANGELOG.md).
 
 ### Using Majles with other tools
 

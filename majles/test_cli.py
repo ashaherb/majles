@@ -492,6 +492,31 @@ class Sync(Base):
         self.assertEqual(code, 0)
         self.assertEqual(self.read("rules/a.md"), "ours now\n")
 
+    def test_deleted_file_names_detach_to_keep_it_gone(self):
+        (self.project / "rules/a.md").unlink()
+        code, out = self.sync(apply=False)
+        self.assertEqual(code, 1)
+        self.assertIn("CONFLICT rules/a.md: deleted in this project. Keep it gone with "
+                      "`majles detach rules/a.md`, or bring it back with `--take rules/a.md`.", out)
+        self.assertNotIn("keeps this project's version", out)  # there is no version here to keep
+
+    def test_deleted_then_detached_file_stays_gone(self):  # #3: a project deletes plan/README.md
+        (self.project / "rules/a.md").unlink()
+        quiet(bp.cmd_detach, self.project, "rules/a.md")
+        self.put("rules/a.md", "rule a v2\n")
+        code, out = self.sync()
+        self.assertEqual(code, 0)
+        self.assertNotIn("CONFLICT", out)
+        self.assertFalse((self.project / "rules/a.md").exists())
+        self.assertIn("rules/a.md", self.lock()["detached"])
+        self.assertNotIn("rules/a.md", self.lock()["files"])
+
+    def test_deleted_file_can_be_brought_back_with_take(self):
+        (self.project / "rules/a.md").unlink()
+        code, _ = self.sync(take=("rules/a.md",))
+        self.assertEqual(code, 0)
+        self.assertTrue((self.project / "rules/a.md").exists())
+
 
 class LockSafety(Base):
     """A lock is a file in the project's repo, so a pull request can change it. Sync must

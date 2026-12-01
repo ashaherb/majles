@@ -920,3 +920,17 @@ Problem. A new release reached a project only after the developer upgraded by ha
 Choice. The answer lives in `.majles.json`. On: upgrade with uv or pipx, run the new binary's `sync --apply`, write `.majles/restart-needed.json`; a `UserPromptSubmit` hook then ends each reply with a restart line. Off: a notice with the command. PyPI is asked at most every 6 hours; offline is silent. Rejected: syncing with the old in-memory code.
 
 **Consequence:** the session hook's limit rises to 60 seconds. Other tools get the notices, not the reminder.
+
+## 40. A workspace is a second kind of project, from the same template file
+
+> **TLDR.** `majles new --workspace` records `kind: workspace`; its `CLAUDE.md` has workstreams, a decision log in `plans/DECISIONS.md` and built parts in place of the MVP and phases.
+> **Your call:** nothing.
+> **Next:** one real setup of a workspace, to see the interview hold at four questions.
+
+Problem. A repo that runs ongoing work had to rewrite the MVP section by hand (issue #6).
+
+Choice. One `template/CLAUDE.md` with `PRODUCT` and `WORKSPACE` marker blocks, and a short workspace section in `SETUP.md`; `new` and `adopt` keep the project's kind and drop the markers. Rejected: a second `CLAUDE.workspace.md`, which would copy "How we work" and the setup block, drift from them, and need a second manifest entry for one destination.
+
+**Consequence:** the same agents and rules; sync never changes the kind. A lock without one is a product.
+
+**Still open:** `tools/render_decisions.py` does not render `plans/DECISIONS.md`.

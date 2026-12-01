@@ -21,6 +21,11 @@ up yet. Before any other work, follow `SETUP.md` in this project. In short:
 4. Create the repo, unless the project was adopted and has one.
 5. Publish the decision log.
 6. Delete this section, the template line in `README.md`, and `SETUP.md`.
+<!-- WORKSPACE -->
+
+This project is a workspace: the interview and the board follow "A workspace
+instead of a product" in `SETUP.md`.
+<!-- /WORKSPACE -->
 <!-- /SETUP -->
 
 # {{PROJECT_NAME}}
@@ -47,6 +52,7 @@ Each line is marked as the developer's words, with its entry in
 `docs/direction.md`, or as drafted. A drafted line never becomes a gate without
 the developer's yes (`.claude/rules/asking.md`).
 
+<!-- PRODUCT -->
 ## The MVP
 
 **The core loop.** {{CORE_LOOP}}
@@ -67,8 +73,43 @@ the developer's yes (`.claude/rules/asking.md`).
 
 **The one number.** {{SUCCESS_METRIC}}
 
+<!-- /PRODUCT -->
+<!-- WORKSPACE -->
+## The workstreams
+
+This workspace runs ongoing work, not one product. Each workstream is a standing
+epic on the board, with its recurring work as tasks. Only the ones under "Built
+parts" are built as slices. For the agents: this section stands where a
+product's "The MVP" does, and "Built parts" where its "Phases" do.
+
+| Workstream | What it is | Cadence | Where its files live |
+|---|---|---|---|
+{{WORKSTREAMS}}
+
+**Constraints.** {{CONSTRAINTS}}
+
+**Pace.** {{PACE}} It applies to the built parts only.
+
+**The developer's design.** {{DEVELOPER_DESIGN}}
+
+**Languages.** {{LANGUAGES}}
+
+**The one number.** {{SUCCESS_METRIC}}
+
+## The decision log
+
+Decisions about running this workspace (a workstream, its cadence, what goes in
+a release, the brand) go in `plans/DECISIONS.md`: numbered, newest last, each
+opening with the TLDR block (`.claude/rules/writing.md`), and committed with the
+work they explain. An entry is superseded by a new one, never rewritten. This
+log is a fifth place beside the four in `.claude/rules/decisions.md`, not an
+orientation document. A built part's architecture still goes in `docs/adr/`,
+and what its users get in `docs/specs/`.
+
+<!-- /WORKSPACE -->
 ## Current phase
 
+<!-- PRODUCT -->
 **Phase 0, the foundation.** The team is configured: agents, a research
 protocol and working rules. Nothing has been researched yet, there are no ADRs,
 and there is no phase plan.
@@ -78,6 +119,17 @@ and there is no phase plan.
 **Next:** the architect's foundation pass. Start it with "run the architect on
 the Phase 0 brief in CLAUDE.md".
 
+<!-- /PRODUCT -->
+<!-- WORKSPACE -->
+**Set up.** The team is configured, and each workstream is an epic on the
+board. Nothing is built yet.
+
+**Try it:** nothing runs yet; each built part's v0 is its first step.
+
+**Next:** the work of the workstream that is due soonest. A built part starts
+with "run the architect on Built parts in CLAUDE.md".
+
+<!-- /WORKSPACE -->
 This section is the project's status: the phase, what exists, **Try it:**
 (where to open the current version, and what it should show), and one
 **Next:** line, which points at the current slice once there are slices. Change
@@ -85,6 +137,7 @@ This section is the project's status: the phase, what exists, **Try it:**
 only what is next; finished work is in git. This file goes with every call of
 every agent, so it stays under 16 KB (`.claude/rules/tokens.md`).
 
+<!-- PRODUCT -->
 ## Phases
 
 Phase 0 is the foundation. Every phase after it is one slice of the product
@@ -212,6 +265,43 @@ runs and the developer has a two-line try-it: "open X, you should see Y".
 When Phase 0 closes, delete this Phase 0 brief section, set **Try it:** to
 v0's address, and rewrite **Next:** to point at slice 1.
 
+<!-- /PRODUCT -->
+<!-- WORKSPACE -->
+## Built parts
+
+Only these workstreams ship something built: {{BUILT_WORKSTREAMS}}. With none,
+this section stays as it is and the architect has nothing to plan.
+
+**Their foundation.** Before a built part's first slice, the architect decides
+only what that part needs and is expensive to reverse: its deployment model
+first, then its stack and core data model, at the pace above, each ADR with the
+developer's yes (`.claude/rules/agents.md`). It ends with a running v0.
+
+**Their plan.** The architect drafts it here and the developer approves it.
+Each built part gets one `v0:` line, then one short block per slice:
+
+```markdown
+### <workstream>
+
+v0: the one screen it shows, the one command that starts it, and where it runs.
+
+#### Slice N. <name>
+
+What a user can do at the end of it.
+
+Exit test: one observable check.
+
+Must not break: (slice 1) the one behaviour, in the user's words.
+
+Ships when: where the developer tries it at the end (an address, a store
+build, or their own network for a local-only part).
+
+Needs: the decisions and the research it depends on.
+```
+
+Not drafted yet.
+
+<!-- /WORKSPACE -->
 ---
 
 # How we work

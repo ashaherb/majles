@@ -860,6 +860,69 @@ def board_works(test):
     test.addCleanup(patch.stop)
 
 
+class Workspace(Base):
+    # Issue #6: a repo that runs ongoing workstreams, not one product (DECISIONS.md, entry 40).
+    CLAUDE = ("# {{PROJECT_NAME}}\n\n<!-- PRODUCT -->\n## The MVP\n\n<!-- /PRODUCT -->\n"
+              "<!-- WORKSPACE -->\n## The workstreams\n\n<!-- /WORKSPACE -->\n## Current phase\n")
+
+    def setUp(self):
+        super().setUp()
+        self.put("CLAUDE.md", self.CLAUDE)
+        self.workspace = pathlib.Path(self.tmp.name) / "ws"
+        quiet(bp.cmd_new, self.bp, str(self.workspace), None, None, "workspace")
+
+    def test_new_records_the_kind_and_keeps_only_that_kinds_blocks(self):
+        lock = json.loads((self.workspace / bp.LOCK).read_text())
+        self.assertEqual(lock["kind"], "workspace")
+        self.assertEqual((self.workspace / "CLAUDE.md").read_text(),
+                         "# {{PROJECT_NAME}}\n\n## The workstreams\n\n## Current phase\n")
+        product = pathlib.Path(self.tmp.name) / "prod"
+        quiet(bp.cmd_new, self.bp, str(product))
+        self.assertEqual(json.loads((product / bp.LOCK).read_text())["kind"], "product")
+        self.assertEqual((product / "CLAUDE.md").read_text(),
+                         "# {{PROJECT_NAME}}\n\n## The MVP\n\n## Current phase\n")
+
+    def test_sync_keeps_a_workspace_a_workspace(self):
+        self.project = self.workspace
+        self.put("rules/a.md", "rule a v2\n")
+        self.assertEqual(self.sync()[0], 0)
+        self.assertEqual(self.lock()["kind"], "workspace")
+        self.assertIn("## The workstreams", self.read("CLAUDE.md"))
+        # A once file the lock lost comes back from sync as the workspace's version.
+        lock = self.lock()
+        lock["once"].remove("CLAUDE.md")
+        (self.project / bp.LOCK).write_text(json.dumps(lock))
+        (self.project / "CLAUDE.md").unlink()
+        self.sync()
+        self.assertNotIn("The MVP", self.read("CLAUDE.md"))
+        self.assertEqual(self.lock()["kind"], "workspace")
+
+    def test_an_unknown_kind_is_refused(self):
+        lock = json.loads((self.workspace / bp.LOCK).read_text())
+        lock["kind"] = "game"
+        (self.workspace / bp.LOCK).write_text(json.dumps(lock))
+        with self.assertRaises(bp.MajlesError):
+            bp.cmd_sync(self.bp, self.workspace, False, False, [])
+        with self.assertRaises(bp.MajlesError):
+            bp.cmd_new(self.bp, str(pathlib.Path(self.tmp.name) / "g"), None, None, "game")
+
+    def test_adopt_as_a_workspace(self):
+        p = pathlib.Path(self.tmp.name) / "existing"
+        (p / "plans").mkdir(parents=True)
+        (p / "CLAUDE.md").write_text("# Ours\n")
+        quiet(bp.cmd_adopt, self.bp, p, ["core"], True, False, "workspace")
+        self.assertEqual(json.loads((p / bp.LOCK).read_text())["kind"], "workspace")
+        beside = (p / bp.CLAUDE_BESIDE).read_text()
+        self.assertIn("## The workstreams", beside)
+        self.assertNotIn("<!--", beside)
+
+    def test_the_flag_reaches_new_and_adopt(self):
+        args = bp.build_parser().parse_args(["new", "x", "--workspace"])
+        self.assertTrue(args.workspace)
+        self.assertFalse(bp.build_parser().parse_args(["adopt"]).workspace)
+        self.assertTrue(bp.build_parser().parse_args(["adopt", "--workspace"]).workspace)
+
+
 class Check(Base):
     def setUp(self):
         super().setUp()

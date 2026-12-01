@@ -968,3 +968,16 @@ Problem. Generated screens looked generated: the same cards, charts and gradient
 Choice. Ideas from [uizze](https://github.com/uizze/uizze), rewritten in our words; no text or code copied. The direction check is our own, since uizze says nothing on right to left. Rejected: its paid screen library and its keyword dashboard check.
 
 **Consequence:** the checks are regexes, so `majles-allow` on a line, or the line above, silences one. Left and right are checked only with the i18n module on, where `i18n.md` asks for start and end.
+
+## 44. The defaults list grows, with Arabic in mind, and lint reads three more of them
+
+> **TLDR.** `ui-defaults.md` names six more habits and a short list to check on the render; `majles lint` warns on a side bar on a rounded card, on glows, and on tight letter-spacing.
+> **Your call:** nothing.
+> **Next:** run the lint on a real project's screens and count the false alarms.
+
+Problem. Entry 43's seven habits left out several tells that make a screen look generated, and the usual advice on type is written for Latin script. Followed in Arabic, it pulls letters apart at the joins and sets lines too tight.
+
+Choice. Six habits join the list, and the ones that need a render go in their own list for the designer and the critic. Three are checked in source, where a pattern is narrow enough to be wrong rarely: a side bar only on a rounded element, a glow only with no offset and a colour that is not black or grey, and letter-spacing only past -0.04em. With the i18n module on, any letter-spacing below zero is flagged, since Arabic needs 0. Rejected: a list of fonts to avoid (the product's brand owns its fonts), and checks on English marketing words (no Arabic equal).
+
+**Consequence:** each check is a regex, so `majles-allow` silences one line. The rule is under 3 KB, and its test holds it there.
+

@@ -1,13 +1,16 @@
 """The screen checks `majles lint` runs with the ui module on: `lint_ui(project, modules)`.
 
 Where to start: `lint_ui`, then `check_line`. Each check finds one thing
-`.claude/rules/ui-defaults.md` calls a defect (DECISIONS.md, entry 43):
+`.claude/rules/ui-defaults.md` names (DECISIONS.md, entries 43 and 44):
 
 - an inert control: a link to "#", an empty click handler, a "coming soon" button or link;
 - a colour hard-coded outside the token files, once the project has a token file
   (`is_token_file`);
 - left or right in layout, in CSS and in Tailwind classes, with the start or end
-  equivalent to use instead; only with the i18n module on, whose rule asks for start and end.
+  equivalent to use instead; only with the i18n module on, whose rule asks for start and end;
+- three of its habits: a side bar on a rounded card (`side_stripes`, which also reads
+  {...} blocks), a glow, and letter-spacing pulled tight (`habits`). With the i18n module
+  on, any letter-spacing below zero counts, since it breaks Arabic joins.
 
 A line is skipped when it, or the line above, holds `majles-allow` (a comment saying
 why), for a drawing that must not mirror (`.claude/rules/i18n.md`).
@@ -64,6 +67,33 @@ DIRECTION = (  # (pattern, the file kinds it applies to, the replacement for wha
      lambda m: "text-start" if m[1] == "left" else "text-end"),
 )
 
+# A side bar on a rounded card: a border of 3px or more on one side, and a corner radius,
+# on one line or in one {...} block.
+SIDE_CSS = re.compile(r"border-?(?:left|right|inline-?start|inline-?end)(?:-?width)?\s*:\s*[\"']?"
+                      r"(\d+(?:\.\d+)?)px", re.I)
+SIDE_TW = re.compile(r"(?<![\w-])border-[lrse]-(?:(\d+)|\[(\d+(?:\.\d+)?)px\])(?![\w-])")
+RADIUS = re.compile(r"border-?radius\s*:(?!\s*[\"']?0(?:px)?(?:[\s;,\"'}]|$))|(?<![\w-])rounded(?!-none)"
+                    r"(?:-[\w\[\].]+)?(?![\w-])", re.I)
+BLOCK = re.compile(r"\{[^{}]*\}")
+STRIPE = "a coloured bar down one side of a rounded card"
+
+# A glow: a shadow with no offset, a blur of 8px or more and a colour that is not black or grey;
+# a coloured Tailwind shadow; or a radial gradient fading to transparent.
+SHADOW = re.compile(r"box-?shadow\s*:\s*([^;}\n]+)", re.I)
+GLOW_LAYER = re.compile(r"^0(?:px)?\s+0(?:px)?\s+(\d*\.?\d+)(px|rem|em)\s+(.+)$")
+NEUTRAL = re.compile(r"^(?:#0{3,8}|black|transparent|currentcolor|rgba?\(\s*0[\s,]+0[\s,]+0\b"
+                     r"|hsla?\(\s*0(?:deg)?[\s,]+0%[\s,]+\d+%|var\((?![^)]*(?:glow|accent|brand|primary)))", re.I)
+HUES = ("red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia"
+        "|pink|rose")
+GLOW_TW = re.compile(rf"(?<![\w-])(?:shadow-(?:{HUES})-\d{{2,3}}(?:/\d+)?|(?:drop-)?shadow-\[0_0_[^\]]+\])"
+                     r"(?![\w-])")
+HALO = re.compile(r"radial-gradient\([^;]*?(?:transparent|,\s*#[0-9a-fA-F]{6}00\b|0\)\s*\d*%?\s*\))")
+
+# Letter-spacing below zero: tight in Latin past -0.04em (or -1px); any at all breaks joined
+# scripts such as Arabic, so with the i18n module on, any is too much.
+SPACING = re.compile(r"letter-?spacing\s*:\s*[\"']?(-\s*\d*\.?\d+)\s*(em|rem|px)?", re.I)
+TRACKING = re.compile(r"(?<![\w-])tracking-(tighter|tight|\[(-\d*\.?\d+)(em|rem|px)\])(?![\w-])")
+
 
 def lint_ui(project, modules):
     """Warnings, one string each, for the screens of a project with the ui module on."""
@@ -83,11 +113,68 @@ def lint_ui(project, modules):
         except OSError:
             continue
         colours = tokens and not is_token_file(rel)
+        stripes = side_stripes(lines)
         for n, line in enumerate(lines, 1):
             if ALLOW in line or (n > 1 and ALLOW in lines[n - 2]):
                 continue
-            out += [f"{rel}:{n}: {m}" for m in check_line(line, ext(rel), colours, direction)]
+            found = check_line(line, ext(rel), colours, direction)
+            if n in stripes:
+                found.insert(0, f"{STRIPE}: drop it unless the screen's contract asks for it ({RULE})")
+            out += [f"{rel}:{n}: {m}" for m in found]
     return out
+
+
+def side_stripes(lines):
+    """The line numbers where a side bar of 3px or more sits on a rounded element: in one
+    line's classes or style, or in one {...} block of CSS or a style object."""
+    def wide(match):
+        return float(next(g for g in match.groups() if g)) >= 3
+
+    def bar(text):
+        return next((m for m in [*SIDE_CSS.finditer(text), *SIDE_TW.finditer(text)] if wide(m)), None)
+
+    found = {n for n, line in enumerate(lines, 1) if bar(line) and RADIUS.search(line)}
+    text = "\n".join(lines)
+    for block in BLOCK.finditer(text):
+        m = bar(block.group(0))
+        if m and RADIUS.search(block.group(0)):
+            found.add(text.count("\n", 0, block.start() + m.start()) + 1)
+    return found
+
+
+def habits(line, direction):
+    """Glows and tight letter-spacing on one line, as messages."""
+    out = []
+    for m in SHADOW.finditer(line):
+        for layer in (part.strip().strip("\"'` ").strip() for part in re.split(r",(?![^(]*\))", m[1])):
+            g = GLOW_LAYER.match(layer)
+            if g and "inset" not in layer and float(g[1]) * (1 if g[2] == "px" else 16) >= 8 \
+                    and not NEUTRAL.match(g[3].strip()):
+                out.append(f"box-shadow: {layer} is a glow")
+    out += [f"{m.group(0)} is a glow" for m in GLOW_TW.finditer(line)]
+    if HALO.search(line):
+        out.append("a radial gradient fading to transparent is a glow")
+    out = [f"{o}: drop it unless the screen's contract asks for it ({RULE})" for o in out]
+    for m in SPACING.finditer(line):
+        out += tight(m.group(0).strip(), float(m[1].replace(" ", "")), (m[2] or "px").lower(), direction)
+    for m in TRACKING.finditer(line):
+        value, unit = {"tighter": (-0.05, "em"), "tight": (-0.025, "em")}.get(m[1], (None, None))
+        if value is None:
+            value, unit = float(m[2]), m[3]
+        out += tight(m.group(0), value, unit, direction)
+    return out
+
+
+def tight(what, value, unit, direction):
+    """A message when letter-spacing is too tight: any below zero with the i18n module on."""
+    if value >= 0:
+        return []
+    if direction:
+        return [f"{what} is negative letter-spacing, which breaks the joins of Arabic and other "
+                f"joined scripts: use 0 ({RULE})"]
+    if (unit == "px" and value <= -1) or (unit != "px" and value <= -0.04):
+        return [f"{what} pulls the letters too tight: keep letter-spacing near zero ({RULE})"]
+    return []
 
 
 def check_line(line, kind, colours, direction=True):
@@ -95,6 +182,7 @@ def check_line(line, kind, colours, direction=True):
     whether a hard-coded colour counts here (the project has tokens, and this is no token file);
     `direction` whether left and right do (the i18n module is on)."""
     out = [f"{what}: build it or leave it out ({RULE})" for pattern, what in INERT if pattern.search(line)]
+    out += habits(line, direction)
     if colours:
         out += [f"{m.group(0).strip()}{'...)' if m.group(0).endswith('(') else ''} is a hard-coded colour: "
                 "use a design token (design/README.md)" for m in COLOUR.finditer(line)]

@@ -414,7 +414,7 @@ class SetupGuide(unittest.TestCase):
         beads = self.section("4b. The work queue (beads module, on by default)")
         for line in ("majles board", "**If anything is missing, stop.**",
                      "**install it now, or continue without the board for now?**",
-                     "brew install node", bp.NODE_DOWNLOAD,
+                     "brew install node", core.NODE_DOWNLOAD,
                      "majles board --off", "once a week, not every session"):
             self.assertIn(line, beads)
         self.assertNotIn("skip it, say so", beads)
@@ -425,8 +425,8 @@ class SetupGuide(unittest.TestCase):
         beads = self.section("4b. The work queue (beads module, on by default)")
         for line in bp.QUEUE_SETUP:
             self.assertIn(line, beads)
-        self.assertIn(f"pinned to version {bp.BD_VERSION}", beads)
-        self.assertIn(f"Never install {bp.BD_BAD_VERSION}", " ".join(beads.split()))
+        self.assertIn(f"pinned to version {core.BD_VERSION}", beads)
+        self.assertIn(f"Never install {core.BD_BAD_VERSION}", " ".join(beads.split()))
 
     def test_the_decision_log_falls_back_to_files_without_artifacts(self):
         # Issue #24: setup assumed every session can publish Artifacts.

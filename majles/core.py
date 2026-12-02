@@ -4,8 +4,9 @@ Where to start: `default_source`, which finds the template (a git checkout of Ma
 at a commit, or the template packaged with an installed Majles), then `load_lock` and
 `inside`, which read a project's lock and check every path in it before anything is
 touched. `cli.py` is the command line on top of this; the feature modules (`autoupdate`,
-`donecheck`, `secondopinion`, `tools`, `usage`, `whatsnew`) import from here, never from
-`cli`, so no module imports the command line back.
+`doctor`, `donecheck`, `secondopinion`, `tools`, `usage`, `whatsnew`) import from here, never
+from `cli`, so no module imports the command line back. A name both `cli` and a feature
+module use, such as `recorded`, `shown` or the board's versions, lives here for that reason.
 
 Invariants, each guarded by a test:
 - This module imports nothing from the package but `__version__`, and no module but
@@ -365,6 +366,67 @@ def write(project, dest, data):
         p.chmod(0o755)  # git silently skips a hook that is not executable
 
 
+def enclosing_project(path):
+    """The nearest folder above `path` that is a Majles project (it has a lock file), or None."""
+    for folder in path.parents:
+        if has_lock(folder):
+            return folder
+    return None
+
+
+def shown(path):
+    """A path as a person reads it: under the home folder it starts with ~, so a printed
+    path never spells out the user's name (and recordings of the tool stay neutral)."""
+    path = pathlib.Path(path)
+    try:
+        return "~/" + path.resolve().relative_to(pathlib.Path.home().resolve()).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def lint_main_guard(project):
+    """The main-branch guard is a local hook; it does nothing until the clone points git at it."""
+    if not (project / ".githooks" / "pre-push").exists() or not (project / ".git").exists():
+        return []
+    r = subprocess.run(["git", "-C", str(project), "config", "core.hooksPath"], capture_output=True)
+    configured = r.stdout.decode().strip()
+    if configured and (project / configured).resolve() == (project / ".githooks").resolve():
+        return []  # relative, or this clone's own .githooks by absolute path
+    return [".githooks/pre-push is off in this clone, so nothing stops a push to main. "
+            "Run: git config core.hooksPath .githooks (.claude/rules/git.md)"]
+
+
+# ---------------------------------------------------------------- the ref the lock records
+
+# The refs a lock may record (DECISIONS.md, entry 25). A commit is what `head` wrote: a hex
+# object id. A version is a release number. Nothing else reaches git, and nothing that
+# starts with "-", so a tampered lock cannot pass git an option. Both patterns are linear
+# (no nested quantifiers), and the length is capped before matching, so a long value in a
+# tampered lock cannot hang the session-start hook.
+REF_MAX = 64
+COMMIT_REF = re.compile(r"[0-9a-f]{7,64}")
+VERSION_REF = re.compile(r"[0-9][0-9A-Za-z.+!-]{0,63}")
+
+
+def recorded(lock):
+    """(kind, ref) of what the project last synced to: a version, or a commit. A ref of any
+    other shape is refused here, before it can reach git (DECISIONS.md, entry 25)."""
+    if "version" in lock:
+        kind, ref, shape = "version", lock["version"], VERSION_REF
+    else:
+        kind, ref, shape = "commit", lock.get("commit"), COMMIT_REF
+    if ref is not None and not (isinstance(ref, str) and len(ref) <= REF_MAX and shape.fullmatch(ref)):
+        raise MajlesError(f"{LOCK} records {kind} {ref!r}, which is not a valid Majles {kind} "
+                          f"(expected {'a hex commit id' if kind == 'commit' else 'a release number'}). "
+                          "Nothing was changed. Check the lock in git history and restore it.")
+    return kind, ref
+
+
+def recorded_label(lock):
+    kind, ref = recorded(lock)
+    return (ref or "?")[:7] if kind == "commit" else ref
+
+
 # ---------------------------------------------------------------- the hooks in .claude/settings.json
 
 
@@ -431,3 +493,51 @@ def install_kind(path):
     if "/pipx/" in real:
         return "pipx"
     return None
+
+
+def tool_output(*cmd):
+    """The first line a tool prints, or None if it cannot be run. Never raises."""
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    lines = (r.stdout or r.stderr).strip().splitlines()
+    return lines[0].strip() if r.returncode == 0 and lines else None
+
+
+# ---------------------------------------------------------------- the board's parts
+#
+# The versions `majles board` and `majles doctor` check bd and Node against, and the lines
+# that install each part (the board itself is in cli.py, DECISIONS.md, entry 12).
+
+BD_VERSION = "1.3.4"  # the tested release SETUP.md pins; never 1.2.1
+BD_BAD_VERSION = "1.2.1"  # published by accident; it migrates the database so other versions refuse it
+BD_BAD_NOTE = (f"{BD_BAD_VERSION}, a release published by accident that breaks the queue for "
+               "other versions: uninstall it")
+NODE_MAJOR = 22  # beads-ui, and bd from npm, need Node 22 or later
+NODE_DOWNLOAD = "https://nodejs.org/en/download"  # the official page; nothing is piped into a shell
+
+
+def node_major(text):
+    m = re.match(r"v?(\d+)\.", text or "")
+    return int(m.group(1)) if m else None
+
+
+def install_lines(part, system):
+    """The commands that install one part of the board, on macOS or Linux."""
+    mac = system == "Darwin"
+    if part == "bd":
+        npm = f"npm i -g @beads/bd@{BD_VERSION}"
+        binary = (f"or the release binary, checked against its checksums.txt: "
+                  f"https://github.com/gastownhall/beads/releases/tag/v{BD_VERSION}")
+        if mac:
+            return ["brew install beads", f"or, with Node {NODE_MAJOR} or later: {npm}", binary]
+        return [f"{npm}   (needs Node {NODE_MAJOR} or later)", "or, with Homebrew: brew install beads", binary]
+    if part == "node":
+        download = f"or the official download: {NODE_DOWNLOAD}"
+        if mac:
+            return ["brew install node", download]
+        return [f"your distribution's package manager, if its Node is {NODE_MAJOR} or later "
+                "(check with: node --version)", download]
+    return ["npm i -g beads-ui",
+            "on a permission error, never sudo: npm i -g --prefix ~/.local beads-ui"]

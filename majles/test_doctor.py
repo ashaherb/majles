@@ -15,8 +15,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-from majles import cli as bp  # noqa: E402
-from majles import core  # noqa: E402
+from majles import cli, core, doctor  # noqa: E402
 from majles.test_cli import Base, quiet  # noqa: E402
 
 HOME, WORK = "octo-home", "octo-work"  # two made-up GitHub accounts
@@ -53,8 +52,8 @@ class Stubs:
         path.chmod(0o755)
         return path
 
-    def majles(self, version=bp.__version__, lacking=(), folder=None):
-        listing = "".join(f"  {name}    what it does\n" for name in sorted(bp.command_names() - set(lacking)))
+    def majles(self, version=cli.__version__, lacking=(), folder=None):
+        listing = "".join(f"  {name}    what it does\n" for name in sorted(cli.command_names() - set(lacking)))
         return self.stub("majles", f'[ "$1" = --version ] && {{ echo "majles {version}"; exit 0; }}\n'
                                    f"printf '%s' 'usage: majles <command>\n\ncommands:\n{listing}'", folder)
 
@@ -96,7 +95,8 @@ class Doctor(Stubs, Base):
         self.stubs()
 
     def doctor(self, project=None, python=(3, 12, 1)):
-        return quiet(bp.cmd_doctor, self.bp, project or self.project, "Darwin", self.elsewhere, python)
+        return quiet(doctor.cmd_doctor, self.bp, project or self.project, cli.command_names(), "Darwin",
+                     self.elsewhere, python)
 
     def repo(self, remote=None, email=None, account=None):
         """Make the project a git repo, with an origin and a commit email, and a git-account.md."""
@@ -108,8 +108,8 @@ class Doctor(Stubs, Base):
         if email:
             run("config", "user.email", email)
         if account:
-            (self.project / bp.GIT_ACCOUNT).parent.mkdir(parents=True, exist_ok=True)
-            (self.project / bp.GIT_ACCOUNT).write_text(
+            (self.project / doctor.GIT_ACCOUNT).parent.mkdir(parents=True, exist_ok=True)
+            (self.project / doctor.GIT_ACCOUNT).write_text(
                 f"- The remote is `{account['remote']}`.\n"
                 f"- `git config user.email` is `{account['email']}`.\n"
                 f"- A `gh` command that writes runs as: `GH_TOKEN=$(gh auth token --user {account['gh']}) gh ...`.\n")
@@ -128,19 +128,20 @@ class Exit(Doctor):
 
     def test_everything_in_place_says_so_first(self):
         self.everything()
-        out = quiet(bp.cmd_doctor, self.bp, pathlib.Path(self.tmp.name), "Darwin", self.elsewhere, (3, 12, 1))[1]
+        out = quiet(doctor.cmd_doctor, self.bp, pathlib.Path(self.tmp.name), cli.command_names(), "Darwin",
+                    self.elsewhere, (3, 12, 1))[1]
         self.assertTrue(out.startswith("Everything majles needs is in place."), out)
         self.assertIn("Not in a Majles project", out)
         self.assertIn("Not checked: this is not a Majles project", out)
 
     def test_main_runs_it_and_help_lists_it(self):
         self.everything()
-        self.assertEqual(quiet(bp.main, ["doctor", str(self.project)])[0], 0)
-        self.assertIn("doctor", bp.build_parser().format_help())
+        self.assertEqual(quiet(cli.main, ["doctor", str(self.project)])[0], 0)
+        self.assertIn("doctor", cli.build_parser().format_help())
 
     def test_a_check_that_breaks_becomes_a_warning_and_the_rest_still_run(self):
         self.everything()
-        with mock.patch.object(bp, "doctor_claude", side_effect=RuntimeError("boom")):
+        with mock.patch.object(doctor, "doctor_claude", side_effect=RuntimeError("boom")):
             code, out = self.doctor()
         self.assertEqual(code, 0)
         self.assertIn("This check could not run: boom", out)
@@ -155,45 +156,45 @@ class Exit(Doctor):
 
 class TheTool(Machine):
     def test_python(self):
-        self.assertEqual(bp.doctor_python((3, 12, 1))[0].status, "pass")
-        old = bp.doctor_python((3, 9, 7))[0]
+        self.assertEqual(doctor.doctor_python((3, 12, 1))[0].status, "pass")
+        old = doctor.doctor_python((3, 9, 7))[0]
         self.assertEqual(old.status, "fail")
         self.assertIn("3.9.7 is too old", old.text)
 
     def test_no_majles_on_the_path_warns(self):
-        found = bp.doctor_majles(self.elsewhere)
+        found = doctor.doctor_majles(cli.command_names(), self.elsewhere)
         self.assertEqual(found[0].status, "warn")
         self.assertIn("pipx install majles", found[0].fix)
 
     def test_the_same_majles_with_every_command_passes(self):
         self.majles()
-        found = bp.doctor_majles(self.elsewhere)
+        found = doctor.doctor_majles(cli.command_names(), self.elsewhere)
         self.assertEqual([f.status for f in found], ["pass", "pass"])
 
     def test_the_running_majles_is_not_run_again(self):
         path = self.stub("majles", "exit 1")  # would not run; doctor must not need it to
-        self.assertEqual(bp.doctor_majles(path)[0].status, "pass")
+        self.assertEqual(doctor.doctor_majles(cli.command_names(), path)[0].status, "pass")
 
     def test_a_stale_build_of_the_same_version_fails_with_its_reinstall(self):
         uv_home = pathlib.Path(self.tmp.name) / "share/uv/tools/majles/bin"
         (self.bin / "majles").symlink_to(self.majles(lacking=("doctor", "board"), folder=uv_home))
-        found = bp.doctor_majles(self.elsewhere)[0]
+        found = doctor.doctor_majles(cli.command_names(), self.elsewhere)[0]
         self.assertEqual(found.status, "fail")
-        self.assertIn(f"says {bp.__version__} but lacks board, doctor", found.text)
+        self.assertIn(f"says {cli.__version__} but lacks board, doctor", found.text)
         self.assertTrue(found.fix[0].startswith("uv tool install --force --reinstall --no-cache majles"))
 
     def test_another_version_warns(self):
         self.majles(version="0.0.9", lacking=("doctor",))
-        found = bp.doctor_majles(self.elsewhere)[0]
+        found = doctor.doctor_majles(cli.command_names(), self.elsewhere)[0]
         self.assertEqual(found.status, "warn")
-        self.assertIn(f"is 0.0.9, and the one running this check is {bp.__version__}", found.text)
+        self.assertIn(f"is 0.0.9, and the one running this check is {cli.__version__}", found.text)
 
     def test_a_second_majles_on_the_path_warns(self):
         self.majles()
         other = pathlib.Path(self.tmp.name) / "bin2"
         self.majles(folder=other)
         with mock.patch.dict(os.environ, {"PATH": f"{self.bin}{os.pathsep}{other}"}):
-            found = bp.doctor_majles(self.elsewhere)[1]
+            found = doctor.doctor_majles(cli.command_names(), self.elsewhere)[1]
         self.assertEqual(found.status, "warn")
         self.assertIn("2 different majles commands", found.text)
 
@@ -202,7 +203,7 @@ class TheTool(Machine):
         (self.bin / "majles").symlink_to(self.majles(folder=uv_home))
         self.stub("uv", "echo 'majles v0.2.1'; echo '- majles'")
         self.stub("pipx", "echo 'majles 0.2.1'")
-        found = bp.doctor_majles(self.elsewhere)[1]
+        found = doctor.doctor_majles(cli.command_names(), self.elsewhere)[1]
         self.assertEqual(found.status, "warn")
         self.assertIn("Both uv and pipx hold a majles", found.text)
         self.assertEqual(found.fix, ["pipx uninstall majles"])
@@ -211,34 +212,34 @@ class TheTool(Machine):
         self.majles()
         self.stub("uv", "echo 'majles v0.2.1'")
         self.stub("pipx", "echo 'other-tool 1.0'")
-        self.assertEqual(bp.doctor_majles(self.elsewhere)[1].status, "pass")
+        self.assertEqual(doctor.doctor_majles(cli.command_names(), self.elsewhere)[1].status, "pass")
 
     def test_listed_commands_reads_both_help_layouts(self):
-        self.assertEqual(bp.listed_commands("usage: majles {new,sync,board} ..."), {"new", "sync", "board"})
+        self.assertEqual(doctor.listed_commands("usage: majles {new,sync,board} ..."), {"new", "sync", "board"})
         self.assertLessEqual({"new", "research-find"},
-                             bp.listed_commands("commands:\n    new     make one\n    research-find  find\n"))
+                             doctor.listed_commands("commands:\n    new     make one\n    research-find  find\n"))
 
 
 class ClaudeAndGit(Doctor):
     def test_claude(self):
-        self.assertEqual(bp.doctor_claude()[0].status, "fail")
+        self.assertEqual(doctor.doctor_claude()[0].status, "fail")
         self.stub("claude", "echo '2.1.332 (Claude Code)'")
-        self.assertEqual(bp.doctor_claude()[0], bp.Finding("pass", "Claude Code 2.1.332"))
+        self.assertEqual(doctor.doctor_claude()[0], doctor.Finding("pass", "Claude Code 2.1.332"))
         self.stub("claude", "exit 1")
-        self.assertEqual(bp.doctor_claude()[0].status, "fail")
+        self.assertEqual(doctor.doctor_claude()[0].status, "fail")
 
     def test_git_version(self):
-        self.assertEqual(bp.doctor_git("Darwin")[0].status, "pass")  # the real git
+        self.assertEqual(doctor.doctor_git("Darwin")[0].status, "pass")  # the real git
         self.stub("git", "echo 'git version 2.20.1'")
-        old = bp.doctor_git("Darwin")[0]
+        old = doctor.doctor_git("Darwin")[0]
         self.assertEqual(old.status, "fail")
         self.assertIn("2.20.1 is too old: sync needs 2.24", old.text)
         self.stub("git", "echo 'git version 2.24.0'")
-        self.assertEqual(bp.doctor_git("Linux")[0].status, "pass")
+        self.assertEqual(doctor.doctor_git("Linux")[0].status, "pass")
 
     def test_no_git_fails_and_skips_the_project_git_checks(self):
         (self.bin / "git").unlink()
-        self.assertEqual(bp.doctor_git("Linux")[0].status, "fail")
+        self.assertEqual(doctor.doctor_git("Linux")[0].status, "fail")
         self.everything()
         out = self.doctor()[1]
         self.assertIn("not checked, git is not installed", out)
@@ -246,16 +247,16 @@ class ClaudeAndGit(Doctor):
 
 class GitHub(Machine):
     def github(self):
-        return bp.doctor_github(bp.gh_accounts(), "Darwin")
+        return doctor.doctor_github(doctor.gh_accounts(), "Darwin")
 
     def test_no_gh_fails(self):
-        found = bp.doctor_github(None, "Darwin")[0]
+        found = doctor.doctor_github(None, "Darwin")[0]
         self.assertEqual(found.status, "fail")
         self.assertIn("brew install gh", found.fix)
 
     def test_not_signed_in_fails(self):
         self.gh()
-        self.assertEqual(self.github()[0], bp.Finding("fail", "gh is not signed in to GitHub.", ["gh auth login"]))
+        self.assertEqual(self.github()[0], doctor.Finding("fail", "gh is not signed in to GitHub.", ["gh auth login"]))
 
     def test_one_account_passes_and_names_it(self):
         self.gh((HOME, True))
@@ -276,13 +277,13 @@ class GitHub(Machine):
 
     def test_an_older_gh_without_json_is_read_from_its_text(self):
         self.gh((WORK, True), (HOME, False), json_ok=False)
-        self.assertEqual(bp.gh_accounts(), [bp.Account("github.com", WORK, True, True),
-                                            bp.Account("github.com", HOME, False, True)])
+        self.assertEqual(doctor.gh_accounts(), [doctor.Account("github.com", WORK, True, True),
+                                            doctor.Account("github.com", HOME, False, True)])
 
     def test_a_gh_from_before_several_accounts_counts_its_one_as_active(self):
         self.stub("gh", '[ "$3" = --json ] && exit 1\necho "github.com"\n'
                         f'echo "  ✓ Logged in to github.com as {HOME} (keyring)"')
-        self.assertEqual(bp.gh_accounts(), [bp.Account("github.com", HOME, True, True)])
+        self.assertEqual(doctor.gh_accounts(), [doctor.Account("github.com", HOME, True, True)])
 
 
 class Identity(Doctor):
@@ -344,14 +345,14 @@ class Identity(Doctor):
     def test_remote_parts(self):
         for url in (f"git@github.com:{HOME}/p.git", f"https://github.com/{HOME}/p",
                     f"ssh://git@github.com/{HOME}/p.git"):
-            self.assertEqual(bp.remote_parts(url), ("github.com", HOME), url)
-        self.assertEqual(bp.remote_parts("/some/local/path"), (None, None))
+            self.assertEqual(doctor.remote_parts(url), ("github.com", HOME), url)
+        self.assertEqual(doctor.remote_parts("/some/local/path"), (None, None))
 
     def test_a_placeholder_record_counts_as_unrecorded(self):
-        (self.project / bp.GIT_ACCOUNT).parent.mkdir(parents=True, exist_ok=True)
-        (self.project / bp.GIT_ACCOUNT).write_text("- The remote is `{{GIT_REMOTE}}`.\n"
+        (self.project / doctor.GIT_ACCOUNT).parent.mkdir(parents=True, exist_ok=True)
+        (self.project / doctor.GIT_ACCOUNT).write_text("- The remote is `{{GIT_REMOTE}}`.\n"
                                                    "- A `gh` command that writes runs as: `{{GH_ACCOUNT}}`.\n")
-        self.assertEqual(bp.recorded_account(self.project), {"remote": None, "email": None, "gh": None})
+        self.assertEqual(doctor.recorded_account(self.project), {"remote": None, "email": None, "gh": None})
 
 
 class OffGitHub(Doctor):
@@ -362,22 +363,22 @@ class OffGitHub(Doctor):
         self.everything()
 
     def record(self, host, remote="none"):
-        (self.project / bp.GIT_ACCOUNT).parent.mkdir(parents=True, exist_ok=True)
-        (self.project / bp.GIT_ACCOUNT).write_text(
+        (self.project / doctor.GIT_ACCOUNT).parent.mkdir(parents=True, exist_ok=True)
+        (self.project / doctor.GIT_ACCOUNT).write_text(
             f"- The code lives on: `{host}`.\n- The remote is `{remote}`.\n"
             "- A `gh` command that writes runs as: `none: not on GitHub`.\n")
 
     def test_recorded_host_reads_the_values_setup_writes(self):
-        values = (pathlib.Path(bp.__file__).resolve().parent.parent / "template" / "SETUP.md").read_text(
+        values = (pathlib.Path(cli.__file__).resolve().parent.parent / "template" / "SETUP.md").read_text(
             encoding="utf-8")
         self.assertIn("`CODE_HOST` (`GitHub`, `another host: <its name>` or `this computer only`)",
                       " ".join(values.split()))
         for value, host in (("GitHub", "github"), ("another host: GitLab", "other"),
                             ("this computer only", "local"), ("{{CODE_HOST}}", None)):
             self.record(value)
-            self.assertEqual(bp.recorded_host(self.project), host, value)
-        (self.project / bp.GIT_ACCOUNT).unlink()
-        self.assertIsNone(bp.recorded_host(self.project))  # unrecorded reads as GitHub
+            self.assertEqual(doctor.recorded_host(self.project), host, value)
+        (self.project / doctor.GIT_ACCOUNT).unlink()
+        self.assertIsNone(doctor.recorded_host(self.project))  # unrecorded reads as GitHub
 
     def test_no_gh_is_info_not_a_fail(self):
         self.record("this computer only")
@@ -438,7 +439,7 @@ class InAProject(Doctor):
 
     def test_the_template_version(self):
         def version():
-            return bp.doctor_project(self.bp, self.project, [])[0][0]
+            return doctor.doctor_project(self.bp, self.project, [])[0][0]
         self.assertIn("the same as this majles", version().text)
         self.put("rules/a.md", "rule a v2\n")
         self.assertEqual(version().fix, ["majles sync"])
@@ -449,12 +450,12 @@ class InAProject(Doctor):
         self.assertIn("There is no .claude/settings.json", self.doctor()[1])
         hook = {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": core.HOOK_COMMAND}]}]}}
         settings.write_text(json.dumps(hook))
-        self.assertEqual(bp.doctor_settings(self.project)[0].status, "pass")
+        self.assertEqual(doctor.doctor_settings(self.project)[0].status, "pass")
         old = {"hooks": {"SessionStart": [{"hooks": [{"command": core.LEGACY_HOOK_MARKS[-1]}]}]}}
         settings.write_text(json.dumps(old))
-        self.assertEqual(bp.doctor_settings(self.project)[0].fix, ["majles migrate"])
+        self.assertEqual(doctor.doctor_settings(self.project)[0].fix, ["majles migrate"])
         settings.write_text(json.dumps({"hooks": {}}))
-        self.assertIn("The session-start hook is missing", bp.doctor_settings(self.project)[0].text)
+        self.assertIn("The session-start hook is missing", doctor.doctor_settings(self.project)[0].text)
         settings.write_text("{not json")
         code, out = self.doctor()
         self.assertEqual(code, 1)
@@ -467,7 +468,7 @@ class TheBoard(Doctor):
         self.everything()
 
     def board(self):
-        return {f.text: f for f in bp.doctor_board(self.project, self.lock(), "Darwin")}
+        return {f.text: f for f in doctor.doctor_board(self.project, self.lock(), "Darwin")}
 
     def test_all_present_passes(self):
         self.assertEqual({f.status for f in self.board().values()}, {"pass"})
@@ -481,7 +482,7 @@ class TheBoard(Doctor):
     def test_bd_versions(self):
         self.stub("bd", "echo 'bd version 1.3.3 (abc)'")
         self.assertIn("bd is 1.3.3; Majles is tested with 1.3.4.", self.board())
-        self.stub("bd", f"echo 'bd version {bp.BD_BAD_VERSION} (abc)'")
+        self.stub("bd", f"echo 'bd version {core.BD_BAD_VERSION} (abc)'")
         bad = next(f for f in self.board().values() if f.text.startswith("bd"))
         self.assertEqual((bad.status, bad.fix), ("fail", ["npm i -g @beads/bd@1.3.4"]))
 
@@ -496,7 +497,7 @@ class TheBoard(Doctor):
         lock = self.lock()
         lock["modules"].remove("beads")
         (self.bin / "bd").unlink()
-        found = bp.doctor_board(self.project, lock, "Darwin")
+        found = doctor.doctor_board(self.project, lock, "Darwin")
         self.assertEqual([f.status for f in found], ["skip"])
 
 

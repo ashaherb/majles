@@ -24,8 +24,8 @@ that reverses a recorded decision needs to say so and argue for it.
   `.claude/settings.json`, `.claude/rules/constraints.md` and a few more.
 - **Modules** are in `optional/`.
 - `majles/manifest.txt` lists every shipped file as `shared` or `once`, by
-  module. `majles/cli.py` is the command-line tool, and `majles/core.py` what its
-  modules share.
+  module. `majles/cli.py` is the command-line tool, `majles/core.py` what its
+  modules share, and `majles/doctor.py` the `majles doctor` checks.
 
 Three rules keep the template usable by anyone:
 

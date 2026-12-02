@@ -121,7 +121,7 @@ class New(Base):
             with self.subTest(target=target):
                 with self.assertRaises(core.MajlesError) as caught:
                     bp.cmd_new(self.bp, target, root)
-                self.assertIn(bp.shown(self.project), str(caught.exception))
+                self.assertIn(core.shown(self.project), str(caught.exception))
                 self.assertIn("--root", str(caught.exception))
         self.assertFalse((self.project / "inner").exists())
         self.assertFalse((self.project / "sub").exists())
@@ -255,8 +255,8 @@ class TemplateReads(Base):
 class Shown(unittest.TestCase):
     def test_a_path_under_home_starts_with_a_tilde(self):
         with tempfile.TemporaryDirectory() as home, mock.patch.object(pathlib.Path, "home", return_value=pathlib.Path(home)):
-            self.assertEqual(bp.shown(pathlib.Path(home) / "projects" / "demo"), "~/projects/demo")
-            self.assertEqual(bp.shown("/somewhere/else"), "/somewhere/else")
+            self.assertEqual(core.shown(pathlib.Path(home) / "projects" / "demo"), "~/projects/demo")
+            self.assertEqual(core.shown("/somewhere/else"), "/somewhere/else")
 
 
 class SetupGuide(Base):
@@ -726,10 +726,10 @@ class LockSafety(Base):
         for ref in ("1" + "a" * 198 + "/", "1" + "a" * 62 + "/"):
             with self.subTest(length=len(ref)):
                 start = time.monotonic()
-                self.assertRaises(core.MajlesError, bp.recorded, {"version": ref})
+                self.assertRaises(core.MajlesError, core.recorded, {"version": ref})
                 self.assertLess(time.monotonic() - start, 0.1)
         start = time.monotonic()
-        self.assertIsNone(bp.VERSION_REF.fullmatch("1" + "a" * 62 + "/"))  # under the cap, matched
+        self.assertIsNone(core.VERSION_REF.fullmatch("1" + "a" * 62 + "/"))  # under the cap, matched
         self.assertLess(time.monotonic() - start, 0.1)
 
     def test_an_option_shaped_ref_is_refused_before_git(self):
@@ -748,9 +748,9 @@ class LockSafety(Base):
                     self.sync()
         for ref in ("-1.0", "0.2.0/../x"):
             with self.subTest(version=ref):
-                self.assertRaises(core.MajlesError, bp.recorded, {"version": ref})
-        self.assertEqual(bp.recorded({"version": "0.2.0rc1"}), ("version", "0.2.0rc1"))
-        self.assertEqual(bp.recorded({"commit": "a" * 40}), ("commit", "a" * 40))
+                self.assertRaises(core.MajlesError, core.recorded, {"version": ref})
+        self.assertEqual(core.recorded({"version": "0.2.0rc1"}), ("version", "0.2.0rc1"))
+        self.assertEqual(core.recorded({"commit": "a" * 40}), ("commit", "a" * 40))
 
 
 class Modules(Base):
@@ -1115,7 +1115,7 @@ class Board(StandIns):
         self.assertEqual(code, 1)
         self.assertEqual(out.count("  missing  "), 3)
         for line in ("brew install beads", "npm i -g @beads/bd@1.3.4", "releases/tag/v1.3.4",
-                     "brew install node", bp.NODE_DOWNLOAD, "npm i -g beads-ui",
+                     "brew install node", core.NODE_DOWNLOAD, "npm i -g beads-ui",
                      "npm i -g --prefix ~/.local beads-ui"):
             self.assertIn(line, out)
         self.assertNotIn("sudo npm", out)
@@ -1129,7 +1129,7 @@ class Board(StandIns):
         node = out.split("missing  Node", 1)[1]
         self.assertLess(bd.index("npm i -g @beads/bd@1.3.4"), bd.index("brew install beads"))
         self.assertIn("your distribution's package manager", node)
-        self.assertIn(bp.NODE_DOWNLOAD, node)
+        self.assertIn(core.NODE_DOWNLOAD, node)
         self.assertNotIn("brew install node", node)
 
     def test_nothing_from_the_network_is_piped_into_a_shell(self):

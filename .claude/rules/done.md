@@ -71,7 +71,7 @@ answers, and the must-not-break behaviour works there. The evidence goes in
 `Ships when:` line in `CLAUDE.md` met.
 
 The deploy, and anything on the developer's account, stays theirs
-(`agents.md`, `autonomy.md`). The runbook, the checklist and a passing local
+(`agents.md`, the `/autonomous` skill). The runbook, the checklist and a passing local
 run are ready first, so their part takes minutes.
 
 ## A change to what a user sees

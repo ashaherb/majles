@@ -328,7 +328,8 @@ every agent automatically, and each rule is short and carries its reason:
 - `working-style.md`: disagree out loud, and give the tradeoff.
 - `talking.md`: messages to the developer: the answer first, one question at
   most, no bare ids.
-- `autonomy.md`: on your own for N hours, with `/autonomous 4h <goal>`.
+- `/autonomous 4h <goal>`, or "be autonomous for 4 hours": read
+  `.claude/skills/autonomous/SKILL.md` first and follow it to the end of the run.
 - `git.md`: branches and pull requests; nothing is pushed to `main`.
 - `git-account.md`: this project's remote, commit identity and `gh` account.
 - `majles.md`: which files come from the Majles template, and how they update.

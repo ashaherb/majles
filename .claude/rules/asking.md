@@ -19,8 +19,8 @@ they had only said "safe first".
 
 ## Ask only what is genuinely the developer's
 
-Make the call, and state it as a default the developer can overrule. Ask, at
-most two questions at a time, only when:
+Make the call, and state it as a default the developer can overrule. Ask only
+when the list below holds, one question at a time as `talking.md` says:
 
 - an instruction has two readings that lead to different work ("use A and C":
   two things, or one made of both?);

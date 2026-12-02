@@ -904,14 +904,46 @@ class PhaseZero(unittest.TestCase):
 
 class AutonomousMode(unittest.TestCase):
     # DECISIONS.md entry 20: "/autonomous 4h <goal>" runs on its own until a deadline.
-    RULE = ".claude/rules/autonomy.md"
-    SKILL = ".claude/skills/autonomous/SKILL.md"
+    # Entry 45: the mode lives in the skill alone, since only the skill uses it.
+    RULE = ".claude/skills/autonomous/SKILL.md"  # the mode's whole text
+    SKILL = RULE
     STATE = ".majles/autonomy.json"
+    POINTER = ".claude/rules/working-style.md"
 
-    def test_the_rule_and_the_skill_ship_in_core_and_sync(self):
+    def test_the_skill_ships_in_core_and_syncs_and_the_old_rule_is_gone(self):
         shipped = {(m, kind, d) for m, kind, _, d in ENTRIES}
-        for dest in (self.RULE, self.SKILL):
-            self.assertIn(("core", "shared", dest), shipped)
+        self.assertIn(("core", "shared", self.SKILL), shipped)
+        self.assertNotIn(".claude/rules/autonomy.md", {d for _, _, _, d in ENTRIES})
+        self.assertFalse((ROOT / ".claude/rules/autonomy.md").exists())
+
+    def core_rules(self):
+        return [(src, dest) for m, _, src, dest in ENTRIES
+                if m == "core" and dest.startswith(".claude/rules/")]
+
+    def test_no_core_rule_carries_the_mode_but_the_pointer(self):
+        # Every call carries the rules; the mode is read only when it starts.
+        found = {dest for src, dest in self.core_rules() if "autonom" in text(src).lower()}
+        self.assertLessEqual(found, {self.POINTER, ".claude/rules/done.md"}, found)
+        done = flat(".claude/rules/done.md")
+        self.assertEqual(done.lower().count("autonom"), 1)
+        self.assertIn("the `/autonomous` skill", done)
+        style = text(self.POINTER)
+        pointer = style.split("## Autonomous mode\n", 1)[1].split("\n## ", 1)[0]
+        self.assertEqual(style.lower().count("autonom"), pointer.lower().count("autonom") + 1)
+        self.assertLess(len(pointer.encode()), 300)
+        for part in ("`/autonomous 4h <goal>`", "be autonomous for 4 hours", self.SKILL,
+                     "follow it to the end of the run"):
+            self.assertIn(part, " ".join(pointer.split()), part)
+
+    def test_new_projects_name_the_skill_in_their_rules_list(self):
+        rules = text("template/CLAUDE.md").split("# How we work", 1)[1]
+        self.assertNotIn("autonomy.md", rules)
+        self.assertIn(self.SKILL, rules)
+
+    def test_the_core_rules_stay_under_45000_bytes(self):
+        # A guard against regrowth, not a cap on any one rule (entry 45).
+        total = sum(len((ROOT / src).read_bytes()) for src, _ in self.core_rules())
+        self.assertLessEqual(total, 45_000)
 
     def test_the_rule_keeps_its_stop_list(self):
         rule = text(self.RULE)
@@ -952,7 +984,7 @@ class AutonomousMode(unittest.TestCase):
         self.assertIn("disable-model-invocation: true", front)
         self.assertIn("description:", front)
         self.assertIn("$ARGUMENTS", skill)
-        self.assertIn(self.RULE, skill)
+        self.assertNotIn(".claude/rules/autonomy.md", skill)
 
     def test_git_ignores_the_state_file(self):
         root = pathlib.Path(tempfile.mkdtemp())
@@ -1012,8 +1044,8 @@ class TalkingToTheDeveloper(unittest.TestCase):
 
 class TrialRunFixes(unittest.TestCase):
     # DECISIONS.md entry 22: what a real run on a fresh project got wrong.
-    AUTONOMY = ".claude/rules/autonomy.md"
-    SKILL = ".claude/skills/autonomous/SKILL.md"
+    AUTONOMY = ".claude/skills/autonomous/SKILL.md"  # entry 45: the rule moved into the skill
+    SKILL = AUTONOMY
     OPS_README = "ops/README.md"
 
     def section(self, rel, heading):
@@ -1021,19 +1053,16 @@ class TrialRunFixes(unittest.TestCase):
 
     def test_autonomy_splits_the_work_into_pull_requests_before_starting(self):
         start = self.section(self.AUTONOMY, "Start")
-        skill = flat(self.SKILL)
-        for body in (start, skill):
-            for part in ("Split the goal into pull requests before any work starts",
-                         "about 1,000 added lines", "the tests apart from the code"):
-                self.assertIn(part, body, part)
-        self.assertIn("Never let a branch grow past the limit", start)
-        self.assertIn("Never let one branch grow past the limit", skill)
+        for part in ("Split the goal into pull requests before any work starts",
+                     "about 1,000 added lines", "the tests apart from the code",
+                     "Never let a branch grow past the limit"):
+            self.assertIn(part, start, part)
+        self.assertEqual(flat(self.SKILL).count("Split the goal"), 1)  # written once
         self.assertLess(start.index("Split the goal"), start.index("Then start."))
 
     def test_the_report_has_a_fixed_shape_and_budgets_within_the_cap(self):
         end = self.section(self.AUTONOMY, "End")
-        for part in ("under 300 words", "`talking.md`", "**Done:**", "**Decided for you:**",
-                     "**Parked:**", "**Next:**", "Count the words before sending"):
+        for part in ("under 300 words", "`.claude/rules/talking.md`", "Count the words before sending"):
             self.assertIn(part, end, part)
         shape = text(self.SKILL).split("in exactly this shape:", 1)[1].split("```", 2)[1]
         budgets = [int(n) for n in re.findall(r"at most (\d+) words", shape)]
@@ -1140,7 +1169,7 @@ class DecidingAndAsking(unittest.TestCase):
             self.assertIn(part, brief, part)
         self.assertIn("never accept one yourself", flat(".claude/agents/architect.md"))
         self.assertIn("A Phase 0 ADR marked `accepted` with no yes", flat(".claude/agents/critic.md"))
-        stop = " ".join(text(".claude/rules/autonomy.md").split("## The stop list", 1)[1]
+        stop = " ".join(text(".claude/skills/autonomous/SKILL.md").split("## The stop list", 1)[1]
                         .split("\n## ", 1)[0].split())
         self.assertIn("accepting a Phase 0 ADR", stop)
 
@@ -1154,6 +1183,13 @@ class DecidingAndAsking(unittest.TestCase):
             self.assertIn(part, readme, part)
         self.assertIn("Make the call, and state it as a default", flat(".claude/rules/asking.md"))
         self.assertIn("They ask you only the calls that are yours", readme)
+
+    def test_asking_and_talking_agree_on_one_question_at_a_time(self):
+        # Entry 45: asking.md said two questions at a time while talking.md said one.
+        asking = flat(".claude/rules/asking.md")
+        self.assertNotIn("two questions", asking)
+        self.assertIn("one question at a time as `talking.md` says", asking)
+        self.assertIn("At most one question, at the end", text(".claude/rules/talking.md"))
 
     def test_setup_reuses_an_existing_decision_log_page(self):
         # Issue #2: an adopted project with its own log page got a second one, same title.
@@ -1174,7 +1210,7 @@ class DecidingAndAsking(unittest.TestCase):
         self.assertIn("A project's own folders", ownership)
         self.assertIn("in a rule file the project owns, such as `constraints.md`", ownership)
         for rel in (".claude/rules/decisions.md", ".claude/rules/ownership.md",
-                    ".claude/rules/agents.md", ".claude/rules/autonomy.md"):
+                    ".claude/rules/agents.md"):
             self.assertLessEqual(len((ROOT / rel).read_bytes()), bp.MAX_RULE_BYTES, rel)
 
 class TheUsersWords(unittest.TestCase):
@@ -1293,7 +1329,7 @@ class ShippingASlice(unittest.TestCase):
         self.assertIn("`Ships when:`", PhaseZero().brief())
 
     def test_autonomy_parks_the_deploy_but_prepares_the_rest(self):
-        stop = self.section(".claude/rules/autonomy.md", "The stop list")
+        stop = self.section(".claude/skills/autonomous/SKILL.md", "The stop list")
         for part in ("a deploy", "deploy runbook", "try-it checklist", "local run",
                      "so their part takes minutes"):
             self.assertIn(part, stop, part)

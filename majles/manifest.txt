@@ -20,7 +20,6 @@ shared .claude/agents/tester.md
 shared .claude/agents/100x-engineer.md
 shared .claude/rules/agents.md
 shared .claude/rules/asking.md
-shared .claude/rules/autonomy.md
 shared .claude/rules/assumptions.md
 shared .claude/rules/majles.md
 shared .claude/rules/code-organization.md

@@ -26,6 +26,15 @@ the bold first sentence of each entry since your project's version, and lists ev
 - **Run from a checkout, `check`, `sync` and `new` read the template once per commit.**
   Two git processes replace one per file, so the session-start notice and a sync preview
   take a fraction of the time. The files they read are the same, byte for byte.
+- **Autonomous mode now lives in the `/autonomous` skill.** Sync removes
+  `.claude/rules/autonomy.md`, about 5 KB off every call, and adds a pointer to the skill in
+  `working-style.md`, so "be autonomous for 4 hours" still works. If you edited
+  `autonomy.md`, sync reports a conflict: move your change into the skill, then
+  `--take .claude/rules/autonomy.md`. `asking.md` now asks one question at a time, as
+  `talking.md` says.
+  Your step: in the rules list in `CLAUDE.md`, replace the `autonomy.md` line with one that
+  says `/autonomous 4h <goal>`, or "be autonomous for 4 hours", reads
+  `.claude/skills/autonomous/SKILL.md` first.
 
 ## 0.3.0: other tools, a v0 first, auto-update, and shorter documents, 1 December 2026
 

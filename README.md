@@ -318,7 +318,7 @@ publishing or making anything public, spending money, reading secrets, merging u
 is green on that pull request, closing a slice gate, approving the phase plan, and
 anything your rules say needs your yes. When the next step needs one, it parks that item
 with a note and moves on. You get one report at the end, and the continue phrase. The
-detail is in `.claude/rules/autonomy.md` and [MAINTAINING.md](MAINTAINING.md).
+detail is in `.claude/skills/autonomous/SKILL.md` and [MAINTAINING.md](MAINTAINING.md).
 
 To leave it truly unattended, run the session in a permission mode that does not stop to
 ask before each tool call. In manual mode, a permission prompt waits for you.

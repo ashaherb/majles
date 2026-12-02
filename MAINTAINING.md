@@ -233,9 +233,9 @@ Claude Code session:
 ```
 
 The goal is optional; without one, Claude takes whatever the board says is ready. You
-can also say it in words: "be autonomous for 4 hours". The mode is defined in
-`.claude/rules/autonomy.md`, and `/autonomous` is a project skill,
-`.claude/skills/autonomous/SKILL.md`.
+can also say it in words: "be autonomous for 4 hours". `/autonomous` is a project skill,
+`.claude/skills/autonomous/SKILL.md`, and that file is the whole mode. It loads only
+when the mode starts, so sessions that never use it do not carry it.
 
 What it does. Claude writes the deadline, the goal and the commit it started from to
 `.majles/autonomy.json` (git ignores it), and says once what it will and will not do.
@@ -303,8 +303,8 @@ CHANGELOG.md              what changes in a project at each release
                           security, ops, researcher
 .claude/rules/            decisions, done, asking, assumptions, tokens,
                           code-organization, ownership, research, agents,
-                          working-style, talking, git, majles,
-                          autonomy (shared);
+                          working-style, talking, writing, git, majles
+                          (shared);
                           constraints, git-account (template)
 .claude/skills/           autonomous: the `/autonomous` command (shared)
 .claude/settings.json     template: the fallback model, the read-deny for secret

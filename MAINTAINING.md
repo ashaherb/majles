@@ -187,7 +187,7 @@ working tree. `majles board` deletes the no once `bd` is there.
 The notice also lists every assumption still `assumed` in `docs/assumptions.md`,
 oldest first with its age in days, at most five by name and the rest as a count.
 It reads only that file.
-`BD_VERSION` and `QUEUE_SETUP` in `cli.py` must match `template/SETUP.md`; a test
+`BD_VERSION` in `core.py` and `QUEUE_SETUP` in `cli.py` must match `template/SETUP.md`; a test
 in `test_template.py` fails when they drift.
 
 `research-find` searches the request titles and "The decision" sections of every
@@ -280,11 +280,13 @@ line is missing.
 ```
 MAINTAINING.md            this guide; stays here
 majles/cli.py             new, adopt, enable, disable, sync, check, board,
-                          detach, lint, assumptions, research-find, migrate,
-                          doctor;
+                          detach, lint, assumptions, research-find, migrate;
                           `python3 -m majles`
 majles/core.py            what every module shares: reading the template, the lock,
-                          safe paths, the settings hooks; imports nothing else from majles
+                          safe paths, the settings hooks, the board's versions;
+                          imports nothing else from majles
+majles/doctor.py          `majles doctor`: checks this machine, and the project
+                          when run in one
 majles/tools.py           `majles tools`, and the files sync renders for other
                           agent tools: AGENTS.md, .agents/skills/
 majles/usage.py           `majles usage` and `majles resume`: wrap up near the usage

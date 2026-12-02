@@ -19,6 +19,13 @@ the bold first sentence of each entry since your project's version, and lists ev
   what no source check sees: hero numbers, busy backgrounds, fake live dots, flat type,
   contrast. `majles lint` now also warns on the side bar, on glows and on tight
   letter-spacing; with i18n on, on any letter-spacing below zero.
+- **The screen lint stops warning on comments, sketches and computed values.** `majles lint`
+  skips a line that is only a comment, files under your top-level `design/` folder (a token
+  file there still counts), colours built in a template literal such as `rgb(${r} ...)`,
+  and reads like `style.paddingLeft`. Fewer lines in the session notice, and each one is real.
+- **Run from a checkout, `check`, `sync` and `new` read the template once per commit.**
+  Two git processes replace one per file, so the session-start notice and a sync preview
+  take a fraction of the time. The files they read are the same, byte for byte.
 - **Autonomous mode now lives in the `/autonomous` skill.** Sync removes
   `.claude/rules/autonomy.md`, about 5 KB off every call, and adds a pointer to the skill in
   `working-style.md`, so "be autonomous for 4 hours" still works. If you edited

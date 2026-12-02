@@ -965,7 +965,7 @@ Choice. Files come from the tester's folder, which now names them; checks from `
 
 Problem. Generated screens looked generated: the same cards, charts and gradients, and controls that did nothing.
 
-Choice. Ideas from [uizze](https://github.com/uizze/uizze), rewritten in our words; no text or code copied. The direction check is our own, since uizze says nothing on right to left. Rejected: its paid screen library and its keyword dashboard check.
+Choice. Our own rules and checks, written for Majles and checked in both directions. The direction check matters most, since advice on generated screens rarely covers right to left. Rejected: a paid library of reference screens, and a keyword check for generic dashboards. (This choice was reworded on 2 December 2026; the decision did not change.)
 
 **Consequence:** the checks are regexes, so `majles-allow` on a line, or the line above, silences one. Left and right are checked only with the i18n module on, where `i18n.md` asks for start and end.
 
@@ -992,3 +992,15 @@ Problem. `autonomy.md` was 4,984 bytes, about 9% of the rules a default project 
 Choice. One file, the skill, holds the whole mode: start, during, the stop list word for word, and the end report, each step written once. Its frontmatter is unchanged, so only the developer starts it. A sibling reference file was rejected: other tools get only `SKILL.md` rendered. The words trigger is a pointer in `working-style.md`, which reaches existing projects by sync, and in the rules list of a new project's `CLAUDE.md`. `asking.md` defers to `talking.md` on how many questions.
 
 **Consequence:** sync removes an unedited `autonomy.md` and reports an edited one as a conflict. A project's `CLAUDE.md` is its own, so its old `autonomy.md` line stays until the developer edits it. A test holds the core rules under 45,000 bytes and keeps the mode out of every rule but the pointer and `done.md`'s citation.
+
+## 47. The screen lint reads screens, not comments, sketches or computed values
+
+> **TLDR.** `majles lint` no longer reads a line that is only a comment, the sketches in a top-level `design/` folder, a colour built in a template literal, or a read of `style.paddingLeft`.
+> **Your call:** nothing.
+> **Next:** count the false alarms again on the next real project with the ui module.
+
+Problem. Run on two real projects, none of the screen lint's findings outside one video folder was a screen defect. They were comments that named a banned value, the designer's throwaway sketches, colours computed from tokens at run time, and code that measured a box. Each lands in the session notice and fails `--strict`, so a notice that is always wrong teaches everyone to ignore it.
+
+Choice. A line that holds only comments is skipped: `//` (not in plain CSS), and a `/* */` or `<!-- -->` block that starts a line. A block opened after code is not followed, so a glob such as `src/**/*.css` hides nothing below it. Files under a top-level `design/` are not read, since the designer's previews are not screens. `rgb(${...})` is not a hard-coded colour. A camelCase `paddingLeft` counts as a key or an assignment, not a read. The skips cover every check, the side bar, glows and letter-spacing included.
+
+**Consequence:** `design` is skipped in the file filter, not in `SKIP_DIRS`, which would also hide a token file there and so turn the colour check off for a project whose tokens live in `design/`. Rejected: leaving `design/` in and adding `majles-allow` to each sketch line. A code line with a trailing comment is still read whole.

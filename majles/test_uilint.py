@@ -80,6 +80,28 @@ class Lines(unittest.TestCase):
                      "clipPath={`url(#face-${id})`}"):
             self.assertEqual(self.hits(line, ".html", colours=True), [], line)
 
+    # DECISIONS.md entry 47: a colour computed at run time, and a read of geometry, are not found.
+
+    def test_a_computed_colour_is_not_hard_coded(self):
+        for line in ("stop(0, `rgb(${r * 255} ${g * 255} ${b * 255})`);", "fill = `hsla(${hue}, 50%, 50%, 1)`;"):
+            self.assertEqual(self.hits(line, ".ts", colours=True), [], line)
+        found = self.hits("stop(0, 'rgb(10, 20, 30)');", ".ts", colours=True)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("rgb(...) is a hard-coded colour", found[0])
+
+    def test_a_read_of_geometry_is_not_layout(self):
+        for line in ("x = style.paddingLeft", "const w = box.width - parseFloat(cs.marginRight);",
+                     "if (el.style.borderLeft === '') {", "const { paddingLeft } = getComputedStyle(el);"):
+            self.assertEqual(self.hits(line, ".ts"), [], line)
+        for line, logical in (('el.style.paddingLeft = "4px";', "paddingInlineStart"),
+                              ("const box = { paddingLeft: 4 };", "paddingInlineStart"),
+                              ('const s = { "marginRight": 8 };', "marginInlineEnd"),
+                              ("el.style.marginLeft += 2;", "marginInlineStart"),
+                              ("<Box borderRight={1}>", "borderInlineEnd")):
+            found = self.hits(line, ".tsx")
+            self.assertEqual(len(found), 1, (line, found))
+            self.assertIn(f"use {logical}", found[0])
+
     # DECISIONS.md entry 44: three of the habits in ui-defaults.md, checked in source.
 
     def test_a_side_bar_counts_only_on_a_rounded_element(self):
@@ -167,6 +189,53 @@ class Project(unittest.TestCase):
         out = self.lint()
         self.assertEqual(len(out), 1, out)
         self.assertTrue(out[0].startswith("src/card.css:3: a coloured bar down one side"), out)
+
+    # DECISIONS.md entry 47: comments and the designer's sketches are not screens.
+
+    def test_a_comment_line_is_not_read_and_a_code_line_with_one_is(self):
+        self.write("src/a.ts", "// margin-left, text-align: right and rgb(r, g, b) are banned\n"
+                               "/** Colours match in any case: #c0ffee is #C0FFEE. */\n"
+                               "const a = 1; // margin-left: 4px\n")
+        self.write("src/b.scss", "/*\n * margin-left: 4px;\n * box-shadow: 0 0 24px #a855f7;\n */\n"
+                                 "  // letter-spacing: -0.05em\n"
+                                 "a { margin-left: 4px; } // note\n")
+        self.write("src/c.css", "* { margin-left: 0 }\n*:focus { padding-right: 0 }\n")
+        self.write("src/d.html", "<!-- a glow: box-shadow: 0 0 30px #22d3ee;\n"
+                                 '  <h1 class="tracking-tighter"> was too tight -->\n'
+                                 "<p>ok</p>\n")
+        out = self.lint()
+        self.assertEqual(sorted(o.split(": ")[0] for o in out),
+                         ["src/a.ts:3", "src/b.scss:6", "src/c.css:1", "src/c.css:2"], out)
+
+    def test_a_comment_opened_after_code_hides_nothing_below_it(self):
+        self.write("src/tailwind.config.js", 'content: ["./src/**/*.tsx"],\nconst a = "ml-4";\n')
+        self.write("src/a.css", "a { color: red; } /* a note that runs on\nb { margin-right: 0 }\n")
+        out = self.lint()
+        self.assertEqual(sorted(o.split(": ")[0] for o in out), ["src/a.css:2", "src/tailwind.config.js:2"], out)
+
+    def test_a_comment_with_code_after_it_is_read(self):
+        self.write("src/a.css", "/* old */ a { margin-left: 0 }\n/* one\n two */ b { padding-right: 0 }\n")
+        out = self.lint()
+        self.assertEqual(sorted(o.split(": ")[0] for o in out), ["src/a.css:1", "src/a.css:3"], out)
+
+    def test_a_side_bar_in_a_comment_is_not_found(self):
+        self.write("src/card.css", "/* Was:\n.card { border-radius: 12px; border-left: 4px solid; }\n*/\n"
+                                   ".card { border-radius: 12px; }\n")
+        self.assertEqual(self.lint(), [])
+        self.write("src/card.css", ".card { border-radius: 12px; border-left: 4px solid; }\n")
+        self.assertEqual(len([o for o in self.lint() if "one side" in o]), 1)
+
+    def test_sketches_under_design_are_not_read_and_their_tokens_still_count(self):
+        self.write("design/tokens.css", ":root { --ink: #111; }\n")
+        self.write("design/sketches/board.html", '<div style="margin-left: 4px; color: #222; '
+                                                 'box-shadow: 0 0 30px #22d3ee">\n')
+        self.assertEqual(self.lint(), [])
+        self.write("src/tokens-free.css", "h1 { color: #222; }\n")
+        out = self.lint()
+        self.assertEqual(len(out), 1, out)
+        self.assertTrue(out[0].startswith("src/tokens-free.css:1: #222 is a hard-coded colour"), out)
+        self.write("src/design/a.css", "a { margin-left: 0; }\n")  # only the top-level folder is skipped
+        self.assertEqual(len(self.lint()), 2)
 
     def test_colours_wait_for_a_token_file(self):
         self.write("src/app.css", "h1 { color: #222; }\n")

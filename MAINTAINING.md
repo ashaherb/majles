@@ -162,9 +162,11 @@ a side bar on a rounded card, glows, letter-spacing pulled tight, and left or ri
 and Tailwind, each with the start or end equivalent (with the i18n module on only, since
 `i18n.md` is the rule that asks for start and end). With i18n on, any letter-spacing below
 zero counts, because it breaks Arabic joins. It reads the
-files git tracks or would track, skipping dependencies, build output, tests and files over
-500 KB. A line with `majles-allow`, or below one, is skipped. These warn, and fail under
-`--strict`.
+files git tracks or would track, skipping dependencies, build output, tests, files over
+500 KB and the sketches in a top-level `design/` folder (entry 47; a token file there still
+counts). A line with `majles-allow`, or below one, is skipped, and so is a line that is only a
+comment. A colour built in a template literal and a read such as `style.paddingLeft` are not
+found. These warn, and fail under `--strict`.
 
 The session-start hook runs `lint` too, and adds one line to its notice when it
 finds anything. Existing projects get this without changing their settings,

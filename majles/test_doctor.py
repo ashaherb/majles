@@ -16,6 +16,7 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from majles import cli as bp  # noqa: E402
+from majles import core  # noqa: E402
 from majles.test_cli import Base, quiet  # noqa: E402
 
 HOME, WORK = "octo-home", "octo-work"  # two made-up GitHub accounts
@@ -100,7 +101,7 @@ class Doctor(Stubs, Base):
     def repo(self, remote=None, email=None, account=None):
         """Make the project a git repo, with an origin and a commit email, and a git-account.md."""
         def run(*args):
-            bp.run_tool("git", "-C", str(self.project), *args)
+            core.run_tool("git", "-C", str(self.project), *args)
         run("init", "-q", "-b", "main")
         if remote:
             run("remote", "add", "origin", remote)
@@ -421,7 +422,7 @@ class InAProject(Doctor):
         code, out = self.doctor()
         self.assertEqual(code, 1)
         self.assertIn("fix: git config core.hooksPath .githooks", out)
-        bp.run_tool("git", "-C", str(self.project), "config", "core.hooksPath", ".githooks")
+        core.run_tool("git", "-C", str(self.project), "config", "core.hooksPath", ".githooks")
         code, out = self.doctor()
         self.assertEqual(code, 0)
         self.assertIn("The guard on main is on", out)
@@ -430,10 +431,10 @@ class InAProject(Doctor):
         self.assertIn("this folder is not a git repo yet", self.doctor()[1])
 
     def test_a_lock_that_does_not_read_fails(self):
-        (self.project / bp.LOCK).write_text("not json")
+        (self.project / core.LOCK).write_text("not json")
         code, out = self.doctor()
         self.assertEqual(code, 1)
-        self.assertIn(f"fix: git restore {bp.LOCK}", out)
+        self.assertIn(f"fix: git restore {core.LOCK}", out)
 
     def test_the_template_version(self):
         def version():
@@ -443,13 +444,13 @@ class InAProject(Doctor):
         self.assertEqual(version().fix, ["majles sync"])
 
     def test_the_session_start_hook(self):
-        settings = self.project / bp.SETTINGS
+        settings = self.project / core.SETTINGS
         settings.parent.mkdir(parents=True, exist_ok=True)
         self.assertIn("There is no .claude/settings.json", self.doctor()[1])
-        hook = {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": bp.HOOK_COMMAND}]}]}}
+        hook = {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": core.HOOK_COMMAND}]}]}}
         settings.write_text(json.dumps(hook))
         self.assertEqual(bp.doctor_settings(self.project)[0].status, "pass")
-        old = {"hooks": {"SessionStart": [{"hooks": [{"command": bp.LEGACY_HOOK_MARKS[-1]}]}]}}
+        old = {"hooks": {"SessionStart": [{"hooks": [{"command": core.LEGACY_HOOK_MARKS[-1]}]}]}}
         settings.write_text(json.dumps(old))
         self.assertEqual(bp.doctor_settings(self.project)[0].fix, ["majles migrate"])
         settings.write_text(json.dumps({"hooks": {}}))

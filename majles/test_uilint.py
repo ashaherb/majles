@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-from majles import cli, uilint  # noqa: E402
+from majles import cli, core, uilint  # noqa: E402
 
 
 class Lines(unittest.TestCase):
@@ -163,7 +163,7 @@ class Project(unittest.TestCase):
         self.modules(["core", "ui", "i18n"])
 
     def modules(self, modules):
-        (self.project / cli.LOCK).write_text(json.dumps({"modules": modules, "files": {}}))
+        (self.project / core.LOCK).write_text(json.dumps({"modules": modules, "files": {}}))
 
     def write(self, rel, text):
         path = self.project / rel
@@ -282,7 +282,7 @@ class Project(unittest.TestCase):
         self.assertEqual(len(self.lint()), 1)
         self.modules(["core", "i18n"])
         self.assertEqual(self.lint(), [])
-        (self.project / cli.LOCK).unlink()
+        (self.project / core.LOCK).unlink()
         self.assertEqual(self.lint(), [])
 
     def test_warns_and_fails_only_under_strict(self):

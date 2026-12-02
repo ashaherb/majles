@@ -25,7 +25,7 @@ import sys
 import time
 import urllib.request
 
-from . import whatsnew
+from . import core, tools, whatsnew
 
 PYPI = "https://pypi.org/pypi/majles/json"
 FETCH_TIMEOUT = 2  # seconds; a session start never waits longer for PyPI
@@ -104,16 +104,12 @@ def is_newer(a, b):
 def applies(source):
     """Whether this run is the installed package, the only Majles automatic updates touch.
     A git checkout, or a template folder elsewhere, is never upgraded from PyPI."""
-    from . import cli  # imported here: cli imports this module
-
-    return source.kind == "version" and source.root.resolve() == cli.PACKAGED.resolve()
+    return source.kind == "version" and source.root.resolve() == core.PACKAGED.resolve()
 
 
 def install_kind():
     """uv or pipx, read from where this package lives, else None (pip, or a checkout)."""
-    from . import cli
-
-    return cli.install_kind(pathlib.Path(__file__))
+    return core.install_kind(pathlib.Path(__file__))
 
 
 def update_command(kind):
@@ -140,14 +136,12 @@ def run_command(cmd, timeout):
 def hook_timeout(project, tool):
     """The seconds the session-start hook may run: Claude Code's from the project's settings,
     another tool's from the hook Majles renders for it."""
-    from . import cli, tools
-
     if tool != "claude":
         return tools.HOOK_TIMEOUT
     try:
-        groups = cli.session_hooks(json.loads((project / cli.SETTINGS).read_text(encoding="utf-8")))
+        groups = core.session_hooks(json.loads((project / core.SETTINGS).read_text(encoding="utf-8")))
         for hook in (h for g in groups for h in g.get("hooks", [])):
-            if cli.HOOK_MARK in str(hook.get("command", "")):
+            if core.HOOK_MARK in str(hook.get("command", "")):
                 limit = hook.get("timeout", CLAUDE_DEFAULT_TIMEOUT)
                 return limit if isinstance(limit, (int, float)) else CLAUDE_DEFAULT_TIMEOUT
     except Exception:
@@ -220,9 +214,7 @@ def off(newest, installed, kind):
 def news_leads(source, version, lock):
     """The condensed what's-new lines between the project's recorded version and `version`,
     read from the upgraded package's CHANGELOG."""
-    from . import cli
-
-    found = whatsnew.news(cli.PackageSource(source.root, version), lock)
+    found = whatsnew.news(core.PackageSource(source.root, version), lock)
     return [e.lead for s in (found.sections if found else []) for e in s.entries]
 
 
@@ -278,11 +270,9 @@ def last_line(text):
 def notice(source, project, tool="claude", fetch=None, run=None, cache=None, kind=DETECT):
     """(notice or None, whether the tool or project changed) for the session start. The
     caller drops its own update notice when they changed: it was worked out by the old code."""
-    from . import cli
-
     installed = source.current()
     clear_restart(project, installed)
-    lock = cli.load_lock(project)
+    lock = core.load_lock(project)
     choice = lock.get("autoupdate")
     newest = latest(fetch, cache)
     newest = newest if is_newer(newest, installed) else None
@@ -302,16 +292,14 @@ def notice(source, project, tool="claude", fetch=None, run=None, cache=None, kin
 def cmd_autoupdate(source, project, state=None):
     """`majles autoupdate [on|off]`: show the project's choice, or record it. Turning it on
     also merges the hooks it needs into the project's own settings."""
-    from . import cli
-
-    lock = cli.load_lock(project)
+    lock = core.load_lock(project)
     if state is None:
         choice = lock.get("autoupdate")
         said = {True: "on", False: "off"}.get(choice, "not chosen yet; the next session after a new release asks")
         print(f"Automatic updates: {said}")
         return 0
     lock["autoupdate"] = state == "on"
-    cli.save_lock(project, lock)
+    core.save_lock(project, lock)
     if state == "off":
         print("Automatic updates are off. Each session start says when a new Majles is out, with the "
               "command that installs it.")
@@ -320,8 +308,8 @@ def cmd_autoupdate(source, project, state=None):
           "project; each reply then asks for a new session, until one starts.")
     merged, step = whatsnew.hook_offer(project, source, source.current(), [])
     if merged:
-        cli.write(project, cli.SETTINGS, merged)
-        print(f"  merged Majles's hooks into {cli.SETTINGS}; they take effect in the next session")
+        core.write(project, core.SETTINGS, merged)
+        print(f"  merged Majles's hooks into {core.SETTINGS}; they take effect in the next session")
     if step:
         print(f"  Your step: {step}")
     return 0

@@ -20,7 +20,7 @@ except ImportError:  # 3.10: the Codex tests check the text instead
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-from majles import __version__, cli, tools  # noqa: E402
+from majles import __version__, cli, core, tools  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -100,7 +100,7 @@ class Base(unittest.TestCase):
         run("git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "c", cwd=self.bp)
 
     def lock(self):
-        return json.loads((self.project / cli.LOCK).read_text())
+        return json.loads((self.project / core.LOCK).read_text())
 
     def read(self, path):
         return (self.project / path).read_text()
@@ -118,7 +118,7 @@ class Render(Base):
         self.assertEqual(lock["tools"], ["claude", "cursor"])
         self.assertEqual(sorted(lock["generated"]), sorted(RENDERED + CURSOR))
         for path in RENDERED + CURSOR:
-            self.assertEqual(lock["generated"][path], cli.digest((self.project / path).read_bytes()))
+            self.assertEqual(lock["generated"][path], core.digest((self.project / path).read_bytes()))
         self.assertNotIn("AGENTS.md", lock["files"])  # shared-file sync never sees them
 
     def test_agents_md_points_to_claude_md_and_lists_rules_team_and_skills(self):
@@ -142,7 +142,7 @@ class Render(Base):
 
     def test_the_real_template_fits_codex_agents_md_limit(self):
         # Codex reads at most 32 KiB of AGENTS.md (decision 29). Every module on, the largest case.
-        source = cli.PackageSource(ROOT, __version__)
+        source = core.PackageSource(ROOT, __version__)
         lock = {"modules": sorted({e[0] for e in source.manifest(__version__)})}
         files = tools.rendered(tools.template(source, __version__, lock), ["codex"])
         size = len(files["AGENTS.md"])
@@ -165,13 +165,13 @@ class Validation(Base):
 
     def test_names_are_checked_deduplicated_and_claude_comes_first(self):
         self.assertEqual(tools.parse("Cursor, copilot,cursor"), ["claude", "cursor", "copilot"])
-        with self.assertRaises(cli.MajlesError) as caught:
+        with self.assertRaises(core.MajlesError) as caught:
             tools.parse("cursor,vim")
         self.assertIn("claude, codex, cursor, copilot, gemini", str(caught.exception))
 
     def test_new_with_a_bad_name_writes_nothing(self):
         other = pathlib.Path(self.tmp.name) / "other"
-        with self.assertRaises(cli.MajlesError):
+        with self.assertRaises(core.MajlesError):
             cli.cmd_new(self.bp, str(other), None, "vim")
         self.assertFalse(other.exists())
 
@@ -184,14 +184,14 @@ class Validation(Base):
 
     def test_claude_cannot_be_removed_and_unknown_names_are_refused(self):
         for args in (("remove", "claude"), ("add", "vim"), ("add", None)):
-            with self.subTest(args=args), self.assertRaises(cli.MajlesError):
+            with self.subTest(args=args), self.assertRaises(core.MajlesError):
                 tools.cmd_tools(self.bp, self.project, *args)
         self.assertEqual(self.lock()["tools"], ["claude"])
 
     def test_a_project_from_before_tools_syncs_as_before(self):
         lock = self.lock()
         del lock["tools"]
-        cli.save_lock(self.project, lock)
+        core.save_lock(self.project, lock)
         self.assertIn("up to date", self.sync()[1])
         self.assertEqual(self.tools()[1].splitlines()[0], "proj uses: claude")
 
@@ -257,7 +257,7 @@ class Conflicts(Base):
     def test_a_file_majles_did_not_make_is_never_overwritten(self):
         lock = self.lock()
         del lock["generated"]["AGENTS.md"]
-        cli.save_lock(self.project, lock)
+        core.save_lock(self.project, lock)
         (self.project / "AGENTS.md").write_text("the project's own\n")
         code, out = self.sync()
         self.assertEqual(code, 1)
@@ -275,9 +275,9 @@ class Conflicts(Base):
     def test_an_unsafe_path_in_the_lock_is_refused_before_anything_is_written(self):
         lock = self.lock()
         lock["generated"]["../outside.md"] = "0" * 64
-        cli.save_lock(self.project, lock)
+        core.save_lock(self.project, lock)
         (self.project / "AGENTS.md").unlink()
-        with self.assertRaises(cli.MajlesError):
+        with self.assertRaises(core.MajlesError):
             self.sync()
         self.assertFalse((self.project / "AGENTS.md").exists())
 
@@ -347,7 +347,7 @@ class Copilot(Base):
         self.assertIn("majles check --for copilot .", hook["bash"])
 
     def test_the_real_team_maps_fully_and_fits_copilots_prompt_limit(self):
-        source = cli.PackageSource(ROOT, __version__)
+        source = core.PackageSource(ROOT, __version__)
         lock = {"modules": sorted({e[0] for e in source.manifest(__version__)})}
         files = tools.rendered(tools.template(source, __version__, lock), ["copilot"])
         agents = {d: v.decode() for d, v in files.items() if d.endswith(".agent.md")}
@@ -417,7 +417,7 @@ class Codex(Base):
         self.assertTrue(hook["command"].endswith("exit 0"))
 
     def test_the_real_team_renders_as_valid_toml(self):
-        source = cli.PackageSource(ROOT, __version__)
+        source = core.PackageSource(ROOT, __version__)
         lock = {"modules": sorted({e[0] for e in source.manifest(__version__)})}
         files = tools.rendered(tools.template(source, __version__, lock), ["codex"])
         agents = {d: v.decode() for d, v in files.items() if d.startswith(".codex/agents/")}
@@ -459,7 +459,7 @@ class Gemini(Base):
         self.assertIn('majles check --for gemini "${GEMINI_PROJECT_DIR:-.}"', hook["command"])
 
     def test_the_real_team_maps_fully(self):
-        source = cli.PackageSource(ROOT, __version__)
+        source = core.PackageSource(ROOT, __version__)
         lock = {"modules": sorted({e[0] for e in source.manifest(__version__)})}
         files = tools.rendered(tools.template(source, __version__, lock), ["gemini"])
         agents = {d: v.decode() for d, v in files.items() if d.startswith(".gemini/agents/")}

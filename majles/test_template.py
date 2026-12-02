@@ -19,6 +19,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from majles import cli as bp  # noqa: E402
+from majles import core  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 GUIDE = ROOT / "template" / "SETUP.md"  # the setup procedure, shipped once
@@ -38,7 +39,7 @@ PRODUCT_WORDS = re.compile(r"\b(catalog|invoices?|recipes?|playlists?|arabic)\b"
 ALLOWED_WORDS = {"optional/i18n/.claude/rules/i18n.md",
                  "template/SETUP.md"}  # the interview names example domains
 
-ENTRIES = bp.parse_manifest((ROOT / bp.MANIFEST).read_text(encoding="utf-8"))
+ENTRIES = core.parse_manifest((ROOT / core.MANIFEST).read_text(encoding="utf-8"))
 
 
 def git_listed(root):
@@ -101,7 +102,7 @@ class Manifest(unittest.TestCase):
         listed = {src for _, _, src, _ in ENTRIES}
         unlisted = sorted(f for f in set(repo_files()) - listed - NOT_SHIPPED
                           if f.split("/")[0] not in NOT_SHIPPED_DIRS)
-        self.assertFalse(unlisted, f"not in {bp.MANIFEST}; add it as shared or once: {unlisted}")
+        self.assertFalse(unlisted, f"not in {core.MANIFEST}; add it as shared or once: {unlisted}")
 
     def test_the_repo_files_never_ship(self):
         # The root CLAUDE.md and README.md describe this repo; a project gets template/'s.
@@ -158,7 +159,7 @@ class Manifest(unittest.TestCase):
 
     def test_the_manifest_header_names_the_default_modules(self):
         # Issue #26: the comment said core and ui while `new` also turned on beads.
-        header = next(l for l in text(bp.MANIFEST).splitlines() if l.startswith("# New projects get"))
+        header = next(l for l in text(core.MANIFEST).splitlines() if l.startswith("# New projects get"))
         self.assertEqual(set(re.findall(r"\[(\w+)\]", header)), set(bp.DEFAULT_MODULES))
 
     def test_every_agent_pins_opus_or_sonnet(self):
@@ -540,7 +541,7 @@ class PrivateName:
 PRIVATE = PrivateName(PRIVATE_DIGESTS)
 # The old name may stay only where it is needed to read projects made before the rename.
 OLD_NAME = re.compile("boiler" + "plate|maj" + "lis", re.I)  # the two earlier names
-COMPATIBILITY = {"majles/cli.py", "majles/test_cli.py", "majles/test_template.py"}
+COMPATIBILITY = {"majles/cli.py", "majles/core.py", "majles/test_cli.py", "majles/test_template.py"}
 # Repo-level files that name the maintainer's account on purpose: the sponsor link,
 # the author line, the conduct contact and the package URLs. Exempt by name only.
 # The issue chooser links to the repo's private security advisories.

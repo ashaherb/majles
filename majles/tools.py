@@ -26,7 +26,7 @@ import collections
 import json
 import re
 
-from . import cli
+from . import core
 
 TOOLS_KEY = "tools"  # lock key: the tools the project uses, "claude" always first
 GENERATED = "generated"  # lock key: {path: digest} of every file rendered here
@@ -371,7 +371,7 @@ def gemini_hook():
 
 
 def is_ours(hook):
-    return cli.HOOK_MARK in str(hook.get("command", ""))
+    return core.HOOK_MARK in str(hook.get("command", ""))
 
 
 def load_settings(data):
@@ -379,7 +379,7 @@ def load_settings(data):
         settings = json.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
         raise ValueError("it is not valid JSON") from None
-    cli.session_hooks(settings)  # ValueError unless an object with hooks in the usual shape
+    core.session_hooks(settings)  # ValueError unless an object with hooks in the usual shape
     context = settings.get("context", {})
     if not isinstance(context, dict):
         raise ValueError("its `context` is not an object")
@@ -426,7 +426,7 @@ def merge_gemini_settings(data, replace=False):
         context["fileName"] = [AGENTS_MD, *names]
     if replace:
         take_out_hook(settings)
-    if not any(is_ours(h) for g in cli.session_hooks(settings) for h in g.get("hooks", [])):
+    if not any(is_ours(h) for g in core.session_hooks(settings) for h in g.get("hooks", [])):
         # Gemini matches a lifecycle event by exact string; "*" matches every way a session starts.
         group = {"matcher": "*", "hooks": [gemini_hook()]}
         settings.setdefault("hooks", {}).setdefault("SessionStart", []).append(group)
@@ -504,7 +504,7 @@ def parse(names):
     chosen = []
     for name in (n.strip().lower() for n in names):
         if name and name not in ADAPTERS:
-            raise cli.MajlesError(f"no tool named {name!r}. Choose from: {', '.join(ADAPTERS)}")
+            raise core.MajlesError(f"no tool named {name!r}. Choose from: {', '.join(ADAPTERS)}")
         if name and name not in chosen:
             chosen.append(name)
     return ["claude"] + [n for n in chosen if n != "claude"]
@@ -538,9 +538,9 @@ def render_new(source, ref, project, lock):
     """Write the rendered files into a new project and record them in the lock."""
     files = rendered(template(source, ref, lock), of(lock))
     for dest, data in files.items():
-        cli.inside(project, dest)
-        cli.write(project, dest, data)
-        lock.setdefault(GENERATED, {})[dest] = cli.digest(data)
+        core.inside(project, dest)
+        core.write(project, dest, data)
+        lock.setdefault(GENERATED, {})[dest] = core.digest(data)
 
 
 def plan(source, project, lock, ref, take=()):
@@ -551,7 +551,7 @@ def plan(source, project, lock, ref, take=()):
     detached = set(lock.get("detached", []))
     wanted = {d: v for d, v in rendered(template(source, ref, lock), names).items() if d not in detached}
     for dest in [*wanted, *recorded]:
-        cli.inside(project, dest)  # refuse an unsafe path before anything is read or written
+        core.inside(project, dest)  # refuse an unsafe path before anything is read or written
     actions, conflicts = [], []
     for dest, new in wanted.items():
         p, was = project / dest, recorded.get(dest)
@@ -559,10 +559,10 @@ def plan(source, project, lock, ref, take=()):
             if was is None or dest in take:
                 actions.append(("add", dest, new, None))
             else:
-                conflicts.append((dest, cli.DELETED_HERE))
+                conflicts.append((dest, core.DELETED_HERE))
             continue
         data = p.read_bytes()
-        current = cli.digest(data)
+        current = core.digest(data)
         if dest in MERGED:
             merged = merge_into(dest, data, new, replace=current == was, take=dest in take, conflicts=conflicts)
             if merged is None:
@@ -572,7 +572,7 @@ def plan(source, project, lock, ref, take=()):
             elif was != current:
                 actions.append(("track", dest, data, None))
             continue
-        if current == cli.digest(new):
+        if current == core.digest(new):
             if was != current:
                 actions.append(("track", dest, new, None))
         elif dest in take or (was is not None and current == was):
@@ -588,7 +588,7 @@ def plan(source, project, lock, ref, take=()):
             actions.append(("forget", dest, None, None))
         elif dest in MERGED:
             actions += take_out_of(dest, p.read_bytes(), dest in take, conflicts)
-        elif cli.digest(p.read_bytes()) == was or dest in take:
+        elif core.digest(p.read_bytes()) == was or dest in take:
             actions.append(("remove", dest, None, None))
         else:
             conflicts.append((dest, "no tool needs it any more, but it was edited here"))
@@ -631,11 +631,11 @@ def apply(project, lock, actions):
     for action, dest, data, note in actions:
         if action in ("add", "update", "track"):
             if action != "track":
-                cli.write(project, dest, data)
+                core.write(project, dest, data)
             if note == UNMERGE:
                 generated.pop(dest, None)
             else:
-                generated[dest] = cli.digest(data)
+                generated[dest] = core.digest(data)
         elif action in ("remove", "forget"):
             (project / dest).unlink(missing_ok=True)
             generated.pop(dest, None)
@@ -655,10 +655,10 @@ def prune(project, folder):
 
 
 def cmd_tools(bp, project, action=None, name=None):
-    lock = cli.load_lock(project)
+    lock = core.load_lock(project)
     names = of(lock)
     if action is None:
-        source = cli.as_source(bp)
+        source = core.as_source(bp)
         t = template(source, source.current(), lock)
         print(f"{project.name} uses: {', '.join(names)}")
         for n in names:
@@ -667,21 +667,21 @@ def cmd_tools(bp, project, action=None, name=None):
             print(f"  {n:<8} {ADAPTERS[n].title}: {shown}")
         for note in notes(names):
             print(f"  {note}")
-        print(f"Change it with `{cli.SELF} tools add|remove <name>`. Choose from: {', '.join(ADAPTERS)}")
+        print(f"Change it with `{core.SELF} tools add|remove <name>`. Choose from: {', '.join(ADAPTERS)}")
         return 0
     if not name:
-        raise cli.MajlesError(f"name the tool to {action}: {', '.join(ADAPTERS)}")
+        raise core.MajlesError(f"name the tool to {action}: {', '.join(ADAPTERS)}")
     name = parse([name])[-1]
     if name == "claude":
-        raise cli.MajlesError("claude cannot be added or removed: its files are the source "
+        raise core.MajlesError("claude cannot be added or removed: its files are the source "
                               "the other tools' files are rendered from")
     if (name in names) == (action == "add"):
         print(f"{name} is already {'on' if action == 'add' else 'off'}.")
         return 0
     lock[TOOLS_KEY] = names + [name] if action == "add" else [n for n in names if n != name]
-    cli.save_lock(project, lock)
+    core.save_lock(project, lock)
     print(f"{name} is {'on' if action == 'add' else 'off'}.")
     for note in notes([name] if action == "add" else []):
         print(f"  {note}")
-    print(f"Preview its files with `{cli.SELF} sync`, then write them with `{cli.SELF} sync --apply`.")
+    print(f"Preview its files with `{core.SELF} sync`, then write them with `{core.SELF} sync --apply`.")
     return 0

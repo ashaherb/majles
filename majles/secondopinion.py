@@ -27,7 +27,7 @@ import shutil
 import sys
 import tempfile
 
-from . import cli, donecheck
+from . import core, donecheck
 
 # name: the executable, then the arguments before the prompt. Detection follows this order.
 TOOLS = {"codex": ["codex", "exec", "--sandbox", "read-only"], "gemini": ["gemini", "-p"],
@@ -53,7 +53,7 @@ what to do instead."""
 
 
 def default_run(argv, cwd=None, timeout=60):
-    return cli.run_tool(*argv, cwd=cwd, timeout=timeout)
+    return core.run_tool(*argv, cwd=cwd, timeout=timeout)
 
 
 def installed(which=shutil.which):
@@ -67,26 +67,26 @@ def the_diff(project, target, run, which):
     if re.fullmatch(r"#?\d+", target):
         ok, why = donecheck.on_github(project, run, which)
         if not ok:
-            raise cli.MajlesError(f"second-opinion: can't read pull request {target} here: {why}. "
+            raise core.MajlesError(f"second-opinion: can't read pull request {target} here: {why}. "
                                   "Name a git range instead, such as main..my-branch")
         argv = ["gh", "pr", "diff", target.lstrip("#")]
     elif target.startswith("-"):
-        raise cli.MajlesError(f"second-opinion: {target!r} is not a git range")
+        raise core.MajlesError(f"second-opinion: {target!r} is not a git range")
     else:
         argv = ["git", "diff", target]
     r = run(argv, cwd=project)
     if r is None or r.returncode != 0:
         said = ((r.stderr or "").strip().splitlines() or [""])[0] if r else "it did not run"
-        raise cli.MajlesError(f"second-opinion: `{' '.join(argv)}` failed: {said}")
+        raise core.MajlesError(f"second-opinion: `{' '.join(argv)}` failed: {said}")
     if not r.stdout.strip():
-        raise cli.MajlesError(f"second-opinion: {target} has no changes to review")
+        raise core.MajlesError(f"second-opinion: {target} has no changes to review")
     return r.stdout, " ".join(argv)
 
 
 def brief(project):
     path = project / CRITIC
     if not path.is_file():
-        raise cli.MajlesError(f"second-opinion: no {CRITIC} to brief the reviewer with")
+        raise core.MajlesError(f"second-opinion: no {CRITIC} to brief the reviewer with")
     text = path.read_text(encoding="utf-8")
     return text.split("\n---\n", 1)[1].strip() if text.startswith("---\n") and "\n---\n" in text else text.strip()
 
@@ -129,10 +129,10 @@ def pick(tool, which):
     found = installed(which)
     if tool:
         if tool not in found:
-            raise cli.MajlesError(f"second-opinion: {tool} is not installed (`{TOOLS[tool][0]}` is not on the PATH)")
+            raise core.MajlesError(f"second-opinion: {tool} is not installed (`{TOOLS[tool][0]}` is not on the PATH)")
         return tool
     if not found:
-        raise cli.MajlesError("second-opinion: none of these is installed: "
+        raise core.MajlesError("second-opinion: none of these is installed: "
                               + ", ".join(f"{n} (`{TOOLS[n][0]}`)" for n in TOOLS))
     return found[0]
 

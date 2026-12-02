@@ -25,7 +25,8 @@ that reverses a recorded decision needs to say so and argue for it.
 - **Modules** are in `optional/`.
 - `majles/manifest.txt` lists every shipped file as `shared` or `once`, by
   module. `majles/cli.py` is the command-line tool, `majles/core.py` what its
-  modules share, and `majles/doctor.py` the `majles doctor` checks.
+  modules share, `majles/doctor.py` the `majles doctor` checks, and `majles/lint.py`
+  the `majles lint` checks.
 
 Three rules keep the template usable by anyone:
 

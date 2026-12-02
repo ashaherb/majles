@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-from majles import cli, core, uilint  # noqa: E402
+from majles import core, lint, uilint  # noqa: E402
 
 
 class Lines(unittest.TestCase):
@@ -171,7 +171,7 @@ class Project(unittest.TestCase):
         path.write_text(text)
 
     def lint(self):
-        return cli.lint_ui(self.project)
+        return lint.lint_ui(self.project)
 
     def test_finds_each_kind_with_its_place(self):
         self.write("design/tokens.css", ":root { --ink: #111; }\n")
@@ -289,10 +289,10 @@ class Project(unittest.TestCase):
         self.write("src/app.css", "a { margin-left: 0; }\n")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertEqual(cli.cmd_lint(self.project), 0)
-            self.assertEqual(cli.cmd_lint(self.project, strict=True), 1)
+            self.assertEqual(lint.cmd_lint(self.project), 0)
+            self.assertEqual(lint.cmd_lint(self.project, strict=True), 1)
         self.assertIn("warning: src/app.css:1: margin-left", out.getvalue())
-        self.assertIn("1 screen line off ui-defaults.md", cli.lint_notice(self.project))
+        self.assertIn("1 screen line off ui-defaults.md", lint.lint_notice(self.project))
 
 
 if __name__ == "__main__":

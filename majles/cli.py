@@ -94,11 +94,11 @@ import subprocess
 import sys
 import textwrap
 
-from . import __version__, autoupdate, doctor, donecheck, secondopinion, tools, uilint, usage, whatsnew
+from . import __version__, autoupdate, doctor, donecheck, lint, secondopinion, tools, usage, whatsnew
 from .core import (BD_BAD_NOTE, BD_BAD_VERSION, DELETED_HERE, HOOK_COMMAND, HOOK_EVENTS, LEGACY_HOOK_MARKS,
-                   LEGACY_LOCKS, LOCK, NODE_MAJOR, SELF, SETTINGS, MajlesError, as_source, check_lock_paths,
-                   default_source, digest, enclosing_project, git_dir, has_lock, inside, install_lines,
-                   lint_main_guard, load_lock, lock_path, merge_session_hook, node_major, recorded,
+                   LEGACY_LOCKS, LOCK, NODE_MAJOR, SELF, SETTINGS, SETUP_GUIDE, MajlesError, as_source,
+                   check_lock_paths, default_source, digest, enclosing_project, git_dir, has_lock, inside,
+                   install_lines, load_lock, lock_path, merge_session_hook, node_major, recorded,
                    recorded_label, save_lock, session_hooks, shown, tool_output, write)
 
 # Compatibility with projects made under the earlier names: "boilerplate", then "Majlis".
@@ -658,18 +658,6 @@ def update_notice(bp, project):
     return f"Majles update available: {files}. `{SELF} sync` shows what's new for you."
 
 
-def lint_notice(project):
-    n, w, d = len(lint(project)), len(trace(project)[1]), len(lint_writing(project)[0])
-    u = len(lint_ui(project))
-    if not n and not w and not d and not u:
-        return None
-    counts = [f"{n} finding{'s' if n != 1 else ''}"] if n else []
-    counts += [f"{w} limit{'s' if w != 1 else ''} with no source"] if w else []
-    counts += [f"{d} document{'s' if d != 1 else ''} off writing.md"] if d else []
-    counts += [f"{u} screen line{'s' if u != 1 else ''} off ui-defaults.md"] if u else []
-    return f"Lint: {', '.join(counts)}. Run: {SELF} lint"
-
-
 CHECK_ADVICE = ("\nMention this to the developer once. Do not sync unless they ask (.claude/rules/majles.md). "
                 "Bring open assumptions to them two at a time (.claude/rules/assumptions.md).")
 
@@ -693,9 +681,9 @@ def session_notices(bp, project, tool="claude"):
     except Exception:
         pass
     behind = () if updated else (lambda: update_notice(bp, project),)
-    for notice in behind + (lambda: lint_notice(project),
+    for notice in behind + (lambda: lint.lint_notice(project),
                             lambda: migrate_notice(project), lambda: board_notice(project),
-                            lambda: assumptions_notice(project)):
+                            lambda: lint.assumptions_notice(project)):
         try:
             msg = notice()
         except Exception:
@@ -981,33 +969,10 @@ def cmd_board(bp, project, system=None):
     return 1
 
 
-# ---------------------------------------------------------------- research
+# ---------------------------------------------------------------- research-find
 
 
-DEPTHS = ("Shallow", "Medium", "Deep")
-MAX_OPEN = 4
-MAX_QUESTIONS = 4
 STALE_DAYS = 90
-MAX_ADRS_PER_SLICE = 5
-MAX_CLAUDE_BYTES = 16_000
-MAX_RULE_BYTES = 5_000
-NEEDED_BY_SINCE = "2026-10-23"  # ADRs dated before slices existed are not asked for `Needed by:`
-QUESTION = re.compile(r"^###\s+(Q\d+)\b(.*)$")
-DEPTH_WORD = re.compile(r"\b(Shallow|Medium|Deep)\b", re.I)
-
-
-def read_lines(path):
-    return path.read_text(encoding="utf-8", errors="replace").splitlines()
-
-
-def field(lines, key):
-    """The value of a `Key: value` line, allowing **bold** around the key; None if absent."""
-    pattern = re.compile(rf"^\**{re.escape(key)}\**:\**\s*(.*)$", re.I)
-    for line in lines:
-        m = pattern.match(line.strip())
-        if m:
-            return m.group(1).strip()
-    return None
 
 
 def section(lines, heading):
@@ -1022,486 +987,6 @@ def section(lines, heading):
     return out
 
 
-def lint_request(lines):
-    """What an open request.md breaks in the research rules."""
-    out = []
-    first = next((i for i, l in enumerate(lines) if l.startswith("## ")), len(lines))
-    header = lines[:first]
-    depth = field(header, "Depth")
-    named = {d.capitalize() for d in DEPTH_WORD.findall(depth or "")}
-    if depth is None:
-        out.append("no `Depth:` line in the header")
-    elif len(named) != 1:
-        out.append(f"`Depth: {depth}` must name exactly one of Shallow, Medium, Deep")
-    if not field(header, "Blocks"):
-        out.append("no `Blocks:` line in the header: name the next step that waits for this")
-
-    questions, current = [], None
-    for line in lines[first:]:
-        m = QUESTION.match(line)
-        if m:
-            current = {"id": m.group(1), "depths": DEPTH_WORD.findall(m.group(2)), "body": []}
-            questions.append(current)
-        elif line.startswith("#"):
-            current = None
-        elif current is not None:
-            current["body"].append(line)
-    if not questions:
-        out.append("no questions: write each as `### Q1. <the question>`")
-    if len(questions) > MAX_QUESTIONS:
-        out.append(f"{len(questions)} questions; at most {MAX_QUESTIONS} per request")
-    for q in questions:
-        named |= {d.capitalize() for d in q["depths"]}
-        if not field(q["body"], "Changes"):
-            out.append(f"{q['id']} has no `Changes:` line: the decision it feeds, and the answer that flips it")
-    if len(named) > 1:
-        out.append(f"mixed depths ({', '.join(d for d in DEPTHS if d in named)}): "
-                   "split into one request per depth")
-    return out
-
-
-def lint(project, strict=False):
-    """Findings, one string each, for the rules a script can check. With strict, a limit
-    or marker that names no source is a finding too, not only a warning.
-
-    A research task is open while it has request.md and no findings.md. Only open
-    requests are held to the request format: completed tasks are checked only for
-    their decision.md, so research done before these rules is not flagged."""
-    out = []
-    research = project / "docs" / "research"
-    open_requests = []
-    for task in sorted(p for p in research.glob("*") if p.is_dir()):
-        rel = task.relative_to(project).as_posix()
-        if (task / "findings.md").exists():
-            if not (task / "decision.md").exists():
-                out.append(f"{rel}/: has findings.md but no decision.md")
-            continue
-        if (task / "request.md").exists():
-            open_requests.append(rel)
-            out += [f"{rel}/request.md: {m}" for m in lint_request(read_lines(task / "request.md"))]
-    if len(open_requests) > MAX_OPEN:
-        out.append(f"docs/research/: {len(open_requests)} open requests; at most {MAX_OPEN} "
-                   "without the developer's yes")
-
-    accepted = False
-    per_slice = collections.Counter()
-    for adr in sorted((project / "docs" / "adr").glob("[0-9][0-9][0-9][0-9]-*.md")):
-        rel, lines = adr.relative_to(project).as_posix(), read_lines(adr)
-        status = field(lines, "Status")
-        if status is None:
-            out.append(f"{rel}: no `Status:` line")
-        elif status.lower().startswith("accepted"):
-            accepted = True
-            if (field(lines, "Date") or "") >= NEEDED_BY_SINCE and field(lines, "Needed by") is None:
-                out.append(f"{rel}: accepted with no `Needed by: slice N` line")
-        if field(lines, "Research") is None:
-            out.append(f"{rel}: no `Research:` line")
-
-        needed = (field(lines, "Needed by") or "").lower()
-        if status and status.lower().startswith("accepted") and needed.startswith("slice"):
-            per_slice[needed.split()[1].rstrip(".,;") if len(needed.split()) > 1 else "?"] += 1
-    for n, count in sorted(per_slice.items()):
-        if count > MAX_ADRS_PER_SLICE:
-            out.append(f"docs/adr/: {count} accepted ADRs needed by slice {n}; expect a handful. "
-                       "What a user gets belongs in a spec, not an ADR (.claude/rules/decisions.md)")
-
-    claude = project / "CLAUDE.md"
-    if accepted and claude.exists() and any(l.strip() == "## Phase 0 brief" for l in read_lines(claude)):
-        out.append("CLAUDE.md: still has the Phase 0 brief, but docs/adr/ holds an accepted ADR. "
-                   "The status may be stale.")
-    out += lint_standing(project)
-    out += lint_main_guard(project)
-    found, uncited = trace(project)
-    out += found + (uncited + lint_writing(project)[0] + lint_ui(project) if strict else [])
-    # Before setup, placeholders are expected; after it (no setup block in CLAUDE.md), one left is a slip.
-    if setup_done(project):
-        out += [f"{f}: placeholder left after setup" for f in placeholders(project)]
-    return out
-
-
-def lint_ui(project):
-    """Warnings for the screens, with the ui module on (majles/uilint.py); findings under --strict."""
-    try:
-        modules = load_lock(project).get("modules", [])
-    except (MajlesError, ValueError, OSError):
-        return []
-    return uilint.lint_ui(project, modules)
-
-
-def lint_standing(project):
-    """CLAUDE.md and the rules go with every call of every agent (.claude/rules/tokens.md)."""
-    out = []
-    claude = project / "CLAUDE.md"
-    if claude.exists() and claude.stat().st_size > MAX_CLAUDE_BYTES:
-        out.append(f"CLAUDE.md: {claude.stat().st_size // 1000} KB; keep it under {MAX_CLAUDE_BYTES // 1000} KB. "
-                   "Move later slices, history and detail to docs/ (.claude/rules/tokens.md)")
-    for rule in sorted((project / ".claude" / "rules").glob("*.md")):
-        if rule.stat().st_size > MAX_RULE_BYTES:
-            out.append(f".claude/rules/{rule.name}: {rule.stat().st_size // 1000} KB; a rule over "
-                       f"{MAX_RULE_BYTES // 1000} KB belongs in docs/ (.claude/rules/tokens.md)")
-    return out
-
-
-# ---------------------------------------------------------------- writing
-#
-# .claude/rules/writing.md: each document opens with a TLDR block and stays within a word
-# budget (DECISIONS.md, entry 32). Off until a project has the rule, so an old project
-# linted by a newer majles sees nothing; a document first committed before the rule was
-# is grandfathered, reported once as info.
-
-WRITING_RULE = ".claude/rules/writing.md"
-BLOCK_LINES = 15
-BLOCK_LABELS = (re.compile(r"\*\*TLDR[.:]?\*\*"), re.compile(r"\*\*Your call[.:]?\*\*"),
-                re.compile(r"\*\*Next[.:]?\*\*"))
-FINDINGS_WORDS = {"Shallow": 500, "Medium": 900, "Deep": 1500}
-WORD = re.compile(r"\S*[^\W_]\S*")  # a token with a letter or digit in it, so `|---|` is no word
-
-
-def written_documents(project):
-    """(path, what it is, word budget) for each document writing.md budgets. READMEs and
-    the research backlog are formats and lists, not documents, so they are left out."""
-    docs = project / "docs"
-
-    def every(folder, pattern="*.md"):
-        return [p for p in sorted((docs / folder).glob(pattern)) if p.name != "README.md"]
-
-    out = [(p, "an ADR", 350) for p in every("adr")]
-    out += [(p, "a spec", 600) for p in every("specs")]
-    for task in sorted(p for p in (docs / "research").glob("*") if p.is_dir()):
-        request = task / "request.md"
-        depth = field(read_lines(request), "Depth") if request.is_file() else None
-        depth = (DEPTH_WORD.findall(depth or "") or ["Deep"])[0].capitalize()
-        out += [(task / "request.md", "a research request", 250),
-                (task / "findings.md", f"{depth} findings", FINDINGS_WORDS[depth]),
-                (task / "decision.md", "a research decision", 200)]
-    out += [(p, "a review", 400) for p in every("reviews") + every("security", "[0-9]*.md")]
-    out += [(p, "an engineering spec", 600) for p in every("engineering")]
-    return [d for d in out if d[0].is_file()]
-
-
-def first_added(project, paths):
-    """{path: the time of the commit that first added it}, from one `git log`. {} without git."""
-    try:
-        r = subprocess.run(["git", "-C", str(project), "-c", "core.quotePath=false", "log",
-                            "--no-renames", "--diff-filter=A",
-                            "--format=%x00%ct", "--name-only", "--", *paths],
-                           capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.SubprocessError):
-        return {}
-    added = {}
-    for chunk in r.stdout.split("\x00")[1:]:  # newest first, so the oldest add is kept last
-        when, *names = chunk.strip().splitlines()
-        added.update((n, int(when)) for n in names if n)
-    return added
-
-
-def words_after_block(lines):
-    """Words after the TLDR block (or in the whole file without one), outside code fences."""
-    end = 0
-    for i, line in enumerate(lines[:BLOCK_LINES]):
-        if BLOCK_LABELS[2].search(line):
-            end = i + 1
-            while end < len(lines) and lines[end].strip() and not lines[end].startswith("#"):
-                end += 1  # the rest of the Next line's paragraph
-            break
-    return sum(len(WORD.findall(text)) for _, text in unfenced(lines[end:]))
-
-
-def lint_writing(project):
-    """(warnings, info): what breaks writing.md. A warning is a finding under `lint --strict`."""
-    if not (project / WRITING_RULE).is_file():
-        return [], []
-    docs = written_documents(project)
-    added = first_added(project, ["docs", WRITING_RULE])
-    since = added.get(WRITING_RULE, float("inf"))  # not committed yet: everything committed is older
-    warnings, old = [], 0
-    for path, kind, budget in docs:
-        rel, lines = path.relative_to(project).as_posix(), read_lines(path)
-        found = []
-        if not all(any(label.search(l) for l in lines[:BLOCK_LINES]) for label in BLOCK_LABELS):
-            found.append(f"{rel}: no TLDR block in its first {BLOCK_LINES} lines "
-                         "(**TLDR.**, **Your call:**, **Next:**; .claude/rules/writing.md)")
-        n = words_after_block(lines)
-        if n > budget:
-            found.append(f"{rel}: {n} words after the TLDR block, over the {budget} for {kind}. "
-                         "Cut it, or split it in two (.claude/rules/writing.md)")
-        if found and added.get(rel, since) < since:
-            old += 1
-        else:
-            warnings += found
-    info = [f"{old} document{'s' if old != 1 else ''} written before {WRITING_RULE} reached this "
-            "project miss its TLDR block or word budget; they are not held to it"] if old else []
-    return warnings, info
-
-
-# ---------------------------------------------------------------- assumptions
-#
-# docs/assumptions.md registers every limit the team assumed (.claude/rules/assumptions.md).
-# lint traces each limit to the developer's words (d-N) or an assumption (A-N), check names
-# the ones still open, and `majles assumptions` lists them all (DECISIONS.md, entry 15).
-
-REGISTER = "docs/assumptions.md"
-ENTRY = re.compile(r"^##\s+A-(\d+)\.?\s+(.*)$")
-A_ID = re.compile(r"\bA-\d+\b")
-D_ID = re.compile(r"\bd-\d+\b")
-DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
-STATUSES = ("assumed", "confirmed", "lifted")
-ENTRY_FIELDS = ("Status", "Assumed by", "Why", "Costs the user", "Enforced in", "To lift")
-# A limit forbids, requires, caps or allows one way only. Four words find most of them; the
-# heuristic is kept this simple on purpose, and a false alarm is fixed by citing a source.
-LIMIT = re.compile(r"\b(never|must|only|at most)\b", re.I)
-MARKER = re.compile(r"ASSUMPTION\((A-\d+\b)?")
-NOTICE_NAMES = 5  # the session notice names this many open assumptions, then counts the rest
-
-
-def unfenced(lines):
-    """(line number, line) for every line, with the inside of fenced code blanked out."""
-    fence = False
-    for n, line in enumerate(lines, 1):
-        if line.lstrip().startswith("```"):
-            fence = not fence
-            yield n, ""
-        else:
-            yield n, "" if fence else line
-
-
-def register(project):
-    """The entries of docs/assumptions.md, oldest first: dicts with the id, the limit, the
-    line the entry starts on, its status and its `Key: value` lines. [] with no register."""
-    path = project / REGISTER
-    if not path.is_file():
-        return []
-    entries, current = [], None
-    for n, line in unfenced(read_lines(path)):
-        m = ENTRY.match(line)
-        if m:
-            current = {"id": f"A-{m.group(1)}", "limit": m.group(2).strip(), "line": n, "lines": []}
-            entries.append(current)
-        elif line.startswith("#"):
-            current = None
-        elif current is not None:
-            current["lines"].append(line)
-    for e in entries:
-        e["status"] = (field(e["lines"], "Status") or "").lower()
-    return entries
-
-
-def assumed_on(entry):
-    m = DAY.search(field(entry["lines"], "Assumed by") or "")
-    try:
-        return datetime.date.fromisoformat(m.group(0)) if m else None
-    except ValueError:
-        return None
-
-
-def age(entry, today):
-    since = assumed_on(entry)
-    if since is None:
-        return "age unknown"
-    days = (today - since).days
-    return f"{days} day{'s' if days != 1 else ''}"
-
-
-def lint_register(entries):
-    """What each entry of the register is missing."""
-    out, seen = [], set()
-    for e in entries:
-        where = f"{REGISTER}:{e['line']}: {e['id']}"
-        if e["id"] in seen:
-            out.append(f"{where} is used twice; give the later entry the next free number")
-        seen.add(e["id"])
-        out += [f"{where} has no `{key}:` line" for key in ENTRY_FIELDS if field(e["lines"], key) is None]
-        if e["status"] and e["status"] not in STATUSES:
-            out.append(f"{where}: `Status: {e['status']}` must be one of {', '.join(STATUSES)}")
-        if field(e["lines"], "Assumed by") is not None and assumed_on(e) is None:
-            out.append(f"{where}: `Assumed by:` needs the date, as YYYY-MM-DD")
-        if e["status"] in ("confirmed", "lifted") and not D_ID.search(field(e["lines"], "Decided") or ""):
-            out.append(f"{where} is {e['status']} with no `Decided: d-N` citing the developer's words")
-    return out
-
-
-def limit_files(project):
-    """The rules the project wrote (not Majles's shared ones, which it can detach), the
-    ADRs and the specs: where a limit is set in words."""
-    shared = set(load_lock(project).get("files", {})) if has_lock(project) else set()
-    rules = [p for p in sorted((project / ".claude" / "rules").glob("*.md"))
-             if p.relative_to(project).as_posix() not in shared]
-    adrs = sorted((project / "docs" / "adr").glob("[0-9][0-9][0-9][0-9]-*.md"))
-    specs = [p for p in sorted((project / "docs" / "specs").glob("*.md")) if p.name != "README.md"]
-    return rules + adrs + specs
-
-
-def units(lines):
-    """(line number, text) for each paragraph, list item and table row outside code. A
-    heading or a `**Why:**` paragraph explains a limit rather than sets one, so is left out."""
-    found, start, buf = [], 0, []
-    for n, line in [*unfenced(lines), (0, "")]:
-        s = line.strip()
-        if not s or s.startswith(("#", "|")) or re.match(r"([-*+]|\d+\.)\s", s):
-            if buf and not buf[0].startswith("**Why:**"):
-                found.append((start, " ".join(buf)))
-            buf = []
-            if not s or s.startswith("#"):
-                continue
-        if not buf:
-            start = n
-        buf.append(s)
-    return found
-
-
-def markers(project):
-    """(path, line number, line) for each `ASSUMPTION(` in files git tracks or would track.
-    Markdown and .claude/ only describe the marker, so they are left out."""
-    if not (project / ".git").exists():
-        return []
-    try:
-        r = subprocess.run(["git", "-C", str(project), "grep", "-n", "-I", "-F", "--untracked",
-                            "ASSUMPTION(", "--", ".", ":(exclude)*.md", ":(exclude).claude"],
-                           capture_output=True, text=True, timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        return []
-    found = []
-    for line in r.stdout.splitlines():
-        path, n, text = line.split(":", 2)
-        found.append((path, int(n), text))
-    return found
-
-
-def trace(project):
-    """(findings, warnings): where the project's limits came from.
-
-    A cited A-N that is not in the register, or was lifted, is a finding. A limit word in
-    a paragraph that cites no d-N or A-N, and a marker with no A-N, are warnings, and
-    findings under `lint --strict`. Limits are not traced while SETUP.md is still there,
-    since setup is still writing the project's own files."""
-    entries = register(project)
-    found = lint_register(entries)
-    status = {e["id"]: e["status"] for e in entries}
-    warnings = []
-
-    def cited(where, ids):
-        for i in ids:
-            if i not in status:
-                found.append(f"{where}: cites {i}, which is not in {REGISTER}")
-            elif status[i] == "lifted":
-                found.append(f"{where}: cites {i}, which was lifted; remove the limit here")
-
-    for path in limit_files(project):
-        rel, lines = path.relative_to(project).as_posix(), read_lines(path)
-        for n, line in unfenced(lines):
-            cited(f"{rel}:{n}", A_ID.findall(line))
-        if (project / SETUP_GUIDE).exists():
-            continue
-        for n, text in units(lines):
-            word = LIMIT.search(text)
-            if word and not A_ID.search(text) and not D_ID.search(text):
-                warnings.append(f"{rel}:{n}: \"{word.group(0)}\" cites no d-N or A-N: {text[:70]}")
-    for rel, n, text in markers(project):
-        for m in MARKER.finditer(text):
-            if m.group(1):
-                cited(f"{rel}:{n}", [m.group(1)])
-            else:
-                warnings.append(f"{rel}:{n}: ASSUMPTION( with no id: write ASSUMPTION(A-N: why)")
-    return found, warnings
-
-
-def assumptions_notice(project, today=None):
-    """For the SessionStart hook: the assumptions nobody has confirmed or lifted yet."""
-    waiting = [e for e in register(project) if e["status"] == "assumed"]
-    if not waiting:
-        return None
-    today = today or datetime.date.today()
-    n = len(waiting)
-    lines = [f"{n} assumption{'s' if n != 1 else ''} the developer has not confirmed or lifted "
-             f"({REGISTER}):"]
-    lines += [f"  {e['id']}, {age(e, today)}: {e['limit']}" for e in waiting[:NOTICE_NAMES]]
-    if n > NOTICE_NAMES:
-        lines.append(f"  and {n - NOTICE_NAMES} more")
-    lines.append(f"List them: {SELF} assumptions")
-    return "\n".join(lines)
-
-
-def cmd_assumptions(project, today=None):
-    if not project.is_dir():
-        raise MajlesError(f"{project} is not a directory")
-    entries = register(project)
-    if not entries:
-        print(f"{project.name}: nothing assumed yet ({REGISTER})")
-        return 0
-    today = today or datetime.date.today()
-    heads = {"assumed": "Assumed, waiting for the developer", "confirmed": "Confirmed by the developer",
-             "lifted": "Lifted"}
-    for status in (*STATUSES, None):
-        group = [e for e in entries if (e["status"] if e["status"] in STATUSES else None) == status]
-        if status is None and not group:
-            continue
-        print(f"{heads.get(status, 'No valid status (see majles lint)')} ({len(group)})")
-        for e in group:
-            when = age(e, today) if status == "assumed" else (field(e["lines"], "Decided") or "not decided")
-            print(f"  {e['id']}  {when}  {e['limit']}")
-    return 0
-
-
-SETUP_GUIDE = "SETUP.md"  # the setup procedure, shipped once; its examples are not placeholders
-PLACEHOLDER = re.compile(r"\{\{([A-Z_]+)\}\}")
-
-
-def placeholders(project):
-    """`path:line: {{NAME}}` for every placeholder left in a file the project owns.
-
-    Only the files Majles installed as the project's own (the lock's "once" list) are
-    read, never footage, generated files or anything else in the repo. A path `inside`
-    refuses is skipped here; sync reports it."""
-    lock = load_lock(project) if has_lock(project) else {"once": ["CLAUDE.md", "README.md"]}
-    out = []
-    for rel in sorted(set(lock.get("once", [])) - {SETUP_GUIDE}):
-        try:
-            f = inside(project, rel)
-        except MajlesError:
-            continue
-        if not f.is_file():
-            continue
-        for n, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            out += [f"{rel}:{n}: {{{{{name}}}}}" for name in PLACEHOLDER.findall(line)]
-    return out
-
-
-def setup_done(project):
-    """Setup is done once the SETUP.md it installed is gone. Projects made before SETUP.md
-    shipped never received it, so they are not checked."""
-    if not has_lock(project):
-        return False
-    return SETUP_GUIDE in load_lock(project).get("once", []) and not (project / SETUP_GUIDE).exists()
-
-
-def cmd_placeholders(project):
-    if not project.is_dir():
-        raise MajlesError(f"{project} is not a directory")
-    found = placeholders(project)
-    for f in found:
-        print(f)
-    if not found:
-        print(f"{project.name}: no placeholders left")
-    return 1 if found else 0
-
-
-def cmd_lint(project, strict=False):
-    if not project.is_dir():
-        raise MajlesError(f"{project} is not a directory")
-    findings = lint(project, strict)
-    unwritten, info = lint_writing(project)
-    warnings = [] if strict else trace(project)[1] + unwritten + lint_ui(project)
-    for f in findings:
-        print(f)
-    for w in warnings:
-        print(f"warning: {w}")
-    for i in info:
-        print(f"info: {i}")
-    if not findings and not warnings:
-        print(f"{project.name}: clean")
-    return 1 if findings else 0
-
-
 def cmd_research_find(words, root=None, today=None):
     """List earlier research whose request title or decision matches every word."""
     today = today or datetime.date.today()
@@ -1513,12 +998,12 @@ def cmd_research_find(words, root=None, today=None):
             continue
         title, text = "", []
         if (task / "request.md").exists():
-            lines = read_lines(task / "request.md")
+            lines = lint.read_lines(task / "request.md")
             title = next((l[2:].strip() for l in lines if l.startswith("# ")), "")
             title = re.sub(r"^Research request:\s*", "", title, flags=re.I)
             text.append(title)
         if (task / "decision.md").exists():
-            lines = read_lines(task / "decision.md")
+            lines = lint.read_lines(task / "decision.md")
             text += section(lines, "The decision")
             if not title:
                 title = next((re.sub(r"^Decision:\s*", "", l[2:].strip()) for l in lines
@@ -1694,11 +1179,11 @@ def main(argv=None):
         if a.cmd == "detach":
             return cmd_detach(resolve_project(a.project), a.path)
         if a.cmd == "lint":
-            return cmd_lint(resolve_project(a.project), a.strict)
+            return lint.cmd_lint(resolve_project(a.project), a.strict)
         if a.cmd == "assumptions":
-            return cmd_assumptions(resolve_project(a.project))
+            return lint.cmd_assumptions(resolve_project(a.project))
         if a.cmd == "placeholders":
-            return cmd_placeholders(resolve_project(a.project))
+            return lint.cmd_placeholders(resolve_project(a.project))
         if a.cmd == "research-find":
             return cmd_research_find(a.words, root)
         if a.cmd == "migrate":

@@ -5,7 +5,7 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it. Sync ope
 the bold first sentence of each entry since your project's version, and lists every
 `Your step:` line under "Steps only you can do".
 
-## Unreleased
+## 0.3.1: screens that look less generated, and lighter standing text, 2 December 2026
 
 - **Screens start from a design contract, and lint reads them.** The designer offers two or
   three directions for you to pick, writes `design/contracts/<screen>.md`, and drops the

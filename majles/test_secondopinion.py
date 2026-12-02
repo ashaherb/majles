@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-from majles import cli, secondopinion  # noqa: E402
+from majles import core, secondopinion  # noqa: E402
 from majles.test_cli import quiet  # noqa: E402
 
 DIFF = "diff --git a/app.py b/app.py\n--- a/app.py\n+++ b/app.py\n@@ -1 +1 @@\n-x = 1\n+x = 2\n"
@@ -64,10 +64,10 @@ class SecondOpinion(unittest.TestCase):
         self.assertIn("Would send to gemini", out)
 
     def test_with_no_tool_installed_it_says_which_it_looks_for(self):
-        with self.assertRaises(cli.MajlesError) as e:
+        with self.assertRaises(core.MajlesError) as e:
             secondopinion.cmd_second_opinion(self.project, "main..f", run=self.run, which=having(), ask=False)
         self.assertIn("codex (`codex`)", str(e.exception))
-        with self.assertRaises(cli.MajlesError):
+        with self.assertRaises(core.MajlesError):
             secondopinion.cmd_second_opinion(self.project, "main..f", "copilot", run=self.run,
                                              which=having("codex"), ask=False)
 
@@ -150,14 +150,14 @@ class SecondOpinion(unittest.TestCase):
         code, out = self.go("12", ask=False, run=run, which=having("codex", "gh"))
         self.assertEqual(code, 0, out)
         self.assertIn(["gh", "pr", "diff", "12"], run.calls)
-        with self.assertRaises(cli.MajlesError) as e:
+        with self.assertRaises(core.MajlesError) as e:
             secondopinion.cmd_second_opinion(self.project, "12", run=Fake(git=(0, "/srv/app.git\n", "")),
                                              which=having("codex", "gh"), ask=False)
         self.assertIn("git range", str(e.exception))
 
     def test_an_empty_diff_or_an_option_as_range_is_refused(self):
         for target, run in (("main..main", Fake(git=(0, "", ""))), ("--output=x", self.run)):
-            with self.assertRaises(cli.MajlesError):
+            with self.assertRaises(core.MajlesError):
                 secondopinion.cmd_second_opinion(self.project, target, run=run, which=having("codex"), ask=False)
 
     def test_the_prompt_fences_a_diff_that_holds_backticks(self):

@@ -24,7 +24,7 @@ import pathlib
 import re
 import shutil
 
-from . import cli
+from . import core
 
 PRESENT, MISSING, UNKNOWN, BY_HAND = "present", "missing", "can't check here", "checked by hand"
 Item = collections.namedtuple("Item", "what status detail")
@@ -55,14 +55,14 @@ def parse_target(text):
     m = re.fullmatch(r"#?(\d+)", text) or re.search(r"/pull/(\d+)/?$", text)
     if m:
         return None, int(m.group(1))
-    raise cli.MajlesError(f"done-check: {text!r} is neither a slice (slice-1) nor a pull request number")
+    raise core.MajlesError(f"done-check: {text!r} is neither a slice (slice-1) nor a pull request number")
 
 
 # ---------------------------------------------------------------- GitHub
 
 
 def default_run(argv, cwd=None):
-    return cli.run_tool(*argv, cwd=cwd, timeout=30)
+    return core.run_tool(*argv, cwd=cwd, timeout=30)
 
 
 def on_github(project, run, which):
@@ -225,7 +225,7 @@ def vouched(items, by_hand):
     by_hand = set(by_hand or ())
     unknown = sorted(by_hand - set(KEYS.values()) - {"all"})
     if unknown:
-        raise cli.MajlesError(f"done-check: no item called {', '.join(unknown)}; "
+        raise core.MajlesError(f"done-check: no item called {', '.join(unknown)}; "
                               f"the items are {', '.join(KEYS.values())}, or all")
     return [i._replace(status=BY_HAND) if i.status == UNKNOWN and ({"all", KEYS[i.what]} & by_hand) else i
             for i in items]

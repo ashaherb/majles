@@ -15,7 +15,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-from majles import cli, usage  # noqa: E402
+from majles import core, usage  # noqa: E402
 from majles.test_cli import quiet  # noqa: E402
 
 UTC = datetime.timezone.utc
@@ -123,7 +123,7 @@ class Usage(Project):
 
     def test_statusline_is_added_only_where_there_is_none(self):
         quiet(usage.add_statusline, self.project)
-        settings = self.project / cli.SETTINGS
+        settings = self.project / core.SETTINGS
         self.assertEqual(json.loads(settings.read_text())["statusLine"], usage.STATUSLINE)
         settings.write_text(json.dumps({"statusLine": {"type": "command", "command": "mine.sh"}}))
         code, out = quiet(usage.add_statusline, self.project)
@@ -158,7 +158,7 @@ class JobText(Project):
         run = Fake()
         job = usage.install({"kind": "schtasks", "name": "n", "script": "C:\\p\\r.cmd"}, when, run, self.home)
         self.assertEqual(run.calls[0][0][:8], ["schtasks", "/Create", "/TN", "n", "/SC", "ONCE", "/SD", "12/01/2026"])
-        with self.assertRaises(cli.MajlesError):
+        with self.assertRaises(core.MajlesError):
             usage.install({"kind": "at", "name": "n", "script": "/r.sh"}, when, Fake(at=(1, "", "no")), self.home)
 
     @unittest.skipUnless(hasattr(os, "getuid"), "launchd is macOS")
@@ -185,7 +185,7 @@ class Schedule(Project):
     def test_takes_the_limit_text_and_refuses_a_second_job(self):
         code, out, _ = self.schedule(at="You've hit your 5-hour limit · resets 1:30pm (UTC)")
         self.assertEqual(json.loads((self.project / usage.RECORD).read_text())["at"], "2026-11-30T13:35+00:00")
-        with self.assertRaisesRegex(cli.MajlesError, "already scheduled"):
+        with self.assertRaisesRegex(core.MajlesError, "already scheduled"):
             self.schedule()
 
     def test_refusals(self):
@@ -199,7 +199,7 @@ class Schedule(Project):
         for args, state, why in cases:
             self.state(**{"deadline": at(4).isoformat(), **state})
             mode = args.pop("permission_mode", None)
-            with self.assertRaisesRegex(cli.MajlesError, why, msg=why):
+            with self.assertRaisesRegex(core.MajlesError, why, msg=why):
                 self.schedule(mode=mode, **args)
             self.assertFalse((self.project / usage.RECORD).exists())
 

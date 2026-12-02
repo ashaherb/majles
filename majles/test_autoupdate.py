@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-from majles import autoupdate, cli, tools  # noqa: E402
+from majles import autoupdate, cli, core, tools  # noqa: E402
 
 CHANGELOG = """# Changelog
 
@@ -68,13 +68,13 @@ class Base(unittest.TestCase):
         (self.template / "CHANGELOG.md").write_text(CHANGELOG)
         self.project.mkdir()
         self.lock({"version": "0.1.0", "modules": ["core"], "files": {}, "once": [], "detached": []})
-        self.source = cli.PackageSource(self.template, "0.1.0")
+        self.source = core.PackageSource(self.template, "0.1.0")
         which = mock.patch.object(autoupdate.shutil, "which", return_value="/bin/uv")
         which.start()
         self.addCleanup(which.stop)
 
     def lock(self, lock=None, **changes):
-        path = self.project / cli.LOCK
+        path = self.project / core.LOCK
         lock = lock or json.loads(path.read_text())
         lock.update(changes)
         path.write_text(json.dumps(lock))
@@ -138,21 +138,21 @@ class Choice(Base):
     def test_the_command_records_the_choice(self):
         self.assertIn("not chosen yet", quiet(autoupdate.cmd_autoupdate, self.source, self.project)[1])
         quiet(autoupdate.cmd_autoupdate, self.source, self.project, "off")
-        self.assertIs(json.loads((self.project / cli.LOCK).read_text())["autoupdate"], False)
+        self.assertIs(json.loads((self.project / core.LOCK).read_text())["autoupdate"], False)
         self.assertIn("Automatic updates: off", quiet(autoupdate.cmd_autoupdate, self.source, self.project)[1])
 
     def test_turning_it_on_merges_the_hooks_it_needs(self):
         (self.project / ".claude").mkdir()
         own = {"model": "opus", "hooks": {"SessionStart": [
             {"hooks": [{"type": "command", "command": "majles check here", "timeout": 10}]}]}}
-        (self.project / cli.SETTINGS).write_text(json.dumps(own))
+        (self.project / core.SETTINGS).write_text(json.dumps(own))
         out = quiet(autoupdate.cmd_autoupdate, self.source, self.project, "on")[1]
         self.assertIn("merged Majles's hooks", out)
-        settings = json.loads((self.project / cli.SETTINGS).read_text())
+        settings = json.loads((self.project / core.SETTINGS).read_text())
         self.assertEqual(settings["model"], "opus")
         self.assertEqual(settings["hooks"]["SessionStart"][0]["hooks"][0]["timeout"], 60)
         self.assertEqual(settings["hooks"]["UserPromptSubmit"], TEMPLATE_SETTINGS["hooks"]["UserPromptSubmit"])
-        self.assertIs(json.loads((self.project / cli.LOCK).read_text())["autoupdate"], True)
+        self.assertIs(json.loads((self.project / core.LOCK).read_text())["autoupdate"], True)
 
 
 class On(Base):
@@ -216,7 +216,7 @@ class On(Base):
         self.assertIsNotNone(self.restart())
 
     def test_a_project_behind_the_installed_tool_is_synced_without_an_upgrade(self):
-        self.source = cli.PackageSource(self.template, "0.2.0")
+        self.source = core.PackageSource(self.template, "0.2.0")
         run = Runner()
         msg, updated = self.notice(latest="0.2.0", run=run)
         self.assertEqual([c[-3:] for c in run.calls], [["sync", "--apply", str(self.project)]])
@@ -247,7 +247,7 @@ class Reminder(Base):
 
     def test_a_new_session_start_clears_it_through_the_notice(self):
         self.write()
-        self.source = cli.PackageSource(self.template, "0.2.0")
+        self.source = core.PackageSource(self.template, "0.2.0")
         self.notice(latest="0.2.0")
         self.assertIsNone(self.restart())
 
@@ -266,15 +266,15 @@ class Wiring(Base):
     def test_the_merge_adds_the_prompt_hook_and_raises_a_short_limit_once(self):
         ours = json.dumps({"hooks": {"SessionStart": [
             {"hooks": [{"type": "command", "command": "majles check y", "timeout": 10}]}]}}).encode()
-        merged = cli.merge_session_hook(ours, json.dumps(TEMPLATE_SETTINGS).encode())
+        merged = core.merge_session_hook(ours, json.dumps(TEMPLATE_SETTINGS).encode())
         hooks = json.loads(merged)["hooks"]
         self.assertEqual(hooks["SessionStart"][0]["hooks"][0], {"type": "command", "command": "majles check y",
                                                                 "timeout": 60})
         self.assertEqual(hooks["UserPromptSubmit"], TEMPLATE_SETTINGS["hooks"]["UserPromptSubmit"])
-        self.assertIsNone(cli.merge_session_hook(merged, json.dumps(TEMPLATE_SETTINGS).encode()))
+        self.assertIsNone(core.merge_session_hook(merged, json.dumps(TEMPLATE_SETTINGS).encode()))
 
     def test_the_template_settings_carry_the_prompt_hook(self):
-        settings = json.loads((cli.BP_ROOT / cli.SETTINGS).read_text())
+        settings = json.loads((core.BP_ROOT / core.SETTINGS).read_text())
         hook = settings["hooks"]["UserPromptSubmit"][0]["hooks"][0]
         self.assertEqual(hook["command"], autoupdate.PROMPT_HOOK_COMMAND)
         self.assertEqual(settings["hooks"]["SessionStart"][0]["hooks"][0]["timeout"], 60)

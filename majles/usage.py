@@ -33,7 +33,7 @@ import subprocess
 import sys
 import zoneinfo
 
-from . import cli
+from . import core
 
 USAGE = ".majles/usage.json"
 STATE = ".majles/autonomy.json"
@@ -153,20 +153,20 @@ def ago(moment, now):
 
 def add_statusline(project):
     """Set the Majles status line in the project's settings, only when it has none."""
-    path = project / cli.SETTINGS
+    path = project / core.SETTINGS
     try:
         settings = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     except ValueError:
-        raise cli.MajlesError(f"{cli.SETTINGS} is not valid JSON; add the status line by hand") from None
+        raise core.MajlesError(f"{core.SETTINGS} is not valid JSON; add the status line by hand") from None
     if not isinstance(settings, dict):
-        raise cli.MajlesError(f"{cli.SETTINGS} is not a JSON object")
+        raise core.MajlesError(f"{core.SETTINGS} is not a JSON object")
     if settings.get("statusLine"):
-        print(f"Your {cli.SETTINGS} already has a status line; it stays. To record usage too, "
+        print(f"Your {core.SETTINGS} already has a status line; it stays. To record usage too, "
               f"pipe the same input to: {STATUSLINE['command']}")
         return 0
     settings["statusLine"] = STATUSLINE
-    cli.write(project, cli.SETTINGS, (json.dumps(settings, indent=2, ensure_ascii=False) + "\n").encode())
-    print(f"Added the status line to {cli.SETTINGS}. It shows in the next session.")
+    core.write(project, core.SETTINGS, (json.dumps(settings, indent=2, ensure_ascii=False) + "\n").encode())
+    print(f"Added the status line to {core.SETTINGS}. It shows in the next session.")
     return 0
 
 
@@ -179,7 +179,7 @@ def cmd_usage(project, check=False, statusline=False, now=None):
     usage, limit = read_json(project, USAGE), threshold(read_json(project, STATE))
     if not usage:
         print("No usage recorded yet. The status line records it on claude.ai plans, after a "
-              "session's first reply." + ("" if (read_json(project, cli.SETTINGS) or {}).get("statusLine")
+              "session's first reply." + ("" if (read_json(project, core.SETTINGS) or {}).get("statusLine")
                                           else " Add it with: majles usage --statusline"))
         return 0
     for key, (share, at) in windows(usage).items():
@@ -263,7 +263,7 @@ def install(job, when, run, home):
         code, _, err = run(["schtasks", "/Create", "/TN", name, "/SC", "ONCE", "/SD", when.strftime("%m/%d/%Y"),
                             "/ST", when.strftime("%H:%M"), "/TR", f'"{script}"', "/F"])
     if code != 0:
-        raise cli.MajlesError(f"{kind} refused the job: {err.strip() or 'no reason given'}")
+        raise core.MajlesError(f"{kind} refused the job: {err.strip() or 'no reason given'}")
     return job
 
 
@@ -332,32 +332,32 @@ def cmd_resume_schedule(project, session=None, at=None, mode=None, now=None, sys
     now = now or datetime.datetime.now().astimezone()
     state, usage = read_json(project, STATE), read_json(project, USAGE) or {}
     if read_json(project, RECORD):
-        raise cli.MajlesError("a resume is already scheduled here; `majles resume cancel` removes it")
+        raise core.MajlesError("a resume is already scheduled here; `majles resume cancel` removes it")
     session = session or usage.get("session_id")
     if not session:
-        raise cli.MajlesError(f"no session id: pass --session, or let the status line record it in {USAGE}")
+        raise core.MajlesError(f"no session id: pass --session, or let the status line record it in {USAGE}")
     mode = mode or (state or {}).get("permission_mode") or "default"
     why = refusal(project, state, mode, session, claude_dir or claude_home(), now)
     if why:
-        raise cli.MajlesError(f"no resume scheduled: {why}")
+        raise core.MajlesError(f"no resume scheduled: {why}")
     if at:
         try:
             reset = parse_when(at, now)
         except (ValueError, OverflowError) as e:
-            raise cli.MajlesError(f"--at: {e}") from None
+            raise core.MajlesError(f"--at: {e}") from None
     else:
         hit = over(usage, threshold(state), now)
         reset = hit[2] if hit else windows(usage).get("five_hour", (0, None))[1]
         if not reset or reset <= now:
-            raise cli.MajlesError(f"no reset time recorded in {USAGE}; pass --at with the limit message")
+            raise core.MajlesError(f"no reset time recorded in {USAGE}; pass --at with the limit message")
     when = (reset + MARGIN).astimezone(now.tzinfo)
     if when <= now:
-        raise cli.MajlesError(f"the reset time {when:%Y-%m-%d %H:%M} has passed")
+        raise core.MajlesError(f"the reset time {when:%Y-%m-%d %H:%M} has passed")
     if when >= stamp(state["deadline"]):
-        raise cli.MajlesError(f"the reset ({when:%a %H:%M}) comes after the run's deadline; nothing to resume")
+        raise core.MajlesError(f"the reset ({when:%a %H:%M}) comes after the run's deadline; nothing to resume")
     claude = shutil.which("claude")
     if not claude:
-        raise cli.MajlesError("the claude command was not found on PATH")
+        raise core.MajlesError("the claude command was not found on PATH")
     kind = scheduler(system or platform.system())
     script = project / (SCRIPT + (".cmd" if kind == "schtasks" else ".sh"))
     package = str(pathlib.Path(__file__).resolve().parent.parent)

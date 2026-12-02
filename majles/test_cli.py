@@ -19,6 +19,7 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from majles import cli as bp  # noqa: E402
+from majles import core  # noqa: E402
 
 MANIFEST = """
 [core]
@@ -88,7 +89,7 @@ class Base(unittest.TestCase):
         run("git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", msg, cwd=self.bp)
 
     def lock(self):
-        return json.loads((self.project / bp.LOCK).read_text())
+        return json.loads((self.project / core.LOCK).read_text())
 
     def read(self, path):
         return (self.project / path).read_text()
@@ -108,17 +109,17 @@ class New(Base):
         self.assertEqual(sorted(lock["files"]),
                          ["design/README.md", "rules/a.md", "rules/b.md", "rules/beads.md"])
         self.assertEqual(lock["once"], ["CLAUDE.md"])
-        self.assertEqual(lock["commit"], bp.head(self.bp))
+        self.assertEqual(lock["commit"], core.head(self.bp))
 
     def test_refuses_a_non_empty_directory(self):
-        with self.assertRaises(bp.MajlesError):
+        with self.assertRaises(core.MajlesError):
             bp.cmd_new(self.bp, str(self.project))
 
     def test_refuses_to_create_a_project_inside_another(self):
         # Issue #10: run inside a project, `new` made a second project within it.
         for target, root in (("inner", self.project), (str(self.project / "sub" / "inner"), None)):
             with self.subTest(target=target):
-                with self.assertRaises(bp.MajlesError) as caught:
+                with self.assertRaises(core.MajlesError) as caught:
                     bp.cmd_new(self.bp, target, root)
                 self.assertIn(bp.shown(self.project), str(caught.exception))
                 self.assertIn("--root", str(caught.exception))
@@ -136,7 +137,7 @@ class New(Base):
         root.mkdir()
         for bad in ("Bad Slug", "bad slug", "MyIdea", "my_idea", "-idea", "idea-", "my--idea", ".", "..", "x/Bad"):
             with self.subTest(bad=bad):
-                with self.assertRaises(bp.MajlesError) as caught:
+                with self.assertRaises(core.MajlesError) as caught:
                     bp.cmd_new(self.bp, bad, root)
                 self.assertIn("lowercase letters and digits", str(caught.exception))
         self.assertEqual(list(root.iterdir()), [], "nothing is written for a refused name")
@@ -173,7 +174,7 @@ class Placeholders(Base):
     def test_lint_flags_a_leftover_only_after_setup(self):
         lock = self.lock()
         lock["once"] = sorted(set(lock["once"]) | {bp.SETUP_GUIDE})
-        (self.project / bp.LOCK).write_text(json.dumps(lock))
+        (self.project / core.LOCK).write_text(json.dumps(lock))
         (self.project / bp.SETUP_GUIDE).write_text("Placeholders look like `{{LIKE_THIS}}`.\n")
         self.assertFalse([f for f in bp.lint(self.project) if "placeholder" in f], "setup is not done yet")
         (self.project / bp.SETUP_GUIDE).unlink()
@@ -199,7 +200,7 @@ class TemplateReads(Base):
     def outcome(read, *args):
         try:
             return read(*args)
-        except bp.MajlesError as e:
+        except core.MajlesError as e:
             return f"error: {e}"
 
     def test_new_reads_the_template_once_not_once_per_file(self):
@@ -219,33 +220,33 @@ class TemplateReads(Base):
         (self.bp / "rules/two words.md").write_bytes(b"rule a v1\n")  # the same blob as a.md
         os.symlink("a.md", self.bp / "rules/link.md")
         self.commit("odd files")
-        commit, source = bp.head(self.bp), bp.GitSource(self.bp)
-        paths = bp.git(self.bp, "ls-tree", "-r", "-z", "--name-only", commit).decode().split("\0")[:-1]
+        commit, source = core.head(self.bp), core.GitSource(self.bp)
+        paths = core.git(self.bp, "ls-tree", "-r", "-z", "--name-only", commit).decode().split("\0")[:-1]
         self.assertIn("rules/link.md", paths)
         for path in paths:
             with self.subTest(path=path):
-                self.assertEqual(source.read(commit, path), bp.read_at(self.bp, commit, path))
+                self.assertEqual(source.read(commit, path), core.read_at(self.bp, commit, path))
 
     def test_a_path_not_in_the_tree_reads_or_fails_as_before(self):
-        commit, source = bp.head(self.bp), bp.GitSource(self.bp)
+        commit, source = core.head(self.bp), core.GitSource(self.bp)
         for path in ("rules/nope.md", "rules", "./rules/a.md", "rules/../rules/a.md", ""):
             with self.subTest(path=path):
                 self.assertEqual(self.outcome(source.read, commit, path),
-                                 self.outcome(bp.read_at, self.bp, commit, path))
+                                 self.outcome(core.read_at, self.bp, commit, path))
         self.assertTrue(self.outcome(source.read, commit, "rules/nope.md").startswith("error: git show"))
 
     def test_a_missing_commit_fails_as_before(self):
         missing = "0" * 40
-        self.assertEqual(self.outcome(bp.GitSource(self.bp).read, missing, "rules/a.md"),
-                         self.outcome(bp.read_at, self.bp, missing, "rules/a.md"))
-        with self.assertRaises(bp.MajlesError) as caught:
-            bp.GitSource(self.bp).manifest(missing)
+        self.assertEqual(self.outcome(core.GitSource(self.bp).read, missing, "rules/a.md"),
+                         self.outcome(core.read_at, self.bp, missing, "rules/a.md"))
+        with self.assertRaises(core.MajlesError) as caught:
+            core.GitSource(self.bp).manifest(missing)
         self.assertEqual(str(caught.exception), f"no manifest at {missing}")
 
     def test_a_ref_that_is_not_a_full_id_is_read_with_git_show(self):
-        source = bp.GitSource(self.bp)
+        source = core.GitSource(self.bp)
         self.assertEqual(source.read("HEAD", "rules/a.md"), b"rule a v1\n")
-        self.assertEqual(source.read(bp.head(self.bp)[:7], "rules/a.md"), b"rule a v1\n")
+        self.assertEqual(source.read(core.head(self.bp)[:7], "rules/a.md"), b"rule a v1\n")
         self.assertEqual(source._trees, {})
         self.put("rules/a.md", "rule a v2\n")
         self.assertEqual(source.read("HEAD", "rules/a.md"), b"rule a v2\n")
@@ -306,22 +307,22 @@ class FromMajlis(Base):
     OLD_RULE = ".claude/rules/maj" "lis.md"
 
     def make_majlis(self):
-        (self.project / bp.LOCK).rename(self.project / self.OLD_LOCK)
+        (self.project / core.LOCK).rename(self.project / self.OLD_LOCK)
         settings = {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": self.OLD_HOOK}]}]}}
         (self.project / ".claude").mkdir()
         (self.project / ".claude/settings.json").write_text(json.dumps(settings, indent=2) + "\n")
 
     def test_the_old_lock_is_read_and_migrate_converts_it(self):
         self.make_majlis()
-        self.assertIn(self.OLD_LOCK, bp.LEGACY_LOCKS)
-        self.assertEqual(bp.lock_path(self.project).name, self.OLD_LOCK)
+        self.assertIn(self.OLD_LOCK, core.LEGACY_LOCKS)
+        self.assertEqual(core.lock_path(self.project).name, self.OLD_LOCK)
         self.assertIn("migrate", bp.migrate_notice(self.project))
         code, out = quiet(bp.cmd_migrate, self.project)
         self.assertEqual(code, 0, out)
         self.assertFalse((self.project / self.OLD_LOCK).exists())
-        self.assertTrue((self.project / bp.LOCK).exists())
+        self.assertTrue((self.project / core.LOCK).exists())
         hook = json.loads(self.read(".claude/settings.json"))["hooks"]["SessionStart"][0]["hooks"][0]
-        self.assertEqual(hook["command"], bp.HOOK_COMMAND)
+        self.assertEqual(hook["command"], core.HOOK_COMMAND)
         self.assertIsNone(bp.migrate_notice(self.project))
 
     def test_sync_moves_the_old_rule(self):
@@ -337,10 +338,10 @@ class FromMajlis(Base):
         self.assertEqual(self.read(new), "rule v1\n")
 
     def test_the_manifest_is_found_at_a_commit_from_the_majlis_layout(self):
-        old = bp.head(self.bp)
+        old = core.head(self.bp)
         run("git", "mv", "majles", "maj" "lis", cwd=self.bp)
         self.commit("majlis layout")
-        self.assertEqual(bp.manifest_at(self.bp, bp.head(self.bp)), bp.manifest_at(self.bp, old))
+        self.assertEqual(core.manifest_at(self.bp, core.head(self.bp)), core.manifest_at(self.bp, old))
 
     def test_the_old_root_variable_still_works(self):
         with mock.patch.dict(os.environ, {"MAJLES_ROOT": "", "MAJ" "LIS_ROOT": str(self.project.parent)}):
@@ -358,8 +359,8 @@ class Legacy(Base):
     def make_legacy(self):
         lock = self.lock()
         lock["boilerplate"] = lock.pop("source")
-        (self.project / bp.LOCK).rename(self.project / bp.LEGACY_LOCKS[-1])
-        (self.project / bp.LEGACY_LOCKS[-1]).write_text(json.dumps(lock, indent=2))
+        (self.project / core.LOCK).rename(self.project / core.LEGACY_LOCKS[-1])
+        (self.project / core.LEGACY_LOCKS[-1]).write_text(json.dumps(lock, indent=2))
         settings = {"fallbackModel": ["opus"], "hooks": {"SessionStart": [
             {"hooks": [{"type": "command", "command": self.OLD_HOOK, "timeout": 10}]}]}}
         (self.project / ".claude").mkdir()
@@ -371,28 +372,28 @@ class Legacy(Base):
         code, _ = self.sync()
         self.assertEqual(code, 0)
         self.assertEqual(self.read("rules/a.md"), "rule a v2\n")
-        self.assertFalse((self.project / bp.LOCK).exists())  # sync does not migrate
-        self.assertEqual(json.loads((self.project / bp.LEGACY_LOCKS[-1]).read_text())["commit"], bp.head(self.bp))
+        self.assertFalse((self.project / core.LOCK).exists())  # sync does not migrate
+        self.assertEqual(json.loads((self.project / core.LEGACY_LOCKS[-1]).read_text())["commit"], core.head(self.bp))
         msg = json.loads(quiet(bp.cmd_check, self.bp, self.project)[1])["systemMessage"]
         self.assertIn("majles migrate", msg)
 
     def test_the_manifest_is_found_at_a_commit_from_before_the_rename(self):
-        old = bp.head(self.bp)
+        old = core.head(self.bp)
         run("git", "mv", "majles", "boilerplate", cwd=self.bp)
         self.commit("old layout")
-        self.assertEqual(bp.manifest_at(self.bp, bp.head(self.bp)), bp.manifest_at(self.bp, old))
+        self.assertEqual(core.manifest_at(self.bp, core.head(self.bp)), core.manifest_at(self.bp, old))
 
     def test_migrate_renames_the_lock_and_rewrites_the_old_hook(self):
         self.make_legacy()
         code, out = quiet(bp.cmd_migrate, self.project)
         self.assertEqual(code, 0, out)
-        self.assertFalse((self.project / bp.LEGACY_LOCKS[-1]).exists())
+        self.assertFalse((self.project / core.LEGACY_LOCKS[-1]).exists())
         lock = self.lock()
         self.assertIn("source", lock)
         self.assertNotIn("boilerplate", lock)
         settings = json.loads(self.read(".claude/settings.json"))
         hook = settings["hooks"]["SessionStart"][0]["hooks"][0]
-        self.assertEqual(hook["command"], bp.HOOK_COMMAND)
+        self.assertEqual(hook["command"], core.HOOK_COMMAND)
         self.assertEqual(hook["timeout"], 10)
         self.assertEqual(settings["fallbackModel"], ["opus"])
         self.assertIn("already on Majles", quiet(bp.cmd_migrate, self.project)[1])  # idempotent
@@ -403,11 +404,11 @@ class Legacy(Base):
         (self.project / ".claude/settings.json").write_text(json.dumps(custom))
         quiet(bp.cmd_migrate, self.project)
         self.assertEqual(json.loads(self.read(".claude/settings.json")), custom)
-        self.assertTrue((self.project / bp.LOCK).exists())
+        self.assertTrue((self.project / core.LOCK).exists())
 
     def test_migrate_refuses_when_both_lock_files_exist(self):
-        (self.project / bp.LEGACY_LOCKS[-1]).write_text("{}")
-        with self.assertRaises(bp.MajlesError):
+        (self.project / core.LEGACY_LOCKS[-1]).write_text("{}")
+        with self.assertRaises(core.MajlesError):
             bp.cmd_migrate(self.project)
 
     def renamed_rule(self):
@@ -461,7 +462,7 @@ class Root(Base):
         root = pathlib.Path(self.tmp.name) / "root"
         root.mkdir()
         quiet(bp.cmd_new, self.bp, "demo", root)
-        self.assertTrue((root / "demo" / bp.LOCK).exists())
+        self.assertTrue((root / "demo" / core.LOCK).exists())
 
     def test_sync_all_scans_the_root(self):
         self.put("rules/a.md", "rule a v2\n")
@@ -488,7 +489,7 @@ class Sync(Base):
         code, _ = self.sync()
         self.assertEqual(code, 0)
         self.assertEqual(self.read("rules/a.md"), "rule a v2\n")
-        self.assertEqual(self.lock()["commit"], bp.head(self.bp))
+        self.assertEqual(self.lock()["commit"], core.head(self.bp))
 
     def test_local_edit_is_a_conflict_and_is_never_overwritten(self):
         (self.project / "rules/a.md").write_text("edited here\n")
@@ -543,7 +544,7 @@ class Sync(Base):
     def test_a_module_added_later_can_be_enabled_after_sync(self):
         self.put("optional/ai/ai.md", "ai\n", commit=False)
         self.put("majles/manifest.txt", MANIFEST + "\n[ai]\nshared optional/ai/ai.md -> agents/ai.md\n")
-        with self.assertRaises(bp.MajlesError):  # the project's recorded version has no ai module yet
+        with self.assertRaises(core.MajlesError):  # the project's recorded version has no ai module yet
             bp.cmd_enable(self.bp, "ai", self.project)
         self.sync()
         quiet(bp.cmd_enable, self.bp, "ai", self.project)
@@ -623,22 +624,22 @@ class LockSafety(Base):
         lock = self.lock()
         for key, value in changes.items():
             lock[key] = value
-        (self.project / bp.LOCK).write_text(json.dumps(lock))
+        (self.project / core.LOCK).write_text(json.dumps(lock))
         return lock
 
     def track(self, rel):
         """Record `rel` in the lock as a synced file with the victim's hash, so sync, finding
         it gone from Majles and unedited, would remove it."""
-        files = dict(self.lock()["files"], **{rel: bp.digest(self.victim.read_bytes())})
+        files = dict(self.lock()["files"], **{rel: core.digest(self.victim.read_bytes())})
         return self.tamper(files=files)
 
     def assert_refused(self, rel, why="refused the path"):
-        before = (self.project / bp.LOCK).read_text()
-        with self.assertRaisesRegex(bp.MajlesError, why) as caught:
+        before = (self.project / core.LOCK).read_text()
+        with self.assertRaisesRegex(core.MajlesError, why) as caught:
             self.sync()
         self.assertIn(repr(rel), str(caught.exception))
         self.assertEqual(self.victim.read_text(), "keep me\n")
-        self.assertEqual((self.project / bp.LOCK).read_text(), before)  # nothing written
+        self.assertEqual((self.project / core.LOCK).read_text(), before)  # nothing written
 
     def test_a_dotdot_path_is_refused_and_the_outside_file_survives(self):
         self.track("../outside/victim.txt")
@@ -662,14 +663,14 @@ class LockSafety(Base):
 
     def test_disable_refuses_a_path_outside_too(self):
         self.track("../outside/victim.txt")
-        with self.assertRaisesRegex(bp.MajlesError, "refused the path"):
+        with self.assertRaisesRegex(core.MajlesError, "refused the path"):
             bp.cmd_disable(self.bp, "ui", self.project)
         self.assertTrue(self.victim.exists())
 
     def test_a_symlink_inside_the_project_is_still_fine(self):
         (self.project / "docs").mkdir(exist_ok=True)
         (self.project / "here").symlink_to(self.project / "docs", target_is_directory=True)
-        self.assertEqual(bp.inside(self.project, "here/x.md"), self.project / "here/x.md")
+        self.assertEqual(core.inside(self.project, "here/x.md"), self.project / "here/x.md")
 
     def test_a_path_into_git_is_refused_and_git_survives(self):
         run("git", "init", "-q", cwd=self.project)
@@ -677,9 +678,9 @@ class LockSafety(Base):
         before = head.read_bytes()
         for rel in (".git/HEAD", ".GIT/HEAD", ".Git/config", "vendor/x/.git/config"):
             with self.subTest(rel=rel):
-                files = dict(self.lock()["files"], **{rel: bp.digest(before)})
+                files = dict(self.lock()["files"], **{rel: core.digest(before)})
                 self.tamper(files=files)
-                with self.assertRaisesRegex(bp.MajlesError, r"inside \.git"):
+                with self.assertRaisesRegex(core.MajlesError, r"inside \.git"):
                     self.sync()
                 self.assertEqual(head.read_bytes(), before)
                 self.tamper(files={k: v for k, v in files.items() if k != rel})
@@ -725,7 +726,7 @@ class LockSafety(Base):
         for ref in ("1" + "a" * 198 + "/", "1" + "a" * 62 + "/"):
             with self.subTest(length=len(ref)):
                 start = time.monotonic()
-                self.assertRaises(bp.MajlesError, bp.recorded, {"version": ref})
+                self.assertRaises(core.MajlesError, bp.recorded, {"version": ref})
                 self.assertLess(time.monotonic() - start, 0.1)
         start = time.monotonic()
         self.assertIsNone(bp.VERSION_REF.fullmatch("1" + "a" * 62 + "/"))  # under the cap, matched
@@ -733,9 +734,9 @@ class LockSafety(Base):
 
     def test_an_option_shaped_ref_is_refused_before_git(self):
         self.tamper(commit="--output=" + str(self.outside / "made.txt"))
-        with self.assertRaisesRegex(bp.MajlesError, "not a valid Majles commit"):
+        with self.assertRaisesRegex(core.MajlesError, "not a valid Majles commit"):
             self.sync()
-        with self.assertRaisesRegex(bp.MajlesError, "not a valid Majles commit"):
+        with self.assertRaisesRegex(core.MajlesError, "not a valid Majles commit"):
             bp.cmd_enable(self.bp, "i18n", self.project)
         self.assertFalse((self.outside / "made.txt").exists())
 
@@ -743,11 +744,11 @@ class LockSafety(Base):
         for ref in ("main", "HEAD~1", "abc", "a" * 40 + ":x"):
             with self.subTest(ref=ref):
                 self.tamper(commit=ref)
-                with self.assertRaises(bp.MajlesError):
+                with self.assertRaises(core.MajlesError):
                     self.sync()
         for ref in ("-1.0", "0.2.0/../x"):
             with self.subTest(version=ref):
-                self.assertRaises(bp.MajlesError, bp.recorded, {"version": ref})
+                self.assertRaises(core.MajlesError, bp.recorded, {"version": ref})
         self.assertEqual(bp.recorded({"version": "0.2.0rc1"}), ("version", "0.2.0rc1"))
         self.assertEqual(bp.recorded({"commit": "a" * 40}), ("commit", "a" * 40))
 
@@ -785,7 +786,7 @@ class Modules(Base):
         lock["modules"].remove("beads")
         del lock["files"]["rules/beads.md"]
         (self.project / "rules/beads.md").unlink()
-        bp.save_lock(self.project, lock)
+        core.save_lock(self.project, lock)
         self.put("rules/a.md", "rule a v2\n")
         self.sync()
         self.assertEqual(self.read("rules/a.md"), "rule a v2\n")
@@ -794,12 +795,12 @@ class Modules(Base):
 
     def test_disable_refuses_when_a_shared_file_was_edited(self):
         (self.project / "design/README.md").write_text("edited\n")
-        with self.assertRaises(bp.MajlesError):
+        with self.assertRaises(core.MajlesError):
             bp.cmd_disable(self.bp, "ui", self.project)
         self.assertTrue((self.project / "design/README.md").exists())
 
     def test_unknown_module_is_an_error(self):
-        with self.assertRaises(bp.MajlesError):
+        with self.assertRaises(core.MajlesError):
             bp.cmd_enable(self.bp, "nope", self.project)
 
 
@@ -818,7 +819,7 @@ class Adopt(Base):
         code, out = quiet(bp.cmd_adopt, self.bp, p, ["core"], False, False)
         self.assertIn("update  rules/b.md", out)
         self.assertEqual((p / "rules/b.md").read_text(), "our own rule b\n")
-        self.assertFalse((p / bp.LOCK).exists())
+        self.assertFalse((p / core.LOCK).exists())
 
     def test_apply_aligns_shared_files_and_keeps_owned_ones(self):
         p = self.existing()
@@ -828,7 +829,7 @@ class Adopt(Base):
         self.assertEqual((p / "langs.md").read_text(), "{{LANGUAGES}}\n")
         self.assertEqual((p / "CLAUDE.md").read_text(), "# Ours, filled in\n")
         self.assertEqual((p / "notes.md").read_text(), "project file\n")
-        lock = json.loads((p / bp.LOCK).read_text())
+        lock = json.loads((p / core.LOCK).read_text())
         self.assertEqual(lock["modules"], ["core", "i18n"])
         self.assertFalse((p / "design/README.md").exists())  # ui not asked for
         self.project = p
@@ -879,7 +880,7 @@ class Adopt(Base):
         self.assertIn("git init -b main", out)
         out = quiet(bp.cmd_adopt, self.bp, p, ["core"], True, False)[1]
         self.assertNotIn("git diff", out)  # there is nothing for git to show yet
-        (p / bp.LOCK).unlink()
+        (p / core.LOCK).unlink()
         run("git", "init", "-q", "-b", "main", cwd=p)
         out = quiet(bp.cmd_adopt, self.bp, p, ["core"], True, False)[1]
         self.assertNotIn("not a git repo", out)
@@ -908,14 +909,14 @@ class Adopt(Base):
         {"hooks": [{"type": "command", "command": "majles check here; exit 0", "timeout": 10}]}]}}
 
     def with_settings(self, ours):
-        if not (self.bp / bp.SETTINGS).exists():
+        if not (self.bp / core.SETTINGS).exists():
             self.put("majles/manifest.txt", MANIFEST.replace(
                 "once   CLAUDE.md", "once   CLAUDE.md\nonce   .claude/settings.json"), commit=False)
             self.put(".claude/settings.json", json.dumps(self.TEMPLATE_SETTINGS, indent=2) + "\n", commit=False)
             self.commit("settings")
         p = self.existing()
         (p / ".claude").mkdir()
-        (p / bp.SETTINGS).write_text(ours)
+        (p / core.SETTINGS).write_text(ours)
         return p
 
     def test_merges_the_session_hook_into_a_kept_settings_file(self):
@@ -925,10 +926,10 @@ class Adopt(Base):
                          "Stop": [{"hooks": [{"type": "command", "command": "echo bye"}]}]}}
         p = self.with_settings(json.dumps(own))
         out = quiet(bp.cmd_adopt, self.bp, p, ["core"], False, False)[1]
-        self.assertIn(f"merge   {bp.SETTINGS}", out)
-        self.assertEqual(json.loads((p / bp.SETTINGS).read_text()), own)  # the dry run writes nothing
+        self.assertIn(f"merge   {core.SETTINGS}", out)
+        self.assertEqual(json.loads((p / core.SETTINGS).read_text()), own)  # the dry run writes nothing
         quiet(bp.cmd_adopt, self.bp, p, ["core"], True, False)
-        merged = json.loads((p / bp.SETTINGS).read_text())
+        merged = json.loads((p / core.SETTINGS).read_text())
         self.assertEqual(merged["model"], "opus")
         self.assertEqual(merged["permissions"], own["permissions"])  # the template's deny list is not forced in
         self.assertEqual(merged["hooks"]["Stop"], own["hooks"]["Stop"])
@@ -938,11 +939,11 @@ class Adopt(Base):
     def test_a_settings_file_with_the_hook_or_no_hooks_at_all(self):
         p = self.with_settings(json.dumps({"hooks": {"SessionStart": [
             {"hooks": [{"type": "command", "command": "majles check x"}]}]}}))
-        before = (p / bp.SETTINGS).read_text()
+        before = (p / core.SETTINGS).read_text()
         out = quiet(bp.cmd_adopt, self.bp, p, ["core"], True, False)[1]
-        self.assertIn(f"keep    {bp.SETTINGS}  (project-owned)", out)
-        self.assertEqual((p / bp.SETTINGS).read_text(), before)
-        merged = bp.merge_session_hook(b'{"model": "opus"}', json.dumps(self.TEMPLATE_SETTINGS).encode())
+        self.assertIn(f"keep    {core.SETTINGS}  (project-owned)", out)
+        self.assertEqual((p / core.SETTINGS).read_text(), before)
+        merged = core.merge_session_hook(b'{"model": "opus"}', json.dumps(self.TEMPLATE_SETTINGS).encode())
         self.assertEqual(json.loads(merged), {"model": "opus", "hooks": self.TEMPLATE_SETTINGS["hooks"]})
 
     def test_a_settings_file_it_cannot_merge_gets_the_snippet_instead(self):
@@ -953,17 +954,17 @@ class Adopt(Base):
                 out = quiet(bp.cmd_adopt, self.bp, p, ["core"], True, False)[1]
                 self.assertIn("Add this to it by hand", out)
                 self.assertIn('"command": "majles check here; exit 0"', out)
-                self.assertEqual((p / bp.SETTINGS).read_text(), bad)
+                self.assertEqual((p / core.SETTINGS).read_text(), bad)
 
     def lock_of(self, project):
-        return json.loads((project / bp.LOCK).read_text())
+        return json.loads((project / core.LOCK).read_text())
 
     def test_refuses_a_project_already_adopted(self):
-        with self.assertRaises(bp.MajlesError):
+        with self.assertRaises(core.MajlesError):
             bp.cmd_adopt(self.bp, self.project, ["core"], True, False)
 
     def test_unknown_module_is_an_error(self):
-        with self.assertRaises(bp.MajlesError):
+        with self.assertRaises(core.MajlesError):
             bp.cmd_adopt(self.bp, self.existing(), ["core", "nope"], True, False)
 
 
@@ -987,13 +988,13 @@ class Workspace(Base):
         quiet(bp.cmd_new, self.bp, str(self.workspace), None, None, "workspace")
 
     def test_new_records_the_kind_and_keeps_only_that_kinds_blocks(self):
-        lock = json.loads((self.workspace / bp.LOCK).read_text())
+        lock = json.loads((self.workspace / core.LOCK).read_text())
         self.assertEqual(lock["kind"], "workspace")
         self.assertEqual((self.workspace / "CLAUDE.md").read_text(),
                          "# {{PROJECT_NAME}}\n\n## The workstreams\n\n## Current phase\n")
         product = pathlib.Path(self.tmp.name) / "prod"
         quiet(bp.cmd_new, self.bp, str(product))
-        self.assertEqual(json.loads((product / bp.LOCK).read_text())["kind"], "product")
+        self.assertEqual(json.loads((product / core.LOCK).read_text())["kind"], "product")
         self.assertEqual((product / "CLAUDE.md").read_text(),
                          "# {{PROJECT_NAME}}\n\n## The MVP\n\n## Current phase\n")
 
@@ -1006,19 +1007,19 @@ class Workspace(Base):
         # A once file the lock lost comes back from sync as the workspace's version.
         lock = self.lock()
         lock["once"].remove("CLAUDE.md")
-        (self.project / bp.LOCK).write_text(json.dumps(lock))
+        (self.project / core.LOCK).write_text(json.dumps(lock))
         (self.project / "CLAUDE.md").unlink()
         self.sync()
         self.assertNotIn("The MVP", self.read("CLAUDE.md"))
         self.assertEqual(self.lock()["kind"], "workspace")
 
     def test_an_unknown_kind_is_refused(self):
-        lock = json.loads((self.workspace / bp.LOCK).read_text())
+        lock = json.loads((self.workspace / core.LOCK).read_text())
         lock["kind"] = "game"
-        (self.workspace / bp.LOCK).write_text(json.dumps(lock))
-        with self.assertRaises(bp.MajlesError):
+        (self.workspace / core.LOCK).write_text(json.dumps(lock))
+        with self.assertRaises(core.MajlesError):
             bp.cmd_sync(self.bp, self.workspace, False, False, [])
-        with self.assertRaises(bp.MajlesError):
+        with self.assertRaises(core.MajlesError):
             bp.cmd_new(self.bp, str(pathlib.Path(self.tmp.name) / "g"), None, None, "game")
 
     def test_adopt_as_a_workspace(self):
@@ -1026,7 +1027,7 @@ class Workspace(Base):
         (p / "plans").mkdir(parents=True)
         (p / "CLAUDE.md").write_text("# Ours\n")
         quiet(bp.cmd_adopt, self.bp, p, ["core"], True, False, "workspace")
-        self.assertEqual(json.loads((p / bp.LOCK).read_text())["kind"], "workspace")
+        self.assertEqual(json.loads((p / core.LOCK).read_text())["kind"], "workspace")
         beside = (p / bp.CLAUDE_BESIDE).read_text()
         self.assertIn("## The workstreams", beside)
         self.assertNotIn("<!--", beside)
@@ -1063,7 +1064,7 @@ class Check(Base):
         self.assertEqual(quiet(bp.cmd_check, self.bp, pathlib.Path(self.tmp.name))[1], "")
 
     def test_never_raises(self):
-        (self.project / bp.LOCK).write_text("not json")
+        (self.project / core.LOCK).write_text("not json")
         self.assertEqual(self.check(), "")
 
 class StandIns(Base):
@@ -1119,7 +1120,7 @@ class Board(StandIns):
             self.assertIn(line, out)
         self.assertNotIn("sudo npm", out)
         self.assertIn("The board is off until bd is present.", out)
-        self.assertIn(f"then run {bp.SELF} board again", out)
+        self.assertIn(f"then run {core.SELF} board again", out)
 
     def test_linux_gets_its_own_commands_first(self):
         self.tools(bd=None, node=None)
@@ -1181,13 +1182,13 @@ class Board(StandIns):
         quiet(bp.cmd_disable, self.bp, "beads", self.project)
         self.tools()
         self.assertEqual(self.notice(),
-                         f"The board is off: the beads module is disabled. Turn it on: {bp.SELF} board")
+                         f"The board is off: the beads module is disabled. Turn it on: {core.SELF} board")
         quiet(bp.cmd_enable, self.bp, "beads", self.project)
         self.tools(bd=None)
-        self.assertEqual(self.notice(), f"The board is off: bd is not installed. Turn it on: {bp.SELF} board")
+        self.assertEqual(self.notice(), f"The board is off: bd is not installed. Turn it on: {core.SELF} board")
         self.tools(bdui=False)
         self.assertEqual(self.notice(),
-                         f"The board view is off: beads-ui is not installed. Turn it on: {bp.SELF} board")
+                         f"The board view is off: beads-ui is not installed. Turn it on: {core.SELF} board")
 
     def test_the_notice_waits_for_setup(self):
         self.tools(bd=None)
@@ -1203,7 +1204,7 @@ class Board(StandIns):
             self.assertEqual(quiet(bp.cmd_check, self.bp, self.project), (0, ""))
 
     def test_board_refuses_a_directory_that_is_not_a_majles_project(self):
-        with self.assertRaises(bp.MajlesError):
+        with self.assertRaises(core.MajlesError):
             bp.cmd_board(self.bp, pathlib.Path(self.tmp.name))
 
 
@@ -1227,19 +1228,19 @@ class BoardDeclined(StandIns):
 
     def weekly(self):
         return (f"The board is off on purpose (since {self.DAY.isoformat()}). This shows once a "
-                f"week. Turn it on any time: {bp.SELF} board")
+                f"week. Turn it on any time: {core.SELF} board")
 
     def test_off_records_the_choice_and_its_date_in_the_lock(self):
         code, out = self.off()
         self.assertEqual(code, 0)
         self.assertEqual(self.lock()[bp.DECLINED], "2026-11-10")
-        self.assertIn(f"Turn it on any time: {bp.SELF} board", out)
+        self.assertIn(f"Turn it on any time: {core.SELF} board", out)
         self.assertEqual(self.lock()["modules"].count("beads"), 0)  # it removes nothing
 
     def test_without_a_recorded_no_the_notice_shows_every_session(self):
         for day in range(3):
             self.assertEqual(self.on(day), f"The board is off: the beads module is disabled. "
-                                           f"Turn it on: {bp.SELF} board")
+                                           f"Turn it on: {core.SELF} board")
 
     def test_with_a_recorded_no_the_notice_shows_once_every_seven_days(self):
         self.off()
@@ -1262,7 +1263,7 @@ class BoardDeclined(StandIns):
             cwd=self.project)
         tree = pathlib.Path(self.tmp.name) / "tree"
         run("git", "worktree", "add", "-q", str(tree), cwd=self.project)
-        self.assertEqual(bp.git_dir(tree), bp.git_dir(self.project).resolve())
+        self.assertEqual(core.git_dir(tree), core.git_dir(self.project).resolve())
         self.assertIsNotNone(self.on(7))
         self.assertIsNone(bp.board_notice(tree, today=self.DAY + datetime.timedelta(days=8)))
         self.assertIsNotNone(bp.board_notice(tree, today=self.DAY + datetime.timedelta(days=14)))
@@ -1290,7 +1291,7 @@ class BoardDeclined(StandIns):
     def test_a_broken_date_is_loud_not_silent(self):
         lock = self.lock()
         lock[bp.DECLINED] = "last tuesday"
-        (self.project / bp.LOCK).write_text(json.dumps(lock))
+        (self.project / core.LOCK).write_text(json.dumps(lock))
         self.assertIn("beads module is disabled", self.on(1))
 
     def test_a_broken_stamp_is_ignored(self):
@@ -1318,7 +1319,7 @@ class BoardDeclined(StandIns):
         self.tools(bdui=False)
         self.board()
         self.assertEqual(self.on(1), f"The board view is off: beads-ui is not installed. "
-                                     f"Turn it on: {bp.SELF} board")
+                                     f"Turn it on: {core.SELF} board")
 
     def test_check_still_starts_the_session_when_the_weekly_check_breaks(self):
         self.off()
@@ -1599,10 +1600,10 @@ class Assumptions(Base):
         self.write(".claude/rules/shared.md", "# S\n\nAgents never push to main.\n")
         lock = self.lock()
         lock["files"][".claude/rules/shared.md"] = "x"
-        (self.project / bp.LOCK).write_text(json.dumps(lock))
+        (self.project / core.LOCK).write_text(json.dumps(lock))
         self.assertEqual(bp.trace(self.project), ([], []))
         del lock["files"][".claude/rules/shared.md"]
-        (self.project / bp.LOCK).write_text(json.dumps(lock))
+        (self.project / core.LOCK).write_text(json.dumps(lock))
         self.assertEqual(len(bp.trace(self.project)[1]), 1)
 
     def test_an_id_missing_or_lifted_fails_even_during_setup(self):
@@ -1796,14 +1797,14 @@ class SessionHook(unittest.TestCase):
 
     def hook(self, **env):
         env = {"PATH": f"{self.bin}{os.pathsep}/bin", "CLAUDE_PROJECT_DIR": "/the/project", **env}
-        r = subprocess.run(["/bin/sh", "-c", bp.HOOK_COMMAND], cwd=self.cwd, env=env,
+        r = subprocess.run(["/bin/sh", "-c", core.HOOK_COMMAND], cwd=self.cwd, env=env,
                            capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 0, "the hook must never fail a session")
         return r.stdout.strip()
 
     def test_the_template_settings_carry_this_hook(self):
-        settings = json.loads((bp.BP_ROOT / bp.SETTINGS).read_text())
-        self.assertEqual(settings["hooks"]["SessionStart"][0]["hooks"][0]["command"], bp.HOOK_COMMAND)
+        settings = json.loads((core.BP_ROOT / core.SETTINGS).read_text())
+        self.assertEqual(settings["hooks"]["SessionStart"][0]["hooks"][0]["command"], core.HOOK_COMMAND)
 
     def test_runs_the_majles_command_when_it_is_on_the_path(self):
         (self.bin / "majles").write_text("#!/bin/sh\necho command \"$@\"\n")
@@ -1816,7 +1817,7 @@ class SessionHook(unittest.TestCase):
 
     def test_says_why_notices_are_off_when_majles_is_nowhere(self):
         msg = json.loads(self.hook())["systemMessage"]
-        self.assertEqual(msg, bp.HOOK_NOT_FOUND)
+        self.assertEqual(msg, core.HOOK_NOT_FOUND)
         self.assertIn("update notices are off", msg)
 
 
@@ -1915,7 +1916,7 @@ class Packaged(unittest.TestCase):
         self.root = pathlib.Path(self.tmp.name)
         self.project = self.root / "proj"
         self.v1 = self.package("v1", FILES)
-        quiet(bp.cmd_new, bp.PackageSource(self.v1, "0.1.0"), str(self.project))
+        quiet(bp.cmd_new, core.PackageSource(self.v1, "0.1.0"), str(self.project))
         board_works(self)
 
     def tearDown(self):
@@ -1931,23 +1932,23 @@ class Packaged(unittest.TestCase):
     def v2(self, **changes):
         files = dict(FILES)
         files.update({k.replace("__", "/").replace("_md", ".md"): v for k, v in changes.items()})
-        return bp.PackageSource(self.package("v2", files), "0.2.0")
+        return core.PackageSource(self.package("v2", files), "0.2.0")
 
     def lock(self):
-        return json.loads((self.project / bp.LOCK).read_text())
+        return json.loads((self.project / core.LOCK).read_text())
 
     def test_new_records_the_version_and_the_digests(self):
         lock = self.lock()
         self.assertEqual(lock["version"], "0.1.0")
         self.assertNotIn("commit", lock)
-        self.assertEqual(lock["files"]["rules/a.md"], bp.digest(b"rule a v1\n"))
+        self.assertEqual(lock["files"]["rules/a.md"], core.digest(b"rule a v1\n"))
         self.assertEqual(lock["source"], "majles package")
 
     def test_a_directory_without_git_is_read_as_a_package(self):
-        self.assertIsInstance(bp.as_source(self.v1), bp.PackageSource)
+        self.assertIsInstance(core.as_source(self.v1), core.PackageSource)
         other = self.root / "other"
         quiet(bp.cmd_new, self.v1, str(other))
-        self.assertEqual(json.loads((other / bp.LOCK).read_text())["version"], bp.__version__)
+        self.assertEqual(json.loads((other / core.LOCK).read_text())["version"], bp.__version__)
 
     def test_sync_to_a_new_version_shows_exactly_the_changed_files(self):
         src = self.v2(rules__a_md="rule a v2\n")
@@ -1969,15 +1970,15 @@ class Packaged(unittest.TestCase):
         self.assertEqual(self.lock()["version"], "0.1.0")
 
     def test_enable_works_on_the_installed_version_and_asks_for_sync_on_another(self):
-        self.assertEqual(quiet(bp.cmd_enable, bp.PackageSource(self.v1, "0.1.0"), "i18n", self.project)[0], 0)
+        self.assertEqual(quiet(bp.cmd_enable, core.PackageSource(self.v1, "0.1.0"), "i18n", self.project)[0], 0)
         self.assertEqual((self.project / "rules/i18n.md").read_text(), "i18n v1\n")
-        with self.assertRaises(bp.MajlesError):
+        with self.assertRaises(core.MajlesError):
             bp.cmd_enable(self.v2(), "content", self.project)
-        with self.assertRaises(bp.MajlesError):
+        with self.assertRaises(core.MajlesError):
             bp.cmd_disable(self.v2(), "i18n", self.project)
 
     def test_check_notices_a_new_version_and_is_silent_when_current(self):
-        self.assertEqual(quiet(bp.cmd_check, bp.PackageSource(self.v1, "0.1.0"), self.project), (0, ""))
+        self.assertEqual(quiet(bp.cmd_check, core.PackageSource(self.v1, "0.1.0"), self.project), (0, ""))
         code, out = quiet(bp.cmd_check, self.v2(rules__b_md="rule b v2\n"), self.project)
         self.assertEqual(code, 0)
         self.assertIn("1 shared file changed", out)
@@ -1986,7 +1987,7 @@ class Packaged(unittest.TestCase):
         lock = self.lock()
         del lock["version"]
         lock["commit"] = "a" * 40  # synced from a checkout, whose commits the package cannot read
-        (self.project / bp.LOCK).write_text(json.dumps(lock))
+        (self.project / core.LOCK).write_text(json.dumps(lock))
         src = self.v2(rules__a_md="rule a v2\n")
         self.assertIn("update  rules/a.md", quiet(bp.cmd_sync, src, self.project, True, False, [])[1])
         lock = self.lock()

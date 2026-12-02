@@ -19,6 +19,8 @@ import dataclasses
 import re
 import textwrap
 
+from . import core
+
 CHANGELOG = "CHANGELOG.md"
 STEP = "Your step:"
 VERSION_FILE = "majles/__init__.py"  # at a commit before the rename it is missing: version not known
@@ -225,21 +227,19 @@ def hook_offer(project, source, ref, actions):
     When the project's own `.claude/settings.json` lacks the hook, sync offers adopt's
     merge, written only with --apply. A file it cannot merge safely becomes a step. A
     project still on an old name's hook is left to `majles migrate`."""
-    from . import cli  # imported here: cli imports this module
-
-    if any(action[1] == cli.SETTINGS for action in actions):
+    if any(action[1] == core.SETTINGS for action in actions):
         return None, None  # sync already adds the template's copy
-    src = next((s for _, kind, s, dest in source.manifest(ref) if dest == cli.SETTINGS), None)
+    src = next((s for _, kind, s, dest in source.manifest(ref) if dest == core.SETTINGS), None)
     template = read(source, ref, src) if src else None
     if template is None:
         return None, None
-    path = project / cli.SETTINGS
+    path = project / core.SETTINGS
     ours = path.read_bytes() if path.is_file() else b"{}"
-    if any(mark.encode() in ours for mark in cli.LEGACY_HOOK_MARKS):
+    if any(mark.encode() in ours for mark in core.LEGACY_HOOK_MARKS):
         return None, None
     try:
-        return cli.merge_session_hook(ours, template.encode("utf-8")), None
+        return core.merge_session_hook(ours, template.encode("utf-8")), None
     except ValueError as e:
-        return None, (f"Add Majles's hooks to `{cli.SETTINGS}` by hand: {e}, so sync left it alone. "
+        return None, (f"Add Majles's hooks to `{core.SETTINGS}` by hand: {e}, so sync left it alone. "
                       f"Copy the `SessionStart` and `UserPromptSubmit` entries from a new project's "
-                      f"`{cli.SETTINGS}`.")
+                      f"`{core.SETTINGS}`.")

@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-from majles import cli, donecheck  # noqa: E402
+from majles import cli, core, donecheck  # noqa: E402
 from majles.test_cli import quiet  # noqa: E402
 
 REMOTE = "git@github.com-mine:someone/app.git\n"
@@ -115,7 +115,7 @@ class DoneCheck(unittest.TestCase):
         code, out = quiet(donecheck.cmd_done_check, self.project, "slice-1", None, None, ["all"], local, has_gh)
         self.assertEqual(code, 1, out)
         self.assertIn("missing           live-check", out)
-        with self.assertRaises(cli.MajlesError):
+        with self.assertRaises(core.MajlesError):
             donecheck.cmd_done_check(self.project, "slice-1", None, None, ["gates"], local, has_gh)
 
     def test_the_planted_bug_note_missing_or_incomplete(self):
@@ -163,7 +163,7 @@ class DoneCheck(unittest.TestCase):
         self.assertEqual(donecheck.parse_target("s1"), (1, None))
         self.assertEqual(donecheck.parse_target("#57"), (None, 57))
         self.assertEqual(donecheck.parse_target("https://github.com/o/r/pull/9"), (None, 9))
-        with self.assertRaises(cli.MajlesError):
+        with self.assertRaises(core.MajlesError):
             donecheck.parse_target("main")
 
     def test_the_command_line_reaches_it(self):

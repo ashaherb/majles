@@ -7,6 +7,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from majles import cli as bp  # noqa: E402
+from majles import core  # noqa: E402
 from majles import whatsnew  # noqa: E402
 from majles.test_cli import MANIFEST, Base, quiet  # noqa: E402
 
@@ -123,7 +124,7 @@ class Sync(Base):
     def test_an_unknown_version_says_so_and_still_syncs(self):
         lock = self.lock()
         lock["commit"] = "a" * 40  # a commit this checkout does not have
-        (self.project / bp.LOCK).write_text(json.dumps(lock))
+        (self.project / core.LOCK).write_text(json.dumps(lock))
         self.release_v2()
         code, out = self.sync()
         self.assertEqual(code, 0)
@@ -152,13 +153,13 @@ class Hook(Base):
         hooked = MANIFEST.replace("once   CLAUDE.md", "once   CLAUDE.md\nonce   settings.json -> .claude/settings.json")
         self.put("majles/manifest.txt", hooked, commit=False)
         self.put("settings.json", json.dumps(HOOKED))
-        self.settings = self.project / bp.SETTINGS
+        self.settings = self.project / core.SETTINGS
         self.settings.parent.mkdir(parents=True, exist_ok=True)
 
     def test_a_missing_hook_is_offered_in_the_preview_and_merged_only_with_apply(self):
         self.settings.write_text('{"permissions": {"deny": ["Read(.env)"]}}')
         out = self.sync(apply=False)[1]
-        self.assertIn(f"merge   {bp.SETTINGS}", out)
+        self.assertIn(f"merge   {core.SETTINGS}", out)
         self.assertNotIn("majles check", self.settings.read_text())
         self.sync()
         merged = json.loads(self.settings.read_text())

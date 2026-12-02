@@ -283,6 +283,8 @@ majles/cli.py             new, adopt, enable, disable, sync, check, board,
                           detach, lint, assumptions, research-find, migrate,
                           doctor;
                           `python3 -m majles`
+majles/core.py            what every module shares: reading the template, the lock,
+                          safe paths, the settings hooks; imports nothing else from majles
 majles/tools.py           `majles tools`, and the files sync renders for other
                           agent tools: AGENTS.md, .agents/skills/
 majles/usage.py           `majles usage` and `majles resume`: wrap up near the usage

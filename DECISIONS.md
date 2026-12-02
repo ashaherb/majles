@@ -1004,3 +1004,15 @@ Problem. Run on two real projects, none of the screen lint's findings outside on
 Choice. A line that holds only comments is skipped: `//` (not in plain CSS), and a `/* */` or `<!-- -->` block that starts a line. A block opened after code is not followed, so a glob such as `src/**/*.css` hides nothing below it. Files under a top-level `design/` are not read, since the designer's previews are not screens. `rgb(${...})` is not a hard-coded colour. A camelCase `paddingLeft` counts as a key or an assignment, not a read. The skips cover every check, the side bar, glows and letter-spacing included.
 
 **Consequence:** `design` is skipped in the file filter, not in `SKIP_DIRS`, which would also hide a token file there and so turn the colour check off for a project whose tokens live in `design/`. Rejected: leaving `design/` in and adding `majles-allow` to each sketch line. A code line with a trailing comment is still read whole.
+
+## 48. The modules share a core, and none of them imports the command line
+
+> **TLDR.** What `cli.py` and the feature modules share is now in `majles/core.py`. No module but `cli.py` and `__main__.py` imports `cli`, and a test fails if one does.
+> **Your call:** nothing.
+> **Next:** move doctor, then lint, out of `cli.py` the same way.
+
+Problem. The feature modules took the template readers, the lock helpers, the settings hooks and the error class from `cli.py`, which imports them. Six imported it back: four at the top, which worked only because `cli` used none of their names while it loaded, and two inside functions to dodge the cycle. A change to one of those helpers meant reading a file of 2,700 lines.
+
+Choice. `core.py` holds them and imports nothing from the package but `__version__`. `cli.py` imports the names it uses from `core`, and every other module and test names `core` for what lives there. Rejected: keeping the old names reachable through `cli` for the modules, which would leave two doors to one name and let the cycle come back.
+
+**Consequence:** a helper that two modules need goes in `core.py`. `core.py` may name the earlier names, since the old lock, manifest and hook names live there. Nothing changes for a user: the same output, exit codes, hook command and lock.

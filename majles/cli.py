@@ -214,12 +214,45 @@ def parse_manifest(text):
 
 
 def manifest_at(bp, commit):
-    for path in (MANIFEST, *LEGACY_MANIFESTS):
-        try:
-            return parse_manifest(read_at(bp, commit, path).decode())
-        except MajlesError:
-            continue  # a commit from before a rename keeps its manifest elsewhere
-    raise MajlesError(f"no manifest at {commit}")
+    return GitSource(bp).manifest(commit)
+
+
+# A full object id, SHA-1 or SHA-256. Only these name one commit for good, so only these are cached.
+FULL_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+
+def blobs_at(bp, commit):
+    """Every file at a commit, {path: bytes}, read with two git processes instead of one per file.
+
+    `cat-file --batch` returns each blob exactly as committed, as `git show` does. `git archive`
+    would be one process, but it applies `core.autocrlf` and `export-*` attributes, including
+    ones in `.git/info/attributes`, so its bytes can differ from `git show` on some machines.
+    """
+    listing = git(bp, "ls-tree", "-r", "-z", "--full-tree", "--end-of-options", commit)
+    paths = {}  # object id -> the paths that hold it
+    for entry in listing.split(b"\0"):
+        if not entry:
+            continue
+        meta, _, path = entry.partition(b"\t")
+        _mode, kind, oid = meta.split(b" ")
+        if kind == b"blob":  # a submodule is a commit, and `git show` cannot read it as a file
+            paths.setdefault(oid, []).append(os.fsdecode(path))
+    r = subprocess.run(["git", "-C", str(bp), "cat-file", "--batch"],
+                       input=b"".join(oid + b"\n" for oid in paths), capture_output=True)
+    if r.returncode:
+        raise MajlesError(f"git cat-file --batch failed in {bp}: {r.stderr.decode().strip()}")
+    out, at, files = r.stdout, 0, {}
+    for oid, held in paths.items():
+        header_end = out.index(b"\n", at)
+        got, kind, size = out[at:header_end].split(b" ")
+        if got != oid or kind != b"blob":
+            raise MajlesError(f"git cat-file --batch in {bp}: expected blob {oid.decode()}")
+        start = header_end + 1
+        data = out[start:start + int(size)]
+        for path in held:
+            files[path] = data
+        at = start + int(size) + 1  # each blob ends with a newline of its own
+    return files
 
 
 class GitSource:
@@ -229,15 +262,37 @@ class GitSource:
 
     def __init__(self, root):
         self.root = pathlib.Path(root)
+        # The files of each full commit id read so far. One instance serves one command, so a
+        # long-lived process never holds a stale tree, and a commit's files never change.
+        self._trees = {}
 
     def current(self):
         return head(self.root)
 
+    def _tree(self, ref):
+        """All files at `ref` when it is a full commit id, read once; else None."""
+        if not FULL_ID.fullmatch(ref):
+            return None
+        if ref not in self._trees:
+            try:
+                self._trees[ref] = blobs_at(self.root, ref)
+            except (MajlesError, ValueError):
+                self._trees[ref] = None  # `read_at` then reads each file, and words any error as before
+        return self._trees[ref]
+
     def read(self, ref, path):
+        tree = self._tree(ref)
+        if tree is not None and path in tree:
+            return tree[path]
         return read_at(self.root, ref, path)
 
     def manifest(self, ref):
-        return manifest_at(self.root, ref)
+        for path in (MANIFEST, *LEGACY_MANIFESTS):
+            try:
+                return parse_manifest(self.read(ref, path).decode())
+            except MajlesError:
+                continue  # a commit from before a rename keeps its manifest elsewhere
+        raise MajlesError(f"no manifest at {ref}")
 
     def has(self, ref):
         return has_commit(self.root, ref)

@@ -180,6 +180,77 @@ class Placeholders(Base):
         self.assertIn("CLAUDE.md:1: {{PROJECT_NAME}}: placeholder left after setup", bp.lint(self.project))
 
 
+class TemplateReads(Base):
+    """A git checkout's template is read once per commit, with the same bytes and errors as `git show`."""
+
+    def git_calls(self, fn, *args):
+        calls, real = [], subprocess.Popen.__init__
+
+        def counted(popen, cmd, *a, **k):
+            if cmd and cmd[0] == "git":
+                calls.append(cmd[3:])  # after "git -C <dir>"
+            real(popen, cmd, *a, **k)
+
+        with mock.patch.object(subprocess.Popen, "__init__", counted):
+            fn(*args)
+        return calls
+
+    @staticmethod
+    def outcome(read, *args):
+        try:
+            return read(*args)
+        except bp.MajlesError as e:
+            return f"error: {e}"
+
+    def test_new_reads_the_template_once_not_once_per_file(self):
+        target = str(pathlib.Path(self.tmp.name) / "counted")
+        calls = self.git_calls(quiet, bp.cmd_new, self.bp, target)
+        self.assertEqual((pathlib.Path(target) / "rules/a.md").read_text(), "rule a v1\n")
+        self.assertLessEqual(sum(c[0] == "show" for c in calls), 2, calls)
+        self.assertEqual(sum(c[:2] == ["cat-file", "--batch"] for c in calls), 1, calls)
+
+    def test_every_file_reads_the_same_bytes_as_git_show(self):
+        # autocrlf and export-ignore change what `git archive` writes; they must not change a read.
+        run("git", "config", "core.autocrlf", "true", cwd=self.bp)
+        (self.bp / ".git/info/attributes").write_text("* export-ignore export-subst\n")
+        (self.bp / "rules/crlf.md").write_bytes(b"one\r\ntwo\n$Format:%H$\n")
+        (self.bp / "rules/bin.dat").write_bytes(bytes(range(256)) + b"\n\n")
+        (self.bp / "rules/empty.md").write_bytes(b"")
+        (self.bp / "rules/two words.md").write_bytes(b"rule a v1\n")  # the same blob as a.md
+        os.symlink("a.md", self.bp / "rules/link.md")
+        self.commit("odd files")
+        commit, source = bp.head(self.bp), bp.GitSource(self.bp)
+        paths = bp.git(self.bp, "ls-tree", "-r", "-z", "--name-only", commit).decode().split("\0")[:-1]
+        self.assertIn("rules/link.md", paths)
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(source.read(commit, path), bp.read_at(self.bp, commit, path))
+
+    def test_a_path_not_in_the_tree_reads_or_fails_as_before(self):
+        commit, source = bp.head(self.bp), bp.GitSource(self.bp)
+        for path in ("rules/nope.md", "rules", "./rules/a.md", "rules/../rules/a.md", ""):
+            with self.subTest(path=path):
+                self.assertEqual(self.outcome(source.read, commit, path),
+                                 self.outcome(bp.read_at, self.bp, commit, path))
+        self.assertTrue(self.outcome(source.read, commit, "rules/nope.md").startswith("error: git show"))
+
+    def test_a_missing_commit_fails_as_before(self):
+        missing = "0" * 40
+        self.assertEqual(self.outcome(bp.GitSource(self.bp).read, missing, "rules/a.md"),
+                         self.outcome(bp.read_at, self.bp, missing, "rules/a.md"))
+        with self.assertRaises(bp.MajlesError) as caught:
+            bp.GitSource(self.bp).manifest(missing)
+        self.assertEqual(str(caught.exception), f"no manifest at {missing}")
+
+    def test_a_ref_that_is_not_a_full_id_is_read_with_git_show(self):
+        source = bp.GitSource(self.bp)
+        self.assertEqual(source.read("HEAD", "rules/a.md"), b"rule a v1\n")
+        self.assertEqual(source.read(bp.head(self.bp)[:7], "rules/a.md"), b"rule a v1\n")
+        self.assertEqual(source._trees, {})
+        self.put("rules/a.md", "rule a v2\n")
+        self.assertEqual(source.read("HEAD", "rules/a.md"), b"rule a v2\n")
+
+
 class Shown(unittest.TestCase):
     def test_a_path_under_home_starts_with_a_tilde(self):
         with tempfile.TemporaryDirectory() as home, mock.patch.object(pathlib.Path, "home", return_value=pathlib.Path(home)):

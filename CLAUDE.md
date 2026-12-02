@@ -32,7 +32,8 @@ ADRs), it does not apply to this repo.
   Open it as a draft, mark it ready when done, and squash-merge on green CI
   (`.claude/rules/git.md`). Turn on the guard once per clone:
   `git config core.hooksPath .githooks`.
-- Tests, about 30 seconds:
+- Tests, about two minutes, nearly all of it the first line (495 tests in 111 to 115 s
+  on a Mac, December 2026):
 
   ```bash
   python3 -m unittest discover -s majles -p 'test_*.py'

@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-from majles import autoupdate, cli, core, tools  # noqa: E402
+from majles import autoupdate, cli, core, lint, tools  # noqa: E402
 
 CHANGELOG = """# Changelog
 
@@ -257,7 +257,7 @@ class Wiring(Base):
         with mock.patch.object(autoupdate, "applies", return_value=True), \
                 mock.patch.object(autoupdate, "notice", return_value=("Updated.", True)), \
                 mock.patch.object(cli, "update_notice", side_effect=AssertionError("ran")), \
-                mock.patch.object(cli, "lint_notice", return_value=None):
+                mock.patch.object(lint, "lint_notice", return_value=None):
             self.assertEqual(cli.session_notices(self.source, self.project).split("\n")[0], "Updated.")
 
     def test_a_checkout_or_another_template_folder_is_never_upgraded(self):

@@ -19,7 +19,7 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from majles import cli as bp  # noqa: E402
-from majles import core  # noqa: E402
+from majles import core, lint  # noqa: E402
 
 MANIFEST = """
 [core]
@@ -162,23 +162,23 @@ class Placeholders(Base):
 
     def test_lists_the_owned_files_only(self):
         (self.project / "footage.cast").write_text('[0, "o", "{{PROJECT_NAME}}"]\n')
-        code, out = quiet(bp.cmd_placeholders, self.project)
+        code, out = quiet(lint.cmd_placeholders, self.project)
         self.assertEqual(code, 1)
         self.assertIn("CLAUDE.md:1: {{PROJECT_NAME}}", out)
         self.assertNotIn("footage.cast", out)
 
     def test_clean_once_filled(self):
         (self.project / "CLAUDE.md").write_text("# Demo\n")
-        self.assertEqual(quiet(bp.cmd_placeholders, self.project)[0], 0)
+        self.assertEqual(quiet(lint.cmd_placeholders, self.project)[0], 0)
 
     def test_lint_flags_a_leftover_only_after_setup(self):
         lock = self.lock()
-        lock["once"] = sorted(set(lock["once"]) | {bp.SETUP_GUIDE})
+        lock["once"] = sorted(set(lock["once"]) | {core.SETUP_GUIDE})
         (self.project / core.LOCK).write_text(json.dumps(lock))
-        (self.project / bp.SETUP_GUIDE).write_text("Placeholders look like `{{LIKE_THIS}}`.\n")
-        self.assertFalse([f for f in bp.lint(self.project) if "placeholder" in f], "setup is not done yet")
-        (self.project / bp.SETUP_GUIDE).unlink()
-        self.assertIn("CLAUDE.md:1: {{PROJECT_NAME}}: placeholder left after setup", bp.lint(self.project))
+        (self.project / core.SETUP_GUIDE).write_text("Placeholders look like `{{LIKE_THIS}}`.\n")
+        self.assertFalse([f for f in lint.lint(self.project) if "placeholder" in f], "setup is not done yet")
+        (self.project / core.SETUP_GUIDE).unlink()
+        self.assertIn("CLAUDE.md:1: {{PROJECT_NAME}}: placeholder left after setup", lint.lint(self.project))
 
 
 class TemplateReads(Base):
@@ -716,7 +716,7 @@ class LockSafety(Base):
     def test_placeholders_never_reads_a_once_path_outside(self):
         (self.outside / "x.md").write_text("{{SECRET}}\n")
         self.tamper(once=["../outside/x.md", str(self.outside / "x.md"), "CLAUDE.md"])
-        found = bp.placeholders(self.project)
+        found = lint.placeholders(self.project)
         self.assertFalse([f for f in found if "SECRET" in f])
         self.assertTrue([f for f in found if f.startswith("CLAUDE.md:")])
 
@@ -1192,7 +1192,7 @@ class Board(StandIns):
 
     def test_the_notice_waits_for_setup(self):
         self.tools(bd=None)
-        (self.project / bp.SETUP_GUIDE).write_text("setup\n")
+        (self.project / core.SETUP_GUIDE).write_text("setup\n")
         self.assertIsNone(self.notice())
 
     def test_check_carries_the_notice_and_fails_open(self):
@@ -1390,11 +1390,11 @@ class Lint(Base):
         (d / name).write_text(ADR.format(status=status, date=date, research=research))
 
     def lint(self):
-        return bp.lint(self.project)
+        return lint.lint(self.project)
 
     def test_a_new_project_is_clean(self):
         self.assertEqual(self.lint(), [])
-        self.assertEqual(quiet(bp.cmd_lint, self.project)[0], 0)
+        self.assertEqual(quiet(lint.cmd_lint, self.project)[0], 0)
 
     def test_a_well_formed_request_passes(self):
         self.task("2026-10-22-architect-stack", request=request(4))
@@ -1407,7 +1407,7 @@ class Lint(Base):
         self.assertEqual(len(out), 2, out)
         self.assertIn("architect-a/request.md: no `Depth:`", out[0])
         self.assertIn("architect-b/request.md: no `Blocks:`", out[1])
-        self.assertEqual(quiet(bp.cmd_lint, self.project)[0], 1)
+        self.assertEqual(quiet(lint.cmd_lint, self.project)[0], 1)
 
     def test_more_than_one_depth_in_the_header_fails(self):
         self.task("2026-10-22-architect-a", request=request(swap=[("Depth: Shallow", "Depth: Shallow | Medium | Deep")]))
@@ -1495,11 +1495,11 @@ class Lint(Base):
         self.assertEqual(self.lint(), [])
 
     def test_oversized_standing_text_is_flagged(self):
-        (self.project / "CLAUDE.md").write_text("x" * (bp.MAX_CLAUDE_BYTES + 1))
+        (self.project / "CLAUDE.md").write_text("x" * (lint.MAX_CLAUDE_BYTES + 1))
         rules = self.project / ".claude/rules"
         rules.mkdir(parents=True)
         (rules / "small.md").write_text("ok\n")
-        (rules / "big.md").write_text("x" * (bp.MAX_RULE_BYTES + 1))
+        (rules / "big.md").write_text("x" * (lint.MAX_RULE_BYTES + 1))
         out = self.lint()
         self.assertEqual(len(out), 2, out)
         self.assertTrue(out[0].startswith("CLAUDE.md: 16 KB"), out[0])
@@ -1542,24 +1542,24 @@ class Assumptions(Base):
         p.write_text(text)
 
     def register(self, *entries):
-        self.write(bp.REGISTER, "# What we assumed for you\n\n```markdown\n## A-1. An example\n```\n\n"
+        self.write(lint.REGISTER, "# What we assumed for you\n\n```markdown\n## A-1. An example\n```\n\n"
                    + "".join(entries))
 
     def test_a_new_project_has_nothing_to_trace(self):
-        self.assertEqual(bp.trace(self.project), ([], []))
-        self.assertIsNone(bp.assumptions_notice(self.project))
+        self.assertEqual(lint.trace(self.project), ([], []))
+        self.assertIsNone(lint.assumptions_notice(self.project))
 
     def test_the_register_reads_entries_but_not_the_format_example(self):
         self.register(entry(1), entry(2, "confirmed", decided="d-4"))
-        got = [(e["id"], e["status"], e["limit"]) for e in bp.register(self.project)]
+        got = [(e["id"], e["status"], e["limit"]) for e in lint.register(self.project)]
         self.assertEqual(got, [("A-1", "assumed", "Uploads are at most 5 MB"),
                                ("A-2", "confirmed", "Uploads are at most 5 MB")])
-        self.assertEqual(bp.trace(self.project), ([], []))
+        self.assertEqual(lint.trace(self.project), ([], []))
 
     def test_a_malformed_entry_is_a_finding(self):
         self.register(entry(1, status="maybe"), entry(1, day="soon"), entry(3, "lifted"),
                       "## A-4. Bare\n\nStatus: assumed\n")
-        found = "\n".join(bp.lint(self.project))
+        found = "\n".join(lint.lint(self.project))
         self.assertIn("A-1: `Status: maybe` must be one of assumed, confirmed, lifted", found)
         self.assertIn("A-1 is used twice", found)
         self.assertIn("A-1: `Assumed by:` needs the date", found)
@@ -1568,49 +1568,49 @@ class Assumptions(Base):
 
     def test_a_limit_with_no_source_warns_and_fails_only_when_strict(self):
         self.write("docs/specs/upload.md", "# Upload\n\nA photo is at most 5 MB.\n")
-        found, warnings = bp.trace(self.project)
+        found, warnings = lint.trace(self.project)
         self.assertEqual(found, [])
         self.assertEqual(len(warnings), 1)
         self.assertTrue(warnings[0].startswith('docs/specs/upload.md:3: "at most" cites no d-N or A-N'), warnings)
-        self.assertEqual(bp.lint(self.project), [])
-        self.assertEqual(bp.lint(self.project, strict=True), warnings)
-        code, out = quiet(bp.cmd_lint, self.project)
+        self.assertEqual(lint.lint(self.project), [])
+        self.assertEqual(lint.lint(self.project, strict=True), warnings)
+        code, out = quiet(lint.cmd_lint, self.project)
         self.assertEqual(code, 0)
         self.assertIn("warning: docs/specs/upload.md:3", out)
-        self.assertEqual(quiet(bp.cmd_lint, self.project, True)[0], 1)
+        self.assertEqual(quiet(lint.cmd_lint, self.project, True)[0], 1)
 
     def test_a_cited_limit_passes(self):
         self.register(entry(1))
         self.write("docs/adr/0001-a.md", "# 0001. A\n\nUploads are at most 5 MB (A-1).\n\n"
                    "- Never store a card number ([d-2](../direction.md#d-2)).\n")
-        self.assertEqual(bp.trace(self.project), ([], []))
+        self.assertEqual(lint.trace(self.project), ([], []))
 
     def test_each_list_item_and_table_row_needs_its_own_source(self):
         self.write(".claude/rules/constraints.md", "# C\n\n- Never X (d-1).\n- Only Y.\n\n"
                    "| a | b |\n|---|---|\n| never Z | d-3 |\n| only W | |\n")
-        warnings = bp.trace(self.project)[1]
+        warnings = lint.trace(self.project)[1]
         self.assertEqual([w.split(":")[1] for w in warnings], ["4", "9"])
 
     def test_code_headings_and_why_paragraphs_are_not_limits(self):
         self.write("docs/specs/a.md", "# Never mind\n\n```\nnever = 1\n```\n\n"
                    "**Why:** an earlier project never had one.\n")
-        self.assertEqual(bp.trace(self.project), ([], []))
+        self.assertEqual(lint.trace(self.project), ([], []))
 
     def test_majles_shared_rules_are_not_traced_but_a_detached_one_is(self):
         self.write(".claude/rules/shared.md", "# S\n\nAgents never push to main.\n")
         lock = self.lock()
         lock["files"][".claude/rules/shared.md"] = "x"
         (self.project / core.LOCK).write_text(json.dumps(lock))
-        self.assertEqual(bp.trace(self.project), ([], []))
+        self.assertEqual(lint.trace(self.project), ([], []))
         del lock["files"][".claude/rules/shared.md"]
         (self.project / core.LOCK).write_text(json.dumps(lock))
-        self.assertEqual(len(bp.trace(self.project)[1]), 1)
+        self.assertEqual(len(lint.trace(self.project)[1]), 1)
 
     def test_an_id_missing_or_lifted_fails_even_during_setup(self):
         self.write("SETUP.md", "setup\n")
         self.register(entry(1, "lifted", decided="d-5"))
         self.write("docs/specs/a.md", "# A\n\nOnly cards (A-1). At most two (A-7). Never cash.\n")
-        found, warnings = bp.trace(self.project)
+        found, warnings = lint.trace(self.project)
         self.assertEqual(found, ["docs/specs/a.md:3: cites A-1, which was lifted; remove the limit here",
                                  "docs/specs/a.md:3: cites A-7, which is not in docs/assumptions.md"])
         self.assertEqual(warnings, [], "limits are not traced while setup runs")
@@ -1621,14 +1621,14 @@ class Assumptions(Base):
         self.write("src/upload.py", "# ASSUMPTION(A-1: free tier)\n# ASSUMPTION(no id)\n"
                    "# ASSUMPTION(A-9: gone)\n")
         self.write("docs/notes.md", "ASSUMPTION(prose, not code)\n")
-        found, warnings = bp.trace(self.project)
+        found, warnings = lint.trace(self.project)
         self.assertEqual(found, ["src/upload.py:3: cites A-9, which is not in docs/assumptions.md"])
         self.assertEqual(warnings, ["src/upload.py:2: ASSUMPTION( with no id: write ASSUMPTION(A-N: why)"])
 
     def test_the_notice_names_the_open_ones_with_their_age(self):
         self.register(entry(1, day="2026-11-01"), entry(2, "confirmed", decided="d-1"),
                       *[entry(n, day="2026-11-10") for n in range(3, 9)])
-        msg = bp.assumptions_notice(self.project, self.TODAY)
+        msg = lint.assumptions_notice(self.project, self.TODAY)
         lines = msg.splitlines()
         self.assertTrue(lines[0].startswith("7 assumptions the developer has not confirmed or lifted"))
         self.assertEqual(lines[1], "  A-1, 10 days: Uploads are at most 5 MB")
@@ -1642,12 +1642,12 @@ class Assumptions(Base):
 
     def test_the_lint_notice_counts_limits_with_no_source(self):
         self.write("docs/specs/a.md", "# A\n\nNever cash.\n\nOnly cards.\n")
-        self.assertEqual(bp.lint_notice(self.project), "Lint: 2 limits with no source. Run: majles lint")
+        self.assertEqual(lint.lint_notice(self.project), "Lint: 2 limits with no source. Run: majles lint")
 
     def test_the_command_lists_them_by_status(self):
         self.register(entry(1), entry(2, "confirmed", decided="d-4"), entry(3, "lifted", decided="d-6"),
                       entry(4, "maybe"))
-        code, out = quiet(bp.cmd_assumptions, self.project, self.TODAY)
+        code, out = quiet(lint.cmd_assumptions, self.project, self.TODAY)
         self.assertEqual(code, 0)
         self.assertEqual(out.splitlines(), [
             "Assumed, waiting for the developer (1)", "  A-1  10 days  Uploads are at most 5 MB",
@@ -1656,7 +1656,7 @@ class Assumptions(Base):
             "No valid status (see majles lint) (1)", "  A-4  not decided  Uploads are at most 5 MB"])
 
     def test_the_command_with_no_register(self):
-        self.assertIn("nothing assumed yet", quiet(bp.cmd_assumptions, self.project)[1])
+        self.assertIn("nothing assumed yet", quiet(lint.cmd_assumptions, self.project)[1])
 
     def test_main_routes_lint_strict_and_assumptions(self):
         self.write("docs/specs/a.md", "# A\n\nNever cash.\n")
@@ -1673,7 +1673,7 @@ class Writing(Base):
     # .claude/rules/writing.md and DECISIONS.md entry 32: the TLDR block, word budgets.
     def setUp(self):
         super().setUp()
-        self.write(bp.WRITING_RULE, "# Writing\n")
+        self.write(lint.WRITING_RULE, "# Writing\n")
 
     def write(self, rel, text):
         p = self.project / rel
@@ -1687,31 +1687,31 @@ class Writing(Base):
         run("git", "-c", "user.name=t", "-c", "user.email=t@t", *args, cwd=self.project)
 
     def test_off_until_the_project_has_the_rule(self):
-        (self.project / bp.WRITING_RULE).unlink()
+        (self.project / lint.WRITING_RULE).unlink()
         self.doc("docs/adr/0001-a.md", words=999, block=False)
-        self.assertEqual(bp.lint_writing(self.project), ([], []))
+        self.assertEqual(lint.lint_writing(self.project), ([], []))
 
     def test_a_missing_block_warns_and_fails_only_under_strict(self):
         self.doc("docs/specs/sign-up.md", block=False)
-        warnings, info = bp.lint_writing(self.project)
+        warnings, info = lint.lint_writing(self.project)
         self.assertEqual(len(warnings), 1, warnings)
         self.assertIn("docs/specs/sign-up.md: no TLDR block in its first 15 lines", warnings[0])
         self.assertEqual(info, [])
-        code, out = quiet(bp.cmd_lint, self.project)
+        code, out = quiet(lint.cmd_lint, self.project)
         self.assertEqual(code, 0)
         self.assertIn("warning: docs/specs/sign-up.md: no TLDR block", out)
-        self.assertEqual(quiet(bp.cmd_lint, self.project, True)[0], 1)
-        self.assertIn(warnings[0], bp.lint(self.project, strict=True))
+        self.assertEqual(quiet(lint.cmd_lint, self.project, True)[0], 1)
+        self.assertIn(warnings[0], lint.lint(self.project, strict=True))
 
     def test_a_block_past_line_15_is_missing(self):
         self.write("docs/reviews/0001-a.md", "# A\n" + "\n" * 15 + BLOCK)
-        self.assertIn("no TLDR block", bp.lint_writing(self.project)[0][0])
+        self.assertIn("no TLDR block", lint.lint_writing(self.project)[0][0])
 
     def test_over_budget_counts_words_after_the_block_and_outside_code(self):
         self.doc("docs/adr/0001-a.md", words=350)
         self.write("docs/adr/0002-b.md", "# B\n\n" + BLOCK + "\n```\n" + "code " * 500 + "\n```\n")
         self.doc("docs/engineering/0001-c.md", words=601)
-        warnings = bp.lint_writing(self.project)[0]
+        warnings = lint.lint_writing(self.project)[0]
         self.assertEqual(len(warnings), 1, warnings)
         self.assertIn("docs/engineering/0001-c.md: 601 words after the TLDR block, over the 600 "
                       "for an engineering spec", warnings[0])
@@ -1721,17 +1721,17 @@ class Writing(Base):
         self.write(task + "request.md", "# R\n\nDepth: Medium\nBlocks: x\n\n" + BLOCK + "word " * 240)
         self.doc(task + "findings.md", words=800)
         self.doc(task + "decision.md", words=201)
-        warnings = bp.lint_writing(self.project)[0]
+        warnings = lint.lint_writing(self.project)[0]
         self.assertEqual(len(warnings), 1, warnings)
         self.assertIn("decision.md: 201 words", warnings[0])
         self.write(task + "request.md", "# R\n\nDepth: Shallow\n\n" + BLOCK)
-        self.assertIn("over the 500 for Shallow findings", bp.lint_writing(self.project)[0][0])
+        self.assertIn("over the 500 for Shallow findings", lint.lint_writing(self.project)[0][0])
 
     def test_readmes_the_backlog_and_the_threat_model_are_skipped(self):
         for rel in ("docs/adr/README.md", "docs/research/README.md", "docs/research/backlog.md",
                     "docs/security/threat-model.md", "docs/reviews/README.md"):
             self.doc(rel, words=2000, block=False)
-        self.assertEqual(bp.lint_writing(self.project), ([], []))
+        self.assertEqual(lint.lint_writing(self.project), ([], []))
 
     def test_a_document_older_than_the_rule_is_info_only(self):
         self.git("init", "-q", "-b", "main")
@@ -1740,28 +1740,28 @@ class Writing(Base):
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "old"],
                        cwd=self.project, check=True, capture_output=True,
                        env={**os.environ, "GIT_COMMITTER_DATE": "2026-01-01T00:00:00"})
-        self.git("add", bp.WRITING_RULE)
+        self.git("add", lint.WRITING_RULE)
         self.git("commit", "-q", "-m", "sync")
         self.doc("docs/adr/0002-new.md", block=False)
-        warnings, info = bp.lint_writing(self.project)
+        warnings, info = lint.lint_writing(self.project)
         self.assertEqual(len(warnings), 1, warnings)
         self.assertIn("0002-new.md", warnings[0])
-        self.assertEqual(info, [f"1 document written before {bp.WRITING_RULE} reached this project "
+        self.assertEqual(info, [f"1 document written before {lint.WRITING_RULE} reached this project "
                                 "miss its TLDR block or word budget; they are not held to it"])
-        self.assertIn("info: 1 document", quiet(bp.cmd_lint, self.project)[1])
-        self.assertEqual(quiet(bp.cmd_lint, self.project, True)[0], 1)  # the new one
+        self.assertIn("info: 1 document", quiet(lint.cmd_lint, self.project)[1])
+        self.assertEqual(quiet(lint.cmd_lint, self.project, True)[0], 1)  # the new one
 
     def test_before_the_rule_is_committed_every_committed_document_is_old(self):
         self.git("init", "-q", "-b", "main")
         self.doc("docs/specs/a.md", block=False)
         self.git("add", "docs")
         self.git("commit", "-q", "-m", "old")
-        self.assertEqual(len(bp.lint_writing(self.project)[1]), 1)
-        self.assertEqual(quiet(bp.cmd_lint, self.project, True)[0], 0)
+        self.assertEqual(len(lint.lint_writing(self.project)[1]), 1)
+        self.assertEqual(quiet(lint.cmd_lint, self.project, True)[0], 0)
 
     def test_the_session_notice_counts_them(self):
         self.doc("docs/specs/a.md", block=False)
-        self.assertEqual(bp.lint_notice(self.project), "Lint: 1 document off writing.md. Run: majles lint")
+        self.assertEqual(lint.lint_notice(self.project), "Lint: 1 document off writing.md. Run: majles lint")
 
 
 class Help(unittest.TestCase):
@@ -1897,14 +1897,14 @@ class CheckLint(Base):
 
     def test_a_failing_lint_keeps_the_update_notice_and_exits_0(self):
         self.put("rules/a.md", "rule a v2\n")
-        with mock.patch.object(bp, "lint", side_effect=RuntimeError("broken")):
+        with mock.patch.object(lint, "lint", side_effect=RuntimeError("broken")):
             code, out = quiet(bp.cmd_check, self.bp, self.project)
         self.assertEqual(code, 0)
         self.assertIn("1 shared file changed", json.loads(out)["systemMessage"])
         self.assertNotIn("lint", json.loads(out)["systemMessage"])
 
     def test_a_failing_lint_alone_is_silent(self):
-        with mock.patch.object(bp, "lint", side_effect=RuntimeError("broken")):
+        with mock.patch.object(lint, "lint", side_effect=RuntimeError("broken")):
             self.assertEqual(quiet(bp.cmd_check, self.bp, self.project), (0, ""))
 
 

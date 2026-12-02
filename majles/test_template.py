@@ -19,7 +19,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from majles import cli as bp  # noqa: E402
-from majles import core  # noqa: E402
+from majles import core, lint  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 GUIDE = ROOT / "template" / "SETUP.md"  # the setup procedure, shipped once
@@ -482,7 +482,7 @@ class SetupGuide(unittest.TestCase):
         self.assertIn("Without pull requests (`git.md`), the local gate", flat(".claude/rules/done.md"))
         self.assertIn("Your code is only on this computer.", flat(".claude/rules/talking.md"))
         for rel in ("git.md", "done.md", "talking.md"):
-            self.assertLessEqual(len((ROOT / ".claude/rules" / rel).read_bytes()), bp.MAX_RULE_BYTES, rel)
+            self.assertLessEqual(len((ROOT / ".claude/rules" / rel).read_bytes()), lint.MAX_RULE_BYTES, rel)
 
 
 class Neutrality(unittest.TestCase):
@@ -899,7 +899,7 @@ class PhaseZero(unittest.TestCase):
     def test_every_shipped_rule_fits_under_the_lint_size_limit(self):
         # A rule over the limit would put a lint warning in every new project's first session.
         big = [src for _, _, src, dest in ENTRIES if dest.startswith(".claude/rules/")
-               and len((ROOT / src).read_bytes()) > bp.MAX_RULE_BYTES]
+               and len((ROOT / src).read_bytes()) > lint.MAX_RULE_BYTES]
         self.assertFalse(big, big)
 
 
@@ -1004,7 +1004,7 @@ class TalkingToTheDeveloper(unittest.TestCase):
 
     def test_the_rule_ships_in_core_and_sync_and_fits_the_size_limit(self):
         self.assertIn(("core", "shared", self.RULE), {(m, k, d) for m, k, _, d in ENTRIES})
-        self.assertLessEqual(len((ROOT / self.RULE).read_bytes()), bp.MAX_RULE_BYTES)
+        self.assertLessEqual(len((ROOT / self.RULE).read_bytes()), lint.MAX_RULE_BYTES)
 
     def test_the_rule_keeps_its_six_parts(self):
         rule = flat(self.RULE)
@@ -1091,7 +1091,7 @@ class TrialRunFixes(unittest.TestCase):
         git = flat(".claude/rules/git.md")
         self.assertIn("Before merging with `--delete-branch`, retarget every open pull request", git)
         self.assertIn("`gh pr edit <n> --base main`", git)
-        self.assertLessEqual(len((ROOT / ".claude/rules/git.md").read_bytes()), bp.MAX_RULE_BYTES)
+        self.assertLessEqual(len((ROOT / ".claude/rules/git.md").read_bytes()), lint.MAX_RULE_BYTES)
 
     def ci_block(self):
         return text(self.OPS_README).split("```yaml\n", 1)[1].split("```", 1)[0]
@@ -1212,7 +1212,7 @@ class DecidingAndAsking(unittest.TestCase):
         self.assertIn("in a rule file the project owns, such as `constraints.md`", ownership)
         for rel in (".claude/rules/decisions.md", ".claude/rules/ownership.md",
                     ".claude/rules/agents.md"):
-            self.assertLessEqual(len((ROOT / rel).read_bytes()), bp.MAX_RULE_BYTES, rel)
+            self.assertLessEqual(len((ROOT / rel).read_bytes()), lint.MAX_RULE_BYTES, rel)
 
 class TheUsersWords(unittest.TestCase):
     def test_no_shipped_rule_attributes_dated_words_to_the_developer(self):
@@ -1242,17 +1242,17 @@ class Assumptions(unittest.TestCase):
         root = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, root)
         (root / "docs").mkdir()
-        shutil.copy(ROOT / bp.REGISTER, root / bp.REGISTER)
-        self.assertEqual(bp.register(root), [], "the format example is not an entry")
-        example = text(bp.REGISTER).split("```markdown", 1)[1].split("```", 1)[0]
-        for key in bp.ENTRY_FIELDS + ("Decided",):
+        shutil.copy(ROOT / lint.REGISTER, root / lint.REGISTER)
+        self.assertEqual(lint.register(root), [], "the format example is not an entry")
+        example = text(lint.REGISTER).split("```markdown", 1)[1].split("```", 1)[0]
+        for key in lint.ENTRY_FIELDS + ("Decided",):
             self.assertIn(f"\n{key}: ", example, key)
-        self.assertTrue(bp.ENTRY.match(example.strip().splitlines()[0].replace("A-N", "A-1")))
+        self.assertTrue(lint.ENTRY.match(example.strip().splitlines()[0].replace("A-N", "A-1")))
 
     def test_the_shipped_text_cites_no_numbered_assumption(self):
         # Shipped rules and docs show the id as A-N; a numbered one would be cited from a
         # register the project does not have, and fail its lint.
-        hits = [src for _, _, src, _ in ENTRIES if src.endswith(".md") and bp.A_ID.search(text(src))]
+        hits = [src for _, _, src, _ in ENTRIES if src.endswith(".md") and lint.A_ID.search(text(src))]
         self.assertFalse(hits, hits)
 
 
@@ -1278,7 +1278,7 @@ class ShippingASlice(unittest.TestCase):
                      "local-only", "**live check**", "must-not-break behaviour",
                      "`live-check.md`", "`Ships when:`", "so their part takes minutes"):
             self.assertIn(part, shipped, part)
-        self.assertLessEqual(len((ROOT / self.DONE).read_bytes()), bp.MAX_RULE_BYTES)
+        self.assertLessEqual(len((ROOT / self.DONE).read_bytes()), lint.MAX_RULE_BYTES)
 
     def test_ops_writes_the_runbook_with_the_developers_part_first(self):
         runbook = self.section(self.OPS, "The deploy runbook, before slice 1's gate")
@@ -1371,7 +1371,7 @@ class V0(unittest.TestCase):
                      "**Try it:**", "two-line try-it"):
             self.assertIn(part, done, part)
         for rel in (".claude/rules/agents.md", ".claude/rules/done.md"):
-            self.assertLessEqual(len((ROOT / rel).read_bytes()), bp.MAX_RULE_BYTES, rel)
+            self.assertLessEqual(len((ROOT / rel).read_bytes()), lint.MAX_RULE_BYTES, rel)
 
     def test_the_agents_build_check_and_run_v0(self):
         builder = self.section(".claude/agents/builder.md", "v0, Phase 0's last step")

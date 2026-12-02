@@ -280,13 +280,14 @@ line is missing.
 ```
 MAINTAINING.md            this guide; stays here
 majles/cli.py             new, adopt, enable, disable, sync, check, board,
-                          detach, lint, assumptions, research-find, migrate;
-                          `python3 -m majles`
+                          detach, research-find, migrate; `python3 -m majles`
 majles/core.py            what every module shares: reading the template, the lock,
                           safe paths, the settings hooks, the board's versions;
                           imports nothing else from majles
 majles/doctor.py          `majles doctor`: checks this machine, and the project
                           when run in one
+majles/lint.py            `majles lint`, `assumptions` and `placeholders`: the rules
+                          a script can check, and the session notice's lint line
 majles/tools.py           `majles tools`, and the files sync renders for other
                           agent tools: AGENTS.md, .agents/skills/
 majles/usage.py           `majles usage` and `majles resume`: wrap up near the usage

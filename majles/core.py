@@ -4,8 +4,8 @@ Where to start: `default_source`, which finds the template (a git checkout of Ma
 at a commit, or the template packaged with an installed Majles), then `load_lock` and
 `inside`, which read a project's lock and check every path in it before anything is
 touched. `cli.py` is the command line on top of this; the feature modules (`autoupdate`,
-`doctor`, `donecheck`, `secondopinion`, `tools`, `usage`, `whatsnew`) import from here, never
-from `cli`, so no module imports the command line back. A name both `cli` and a feature
+`doctor`, `donecheck`, `lint`, `secondopinion`, `tools`, `usage`, `whatsnew`) import from
+here, never from `cli`, so no module imports the command line back. A name both `cli` and a feature
 module use, such as `recorded`, `shown` or the board's versions, lives here for that reason.
 
 Invariants, each guarded by a test:
@@ -40,6 +40,7 @@ LEGACY_HOOK_MARKS = ("/boilerplate/", "majlis check")
 # The conflict for a shared or generated file the project deleted. Sync names the way to keep
 # it gone (`majles detach`, which works on a deleted file) and the way back (`--take`) (#3).
 DELETED_HERE = "deleted in this project"
+SETUP_GUIDE = "SETUP.md"  # the setup procedure, shipped once; its examples are not placeholders
 SETTINGS = ".claude/settings.json"
 HOOK_MARK = "majles check"  # a hook containing this is Majles's
 # The events Majles hooks in .claude/settings.json: the session notice, and the reminder to

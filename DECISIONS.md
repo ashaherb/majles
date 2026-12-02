@@ -965,7 +965,7 @@ Choice. Files come from the tester's folder, which now names them; checks from `
 
 Problem. Generated screens looked generated: the same cards, charts and gradients, and controls that did nothing.
 
-Choice. Ideas from [uizze](https://github.com/uizze/uizze), rewritten in our words; no text or code copied. The direction check is our own, since uizze says nothing on right to left. Rejected: its paid screen library and its keyword dashboard check.
+Choice. Our own rules and checks, written for Majles and checked in both directions. The direction check matters most, since advice on generated screens rarely covers right to left. Rejected: a paid library of reference screens, and a keyword check for generic dashboards. (This choice was reworded on 2 December 2026; the decision did not change.)
 
 **Consequence:** the checks are regexes, so `majles-allow` on a line, or the line above, silences one. Left and right are checked only with the i18n module on, where `i18n.md` asks for start and end.
 

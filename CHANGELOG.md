@@ -19,6 +19,10 @@ the bold first sentence of each entry since your project's version, and lists ev
   what no source check sees: hero numbers, busy backgrounds, fake live dots, flat type,
   contrast. `majles lint` now also warns on the side bar, on glows and on tight
   letter-spacing; with i18n on, on any letter-spacing below zero.
+- **The screen lint stops warning on comments, sketches and computed values.** `majles lint`
+  skips a line that is only a comment, files under your top-level `design/` folder (a token
+  file there still counts), colours built in a template literal such as `rgb(${r} ...)`,
+  and reads like `style.paddingLeft`. Fewer lines in the session notice, and each one is real.
 
 ## 0.3.0: other tools, a v0 first, auto-update, and shorter documents, 1 December 2026
 

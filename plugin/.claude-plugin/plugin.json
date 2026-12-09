@@ -1,0 +1,12 @@
+{
+  "name": "majles",
+  "version": "0.3.1",
+  "description": "Working rules for the repos you switch on with `majles work on`, added at session start. Nothing is written in the repo. Needs the majles command.",
+  "author": {
+    "name": "Ahmed Shaher"
+  },
+  "homepage": "https://github.com/ashaherb/majles",
+  "repository": "https://github.com/ashaherb/majles",
+  "license": "Apache-2.0",
+  "keywords": ["rules", "workflow", "session-start"]
+}

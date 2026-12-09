@@ -1016,3 +1016,19 @@ Problem. The feature modules took the template readers, the lock helpers, the se
 Choice. `core.py` holds them and imports nothing from the package but `__version__`. `cli.py` imports the names it uses from `core`, and every other module and test names `core` for what lives there. Rejected: keeping the old names reachable through `cli` for the modules, which would leave two doors to one name and let the cycle come back.
 
 **Consequence:** a helper that two modules need goes in `core.py`. `core.py` may name the earlier names, since the old lock, manifest and hook names live there. Nothing changes for a user: the same output, exit codes, hook command and lock.
+
+## 49. Work repos get a plugin beside the package, with their state outside the repo
+
+> **TLDR.** A Claude Code plugin in `plugin/`, at the package's version, brings a short rule set into repos Majles did not make. `majles work on` switches a repo on from `~/.majles/repos/`, keyed by its remote, and nothing is written in the repo.
+> **Your call:** nothing.
+> **Next:** a real try in a work repo, then the plugin's skills.
+
+Problem. Majles copies about thirty files and a whole process into a project, which is right for a project it starts and wrong for a team's repo, where a developer may add nothing. The standing rules are what make Majles useful day to day, and a plugin cannot ship standing rules.
+
+Choice. The plugin lives in this repo, at the same version, and this repo is its marketplace (`majles@majles`). The package stays the engine: the plugin's one hook runs `majles work hook session-start`, which adds `plugin/work/rules.md` as context, under 1.5 KB, only in a repo switched on. A repo is known by its `origin` remote reduced to `owner/repo`, so an HTTPS clone, an SSH alias and every worktree share one folder; with no remote, by its root commit. The repo's own `CLAUDE.md`, `AGENTS.md` and CI come first, and the rules say so in their first line. `majles work setup` reads the marketplace's address from the package's own metadata, so the repository is written once.
+
+Rejected: files in the repo hidden by `.git/info/exclude`, because they are lost on a fresh clone, are per worktree, and still sit in a folder the team owns. Rules at user level alone (`~/.claude`), because they reach every repo, with no way to switch one on or off.
+
+**Consequence:** a release bumps `plugin/.claude-plugin/plugin.json` with `__version__`, and a test holds them equal. Two repos with the same path on different hosts share a folder. A Majles project is refused, since it has the full rules. The hook prints nothing and exits 0 on any problem, so it can never fail a session.
+
+**Still open:** the plugin has no icon, which only a submission to the plugin directory would need.

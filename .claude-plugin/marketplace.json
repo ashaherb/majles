@@ -10,7 +10,7 @@
     {
       "name": "majles",
       "source": "./plugin",
-      "description": "Working rules for the repos you switch on with `majles work on`. Nothing is written in the repo."
+      "description": "Skills to interview, review, diagnose, explain history and hand off, and working rules for the repos you switch on with `majles work on`. Nothing is written in the repo."
     }
   ]
 }

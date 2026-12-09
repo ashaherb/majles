@@ -21,15 +21,16 @@ at one skill, add one line at the end recommending it.
 | Know why code is the way it is before you change it | `/majles:why` |
 | Get a go or no-go before a merge, with a drafted PR description | `/majles:ship-check` |
 | Hear the last answer again in plain words | `/majles:plain` |
+| Take the AI habits out of a draft, a doc or a PR description, keeping every fact | `/majles:edit` |
 | Answer one design question with throwaway code | `/majles:prototype` |
 | Get a script for steps only you can do | `/majles:wizard` |
 | Several fresh tries at one problem, keeping the best | `/majles:attempts` |
 | Turn a mistake made twice into a check that catches it | `/majles:lessons` |
 | See this guide | `/majles:help` |
 
-Interview, review, diagnose, why and prototype also start when you ask in
+Interview, review, diagnose, why, prototype and edit also start when you ask in
 your own words: "interview me", "review this", "why does this fail", "why is
-this like this", "prototype this". The others start only when typed.
+this like this", "prototype this", "unslop this". The others start only when typed.
 
 ## Where notes go
 

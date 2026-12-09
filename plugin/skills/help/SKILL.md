@@ -19,11 +19,17 @@ at one skill, add one line at the end recommending it.
 | Have your changes, a pull request or a plan checked, with proven findings only | `/majles:review` |
 | Find out why something fails, and fix the cause | `/majles:diagnose` |
 | Know why code is the way it is before you change it | `/majles:why` |
+| Get a go or no-go before a merge, with a drafted PR description | `/majles:ship-check` |
+| Hear the last answer again in plain words | `/majles:plain` |
+| Answer one design question with throwaway code | `/majles:prototype` |
+| Get a script for steps only you can do | `/majles:wizard` |
+| Several fresh tries at one problem, keeping the best | `/majles:attempts` |
+| Turn a mistake made twice into a check that catches it | `/majles:lessons` |
 | See this guide | `/majles:help` |
 
-Interview, review, diagnose and why also start when you ask in your own
-words: "interview me", "review this", "why does this fail", "why is this
-like this". Handoff, catch-up and help start only when typed.
+Interview, review, diagnose, why and prototype also start when you ask in
+your own words: "interview me", "review this", "why does this fail", "why is
+this like this", "prototype this". The others start only when typed.
 
 ## Where notes go
 
@@ -47,19 +53,12 @@ Run these in a terminal, inside the repo.
 | `majles work off` | Switches it off. The notes stay until you delete the folder |
 | `majles work status` | Shows whether it is on, the notes folder, the last session start, and whether the plugin is installed |
 | `majles work path` | Prints the notes folder; exits with 1 when the repo is off |
+| `majles bar` | Lists added lines that lower the quality bar: suppressions, skipped tests, loosened CI, lowered thresholds. Works in any git repo |
+
+While the plugin is enabled, a git guard stops Claude from running git
+commands that lose work or push to main or master: `reset --hard`, forced
+cleans and branch deletes, discarding checkouts, dropped stashes, force
+pushes. If one is blocked and you really mean it, run it yourself.
 
 A project made with Majles already has the full rules, so it is never
 switched on this way.
-
-## Not yet
-
-These are planned and not available yet. Typing them does nothing.
-
-| Planned | What it will do |
-| --- | --- |
-| lessons | Turn a mistake made twice into a check that catches it |
-| ship-check | A go or no-go before a merge |
-| plain | Say the last answer again, in plain words |
-| prototype | Throwaway code on a marked branch, to answer one design question |
-| wizard | A script you run yourself, for steps only a person can do |
-| attempts | Several tries at one problem, keeping the best parts |

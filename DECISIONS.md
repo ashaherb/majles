@@ -1032,3 +1032,39 @@ Rejected: files in the repo hidden by `.git/info/exclude`, because they are lost
 **Consequence:** a release bumps `plugin/.claude-plugin/plugin.json` with `__version__`, and a test holds them equal. Two repos with the same path on different hosts share a folder. A Majles project is refused, since it has the full rules. The hook prints nothing and exits 0 on any problem, so it can never fail a session.
 
 **Still open:** the plugin has no icon, which only a submission to the plugin directory would need.
+
+## 50. The plugin's skill descriptions are tested for free, and the model eval is run by hand
+
+> **TLDR.** `majles/test_plugin_skills.py` checks each skill's frontmatter and scores sample requests against the descriptions with word overlap. `plugin/evals/` holds model cases for `claude plugin eval`, run by hand.
+> **Your call:** nothing.
+> **Next:** run the eval before a release that changes a description.
+
+Problem. A skill runs only if its description matches what the user types. With twelve skills, a vague description or two that overlap send requests to the wrong one, and nothing fails.
+
+Choice. A test with no model and no new dependency: every skill has a `name` equal to its folder, a description with "Use when", and the typed-only flag the test lists; at least 90% of sample requests rank their own skill first under BM25 over the descriptions; and no two descriptions are closer than a set cosine limit. The "Not for ...; that is X." sentence is left out of the scoring, since word overlap reads it as a match. The four model cases in `plugin/evals/` check that Claude itself picks the skill; they cost money, so the suite never runs them. Rejected: running the eval in CI, which would spend money on every pull request.
+
+**Consequence:** a new skill fails the test until it is added to the test's routes, and to its typed-only list if it starts only when typed.
+
+## 51. A lowered bar is found by one pattern table, and only reported
+
+> **TLDR.** `majles bar` lists added lines that lower the quality bar, from one table of patterns in `majles/bar.py`. It works in any git repo and exits 1 on a find; it blocks nothing by itself.
+> **Your call:** nothing.
+> **Next:** the git guard (W3a).
+
+Problem. An agent under pressure makes a check pass by weakening it: a `noqa`, a skipped test, `continue-on-error`, a coverage threshold moved down. Each looks small in a diff, and a review that reads for logic misses them.
+
+Choice. One stack-neutral table of patterns (suppressions, skipped or focused tests, loosened CI and scripts, lowered thresholds), read against the added lines of a diff. A threshold counts only when the same key's number went the wrong way, and only in config files, so product code is not flagged. Removed suppressions are listed as good news. It is read-only and exits 1, so `/majles:review` and a CI step can both use it. Rejected: a blocking hook, since some suppressions are right and a person has to judge them.
+
+**Consequence:** a new pattern is one row in the table plus a sample in `test_bar.py`. `majles bar` on this repo flags `bar.py` and its test, since they hold the patterns.
+
+## 52. The git guard is on in every repo with the plugin, and allows what it cannot read
+
+> **TLDR.** A `PreToolUse` hook refuses Claude's git commands that lose work or push to `main` or `master`, in every repo while the plugin is enabled. A command it cannot parse is allowed.
+> **Your call:** nothing.
+> **Next:** `majles worktrees`, in its own pull request.
+
+Problem. A Majles project refuses a push to `main` with its git hook, but nothing stops an agent's `reset --hard`, `clean -fd`, `branch -D` or force push, and a work repo has no Majles hook at all.
+
+Choice. `plugin/hooks/pre-bash.sh` exits at once for a command without `git`, so most Bash calls never start Python; otherwise `majles/guard.py` splits the command (`;`, `&&`, pipes, `$( )`, `sh -c`, `cd`) and refuses the listed forms, with the reason and "ask the developer to run it". Quoted text is not a command, and a dry run (`clean -n`) is allowed. It runs in every repo, since losing work is as bad in a hobby repo as at work. Rejected: blocking on a parse failure, which would refuse harmless commands; guarding only repos switched on.
+
+**Consequence:** a developer who means one of these commands runs it in their own terminal. `majles work setup` also adds `Read` and `Edit` allow rules for the notes folder to the user's settings, after a backup; a session showed the `Edit` rule alone lets a note be written there without a prompt.

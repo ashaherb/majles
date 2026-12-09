@@ -609,6 +609,12 @@ loud, and never commit or push unless asked. The repo's own `CLAUDE.md`, `AGENTS
 and conventions come first. Notes and handoffs go in a folder outside the repo, which
 `majles work path` prints.
 
+While the plugin is enabled, in any repo, a git guard refuses the git commands that lose
+work or push to `main` or `master`: `reset --hard`, forced cleans and branch deletes,
+discarding checkouts, dropped stashes, force pushes. Claude is told to ask you to run one
+yourself if you mean it. `majles work setup` also allows Claude to read and edit the notes
+folder, so a handoff saves without a prompt (`--no-allow` skips that).
+
 What it remembers lives in `~/.majles/repos/`, one folder per repo, named from its
 `origin` remote, so every clone and worktree of one repo share it. `majles work status`
 says whether this repo is on, when the hook last ran, and whether the plugin is
@@ -617,7 +623,7 @@ already has the full rules, so `work on` refuses one. Inside Claude Code, the sa
 install is `/plugin marketplace add ashaherb/majles`, then `/plugin install majles@majles`.
 
 The plugin also brings skills, in any repo, on or off. Type them, or ask in your own words
-for the four marked *also by asking*:
+for the five marked *also by asking*:
 
 | Skill | What it does |
 | --- | --- |
@@ -627,6 +633,12 @@ for the four marked *also by asking*:
 | `/majles:why` | Why the code is the way it is, from its history, with guesses marked (also by asking) |
 | `/majles:handoff` | A dated note for the next session, saved in the notes folder |
 | `/majles:catch-up` | What changed since you were last here, and what waits on you |
+| `/majles:ship-check` | A go or no-go before a merge: the repo's checks, one review, the rollback, and a drafted PR description |
+| `/majles:plain` | The last answer again, in plain words |
+| `/majles:prototype` | Throwaway code on a marked branch to answer one design question (also by asking) |
+| `/majles:wizard` | A script you run yourself for steps only you can do, such as setting secrets |
+| `/majles:attempts` | Several fresh tries at one problem, each in its own worktree, keeping the best |
+| `/majles:lessons` | Turns a mistake made twice into a check, and proves the check fails on the real past mistake |
 | `/majles:help` | Which skill fits, and the `majles work` commands |
 
 ### Commands
@@ -668,6 +680,9 @@ majles work on|off            switch Majles's work rules on or off for this repo
 majles work status|path       whether this repo is on and the plugin installed; the notes
                               folder, exit 1 when off
 majles work setup             install the Claude Code plugin: --from <checkout>, --dry-run
+majles bar [base]             added lines that lower the quality bar: suppressions,
+                              skipped tests, loosened CI, lowered thresholds; any git
+                              repo; --staged, --worktree, --warn, --json
 ```
 
 Commands that act on one project use the current directory, or take its path as a last

@@ -47,13 +47,6 @@ commit message in a heredoc is never read as a command. Anything it cannot read 
 and so does everything when `majles` is missing or fails. A blocked command is refused with
 the reason, and Claude is told to ask you to run it yourself if you really want it.
 
-## Worktrees
-
-`majles worktrees` lists every worktree of the repo you are in: its branch, size, last
-commit, whether it is clean, whether it is merged, and its pull request when `gh` is there.
-`majles worktrees --remove <path> --yes` removes one only when it is clean and merged; it
-never touches the main checkout or a branch.
-
 ## How it relates to the package
 
 The package is the engine; the plugin is a thin door into it. The hooks in

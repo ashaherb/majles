@@ -1032,3 +1032,15 @@ Rejected: files in the repo hidden by `.git/info/exclude`, because they are lost
 **Consequence:** a release bumps `plugin/.claude-plugin/plugin.json` with `__version__`, and a test holds them equal. Two repos with the same path on different hosts share a folder. A Majles project is refused, since it has the full rules. The hook prints nothing and exits 0 on any problem, so it can never fail a session.
 
 **Still open:** the plugin has no icon, which only a submission to the plugin directory would need.
+
+## 50. The plugin's skill descriptions are tested for free, and the model eval is run by hand
+
+> **TLDR.** `majles/test_plugin_skills.py` checks each skill's frontmatter and scores sample requests against the descriptions with word overlap. `plugin/evals/` holds model cases for `claude plugin eval`, run by hand.
+> **Your call:** nothing.
+> **Next:** run the eval before a release that changes a description.
+
+Problem. A skill runs only if its description matches what the user types. With twelve skills, a vague description or two that overlap send requests to the wrong one, and nothing fails.
+
+Choice. A test with no model and no new dependency: every skill has a `name` equal to its folder, a description with "Use when", and the typed-only flag the test lists; at least 90% of sample requests rank their own skill first under BM25 over the descriptions; and no two descriptions are closer than a set cosine limit. The "Not for ...; that is X." sentence is left out of the scoring, since word overlap reads it as a match. The four model cases in `plugin/evals/` check that Claude itself picks the skill; they cost money, so the suite never runs them. Rejected: running the eval in CI, which would spend money on every pull request.
+
+**Consequence:** a new skill fails the test until it is added to the test's routes, and to its typed-only list if it starts only when typed.

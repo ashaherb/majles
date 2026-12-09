@@ -15,6 +15,8 @@ the bold first sentence of each entry since your project's version, and lists ev
 - **The plugin brings seven skills to any repo.** `/majles:interview`, `review`,
   `diagnose`, `why`, `handoff`, `catch-up` and `help`, with a `reviewer` agent that the
   review runs twice, once against the repo's standards and once against the intent.
+- **Five more skills: ship-check, plain, prototype, wizard and attempts.** Only prototype
+  starts when you ask in your own words; the others start when typed.
 
 ## 0.3.1: screens that look less generated, and lighter standing text, 2 December 2026
 

@@ -4,7 +4,7 @@ Where to start: `default_source`, which finds the template (a git checkout of Ma
 at a commit, or the template packaged with an installed Majles), then `load_lock` and
 `inside`, which read a project's lock and check every path in it before anything is
 touched. `cli.py` is the command line on top of this; the feature modules (`autoupdate`,
-`doctor`, `donecheck`, `lint`, `secondopinion`, `tools`, `usage`, `whatsnew`) import from
+`doctor`, `donecheck`, `lint`, `secondopinion`, `tools`, `usage`, `whatsnew`, `work`) import from
 here, never from `cli`, so no module imports the command line back. A name both `cli` and a feature
 module use, such as `recorded`, `shown` or the board's versions, lives here for that reason.
 

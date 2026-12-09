@@ -1,0 +1,16 @@
+{
+  "name": "majles",
+  "owner": {
+    "name": "Ahmed Shaher"
+  },
+  "metadata": {
+    "description": "Majles for Claude Code: working rules for a repo you work in, with nothing added to it."
+  },
+  "plugins": [
+    {
+      "name": "majles",
+      "source": "./plugin",
+      "description": "Working rules for the repos you switch on with `majles work on`. Nothing is written in the repo."
+    }
+  ]
+}

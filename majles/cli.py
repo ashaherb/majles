@@ -50,6 +50,11 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
     majles resume schedule|list|cancel|run [project]
                                            one job that resumes an autonomous run after the
                                            usage limit resets (majles/usage.py)
+    majles work on|off|status|path [repo]   Majles's rules in a repo made without it, switched on
+                                           from outside it; nothing is written in the repo
+    majles work setup [--from PATH] [--dry-run]
+                                           install the Claude Code plugin that adds them
+                                           (majles/work.py)
 
 [project] defaults to the current directory. <root>, the directory that holds
 your projects, is --root if given, else $MAJLES_ROOT, else the current
@@ -94,7 +99,7 @@ import subprocess
 import sys
 import textwrap
 
-from . import __version__, autoupdate, doctor, donecheck, lint, secondopinion, tools, usage, whatsnew
+from . import __version__, autoupdate, doctor, donecheck, lint, secondopinion, tools, usage, whatsnew, work
 from .core import (BD_BAD_NOTE, BD_BAD_VERSION, DELETED_HERE, HOOK_COMMAND, HOOK_EVENTS, LEGACY_HOOK_MARKS,
                    LEGACY_LOCKS, LOCK, NODE_MAJOR, SELF, SETTINGS, SETUP_GUIDE, MajlesError, as_source,
                    check_lock_paths, default_source, digest, enclosing_project, git_dir, has_lock, inside,
@@ -1130,6 +1135,24 @@ def build_parser():
                                         "seconds (default: the recorded reset)")
             a.add_argument("--permission-mode", choices=usage.MODES,
                            help="no wider than the run's own (default: the run's own, else default)")
+    p = command("work", "Majles's rules in a repo made without it, with nothing written in the repo",
+                project=False)
+    acts = p.add_subparsers(dest="action", required=True, metavar="<action>",
+                            help="on, off, status, path, setup or hook")
+    for name, text in (("on", "switch this repo on: sessions here get the work rules"),
+                       ("off", "switch this repo off, keeping its notes folder"),
+                       ("status", "say whether this repo is on, where its folder is, and if the plugin is installed"),
+                       ("path", "print this repo's notes folder; exit 1 when the repo is off")):
+        a = acts.add_parser(name, help=text, description=text)
+        a.add_argument("project", nargs="?", help="a folder in the repo (default: the current folder)")
+    a = acts.add_parser("setup", help="install the Claude Code plugin for this user",
+                        description="install the Claude Code plugin for this user")
+    a.add_argument("--from", dest="source", metavar="PATH",
+                   help="a local Majles checkout to install from (default: the package's repository)")
+    a.add_argument("--dry-run", action="store_true", help="print the commands without running them")
+    a = acts.add_parser("hook", help="what the plugin's hook runs; reads the event from stdin",
+                        description="what the plugin's hook runs; reads the event from stdin")
+    a.add_argument("event", choices=["session-start"], help="the hook event: session-start")
     for p in sub.choices.values():  # --root is accepted after the command too
         p.add_argument("--root", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     return ap
@@ -1150,7 +1173,7 @@ def main(argv=None):
     try:
         BP = default_source() if a.cmd not in ("detach", "lint", "placeholders", "research-find", "migrate",
                                                  "assumptions", "doctor", "usage", "resume", "done-check",
-                                                 "second-opinion") else None
+                                                 "second-opinion", "work") else None
         if a.cmd == "new":
             return cmd_new(BP, a.slug, root, a.tools, KINDS[a.workspace])
         if a.cmd == "adopt":
@@ -1210,6 +1233,9 @@ def main(argv=None):
                 return usage.cmd_resume_schedule(project, a.session, a.at, a.permission_mode)
             return {"list": usage.cmd_resume_list, "cancel": usage.cmd_resume_cancel,
                     "run": usage.cmd_resume_run}[a.action](project)
+        if a.cmd == "work":
+            return work.cmd_work(a.action, getattr(a, "project", None), getattr(a, "event", None),
+                                 getattr(a, "source", None), getattr(a, "dry_run", False))
     except MajlesError as e:
         print(f"majles: {e}", file=sys.stderr)
         return 2

@@ -5,6 +5,14 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it. Sync ope
 the bold first sentence of each entry since your project's version, and lists every
 `Your step:` line under "Steps only you can do".
 
+## Unreleased
+
+- **Majles now works in repos it did not make, with nothing added to them.** `majles work
+  on` switches a repo on from outside it, and the new Claude Code plugin (`majles work
+  setup` installs it) adds a short set of working rules at each session start there. The
+  repo's own `CLAUDE.md` and conventions come first. Nothing changes in a Majles project:
+  `work on` refuses one, since it already has the full rules.
+
 ## 0.3.1: screens that look less generated, and lighter standing text, 2 December 2026
 
 - **Screens start from a design contract, and lint reads them.** The designer offers two or

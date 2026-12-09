@@ -25,6 +25,9 @@ the bold first sentence of each entry since your project's version, and lists ev
   commands that lose work or push to `main` or `master`; it is told to ask you instead.
   `majles work setup` now also allows the notes folder in your Claude Code settings,
   backing the file up first (`--no-allow` skips it).
+- **`majles worktrees` shows which worktrees are done.** Each one's size, last commit,
+  whether it is clean and merged, and its pull request; `--remove <path> --yes` removes one
+  only when it is clean and merged, and never deletes a branch.
 
 ## 0.3.1: screens that look less generated, and lighter standing text, 2 December 2026
 

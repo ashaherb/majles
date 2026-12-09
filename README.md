@@ -683,6 +683,8 @@ majles work setup             install the Claude Code plugin: --from <checkout>,
 majles bar [base]             added lines that lower the quality bar: suppressions,
                               skipped tests, loosened CI, lowered thresholds; any git
                               repo; --staged, --worktree, --warn, --json
+majles worktrees [--remove P]  each worktree's size, state and pull request; removes one
+                              only with --yes, and only when it is clean and merged
 ```
 
 Commands that act on one project use the current directory, or take its path as a last

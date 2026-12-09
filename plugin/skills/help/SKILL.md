@@ -54,6 +54,7 @@ Run these in a terminal, inside the repo.
 | `majles work status` | Shows whether it is on, the notes folder, the last session start, and whether the plugin is installed |
 | `majles work path` | Prints the notes folder; exits with 1 when the repo is off |
 | `majles bar` | Lists added lines that lower the quality bar: suppressions, skipped tests, loosened CI, lowered thresholds. Works in any git repo |
+| `majles worktrees` | Lists every worktree with its size and state; `--remove <path> --yes` removes one that is clean and merged |
 
 While the plugin is enabled, a git guard stops Claude from running git
 commands that lose work or push to main or master: `reset --hard`, forced

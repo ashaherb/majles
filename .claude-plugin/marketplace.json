@@ -4,13 +4,13 @@
     "name": "Ahmed Shaher"
   },
   "metadata": {
-    "description": "Majles for Claude Code: working rules for a repo you work in, with nothing added to it."
+    "description": "Majles for Claude Code: skills, a git guard and working rules for any repo, with nothing added to it."
   },
   "plugins": [
     {
       "name": "majles",
       "source": "./plugin",
-      "description": "Skills to interview, review, diagnose, explain history and hand off, and working rules for the repos you switch on with `majles work on`. Nothing is written in the repo."
+      "description": "Majles in any repo: 14 skills (interview, review, diagnose, why, edit, handoff, ship-check and more), a git guard, and working rules for the repos you switch on with `majles work on`. Nothing is written in the repo."
     }
   ]
 }

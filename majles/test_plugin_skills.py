@@ -23,11 +23,16 @@ from majles.tools import frontmatter, value  # noqa: E402
 PLUGIN = pathlib.Path(__file__).resolve().parent.parent / "plugin"
 
 # Skills that start only when typed: their SKILL.md sets `disable-model-invocation: true`.
-TYPED_ONLY = {"attempts", "catch-up", "handoff", "help", "plain", "ship-check", "wizard"}
+TYPED_ONLY = {"attempts", "catch-up", "handoff", "help", "lessons", "plain", "ship-check", "wizard"}
 
 # What a user might type, and the skill it should reach. At least 3 per skill, and 6 for a
 # skill the model may start on its own, since only those are routed by the description.
 ROUTES = {
+    "lessons": [
+        "we keep making the same mistake, turn it into a check",
+        "find mistakes the agent repeats and add a lint rule for them",
+        "make this recurring bug impossible to reintroduce with a test",
+    ],
     "interview": [
         "interview me about this migration plan before I start",
         "grill this plan and ask me questions first",

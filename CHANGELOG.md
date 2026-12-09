@@ -17,6 +17,10 @@ the bold first sentence of each entry since your project's version, and lists ev
   review runs twice, once against the repo's standards and once against the intent.
 - **Five more skills: ship-check, plain, prototype, wizard and attempts.** Only prototype
   starts when you ask in your own words; the others start when typed.
+- **`majles bar` flags a lowered bar in any git repo,** and `/majles:lessons` turns a
+  mistake made twice into a proven check. `bar` lists added suppressions, skipped or
+  focused tests, loosened CI and lowered thresholds, and exits 1 when it finds one;
+  `/majles:review` runs it on the diff it reviews.
 
 ## 0.3.1: screens that look less generated, and lighter standing text, 2 December 2026
 

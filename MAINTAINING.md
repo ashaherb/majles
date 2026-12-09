@@ -305,6 +305,7 @@ majles/usage.py           `majles usage` and `majles resume`: wrap up near the u
                           limit, and one job that resumes after the reset
 majles/work.py            `majles work`: the work rules in a repo made without
                           Majles, switched on from ~/.majles/repos/
+majles/bar.py             `majles bar`: added lines that lower the quality bar
 plugin/                   the Claude Code plugin for work repos; never shipped
 .claude-plugin/           the marketplace that lists the plugin
 majles/manifest.txt       every shipped file, as shared or once, by module

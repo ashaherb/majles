@@ -617,7 +617,7 @@ already has the full rules, so `work on` refuses one. Inside Claude Code, the sa
 install is `/plugin marketplace add ashaherb/majles`, then `/plugin install majles@majles`.
 
 The plugin also brings skills, in any repo, on or off. Type them, or ask in your own words
-for the four marked *also by asking*:
+for the five marked *also by asking*:
 
 | Skill | What it does |
 | --- | --- |
@@ -627,6 +627,11 @@ for the four marked *also by asking*:
 | `/majles:why` | Why the code is the way it is, from its history, with guesses marked (also by asking) |
 | `/majles:handoff` | A dated note for the next session, saved in the notes folder |
 | `/majles:catch-up` | What changed since you were last here, and what waits on you |
+| `/majles:ship-check` | A go or no-go before a merge: the repo's checks, one review, the rollback, and a drafted PR description |
+| `/majles:plain` | The last answer again, in plain words |
+| `/majles:prototype` | Throwaway code on a marked branch to answer one design question (also by asking) |
+| `/majles:wizard` | A script you run yourself for steps only you can do, such as setting secrets |
+| `/majles:attempts` | Several fresh tries at one problem, each in its own worktree, keeping the best |
 | `/majles:help` | Which skill fits, and the `majles work` commands |
 
 ### Commands

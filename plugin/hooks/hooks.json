@@ -1,5 +1,5 @@
 {
-  "description": "Majles work rules: at session start, add them to a repo switched on with `majles work on`.",
+  "description": "Majles work rules: at session start, add them to a repo switched on with `majles work on`. Before each Bash command, block the git commands that lose work or push to main.",
   "hooks": {
     "SessionStart": [
       {
@@ -8,6 +8,18 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/session-start.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/pre-bash.sh",
             "timeout": 10
           }
         ]

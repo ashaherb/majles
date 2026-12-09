@@ -56,9 +56,9 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
                                            usage limit resets (majles/usage.py)
     majles work on|off|status|path [repo]   Majles's rules in a repo made without it, switched on
                                            from outside it; nothing is written in the repo
-    majles work setup [--from PATH] [--dry-run]
-                                           install the Claude Code plugin that adds them
-                                           (majles/work.py)
+    majles work setup [--from PATH] [--dry-run] [--no-allow]
+                                           install the Claude Code plugin that adds them and
+                                           guards git, and allow its notes folder (majles/work.py)
 
 [project] defaults to the current directory. <root>, the directory that holds
 your projects, is --root if given, else $MAJLES_ROOT, else the current
@@ -1163,10 +1163,13 @@ def build_parser():
                         description="install the Claude Code plugin for this user")
     a.add_argument("--from", dest="source", metavar="PATH",
                    help="a local Majles checkout to install from (default: the package's repository)")
-    a.add_argument("--dry-run", action="store_true", help="print the commands without running them")
-    a = acts.add_parser("hook", help="what the plugin's hook runs; reads the event from stdin",
-                        description="what the plugin's hook runs; reads the event from stdin")
-    a.add_argument("event", choices=["session-start"], help="the hook event: session-start")
+    a.add_argument("--dry-run", action="store_true", help="print the commands and changes without making them")
+    a.add_argument("--no-allow", action="store_true",
+                   help="leave your Claude Code settings alone: no permission rules for the notes folder")
+    a = acts.add_parser("hook", help="what the plugin's hooks run; reads the event from stdin",
+                        description="what the plugin's hooks run; reads the event from stdin")
+    a.add_argument("event", choices=["session-start", "pre-bash"],
+                   help="the hook event: session-start, or pre-bash for the git guard")
     for p in sub.choices.values():  # --root is accepted after the command too
         p.add_argument("--root", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     return ap
@@ -1251,7 +1254,8 @@ def main(argv=None):
                     "run": usage.cmd_resume_run}[a.action](project)
         if a.cmd == "work":
             return work.cmd_work(a.action, getattr(a, "project", None), getattr(a, "event", None),
-                                 getattr(a, "source", None), getattr(a, "dry_run", False))
+                                 getattr(a, "source", None), getattr(a, "dry_run", False),
+                                 not getattr(a, "no_allow", False))
     except MajlesError as e:
         print(f"majles: {e}", file=sys.stderr)
         return 2

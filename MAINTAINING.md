@@ -221,8 +221,10 @@ when the folder is not a git repo yet. Then say "set up this project from SETUP.
 
 `plugin/` is a Claude Code plugin, and `.claude-plugin/marketplace.json` at the root
 makes this repo its marketplace, so it installs as `majles@majles` (DECISIONS.md, entry
-49). It holds no logic: its one hook, `hooks/session-start.sh`, runs `majles work hook
-session-start`, and `majles/work.py` decides the rest. The rules it adds are
+49). It holds no logic: its hooks, `hooks/session-start.sh` and `hooks/pre-bash.sh`, run
+`majles work hook session-start` and `majles work hook pre-bash`, and `majles/work.py` and
+the git guard in `majles/guard.py` decide the rest. `pre-bash.sh` runs before every Bash
+command, so it leaves at once, without Python, when the command has no `git` in it. The rules it adds are
 `plugin/work/rules.md`, kept under 1.5 KB by a test, because they go with every call.
 Neither folder ships into a project. After changing either, run `claude plugin validate
 plugin` and `claude plugin validate .`; to try a change, `majles work setup --from .`
@@ -306,6 +308,8 @@ majles/usage.py           `majles usage` and `majles resume`: wrap up near the u
 majles/work.py            `majles work`: the work rules in a repo made without
                           Majles, switched on from ~/.majles/repos/
 majles/bar.py             `majles bar`: added lines that lower the quality bar
+majles/guard.py           the plugin's git guard: blocks the git commands that lose
+                          work or push to main
 plugin/                   the Claude Code plugin for work repos; never shipped
 .claude-plugin/           the marketplace that lists the plugin
 majles/manifest.txt       every shipped file, as shared or once, by module

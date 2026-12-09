@@ -5,7 +5,8 @@ git repo into the repo's key (DECISIONS.md, entry 49). A repo is switched on fro
 it: its state lives in `~/.majles/repos/<key>/` (or `$MAJLES_HOME/repos/<key>/`), and the
 Claude Code plugin in `plugin/` runs `majles work hook session-start` when a session
 starts. If the repo is on, the hook prints the plugin's `work/rules.md` as the session's
-context, with one line naming the repo's notes folder.
+context, with one line naming the repo's notes folder. Its other hook, `pre-bash`, is the git
+guard in guard.py, on in every repo while the plugin is enabled.
 
 The key comes from the `origin` remote, reduced to its path (`owner/repo`), so an HTTPS
 clone, an SSH clone through a host alias and every worktree share one folder. With no
@@ -16,6 +17,8 @@ Invariants, each guarded by a test in test_work.py:
 - The hook never fails a session: on any problem it prints nothing and exits 0.
 - A Majles project (a lock at its root) is never switched on; it has the full rules.
 - The plugin's version is the package's.
+- Setup changes the user's Claude Code settings only by adding the notes folder's two
+  permission rules, after a backup, and never touches a settings file it cannot parse.
 """
 
 import datetime
@@ -30,7 +33,7 @@ import subprocess
 import sys
 from importlib import metadata
 
-from . import core
+from . import core, guard
 
 HOME_ENV = "MAJLES_HOME"  # replaces ~/.majles; the tests point it at a temporary folder
 REPO_FILE = "repo.json"
@@ -38,6 +41,7 @@ LAST_HOOK = "last-hook.json"
 RULES = "work/rules.md"  # under the plugin's root, which Claude Code exports to its hooks
 PLUGIN = "majles@majles"  # the plugin, then the marketplace it comes from
 INSTALLED = "plugins/installed_plugins.json"  # Claude Code's record of installed plugins
+SETTINGS = "settings.json"  # the user's Claude Code settings, in its config folder
 SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*://", re.I)
 
 
@@ -218,11 +222,15 @@ def cmd_status(path, home, env=None):
     return 0
 
 
+def claude_config(env=None):
+    """Claude Code's config folder: $CLAUDE_CONFIG_DIR, else ~/.claude."""
+    env = os.environ if env is None else env
+    return pathlib.Path(env["CLAUDE_CONFIG_DIR"]) if env.get("CLAUDE_CONFIG_DIR") else pathlib.Path.home() / ".claude"
+
+
 def plugin_status(env=None):
     """Whether Claude Code records a majles plugin as installed, in words."""
-    env = os.environ if env is None else env
-    config = pathlib.Path(env["CLAUDE_CONFIG_DIR"]) if env.get("CLAUDE_CONFIG_DIR") else pathlib.Path.home() / ".claude"
-    record = config / INSTALLED
+    record = claude_config(env) / INSTALLED
     if not record.exists():
         return "not installed (run `majles work setup`)"
     data = read_json(record)
@@ -287,8 +295,67 @@ def setup_commands(source):
             ["claude", "plugin", "install", PLUGIN, "--scope", "user"]]
 
 
-def cmd_setup(source=None, dry_run=False, which=shutil.which, run=subprocess.run):
-    """Add the marketplace and install the plugin for this user, printing each command first."""
+def notes_rules(env=None):
+    """The two permission rules that let a session read and write the notes folders
+    without a prompt. `~/` is the home folder in a rule, and `//` the filesystem's root."""
+    env = os.environ if env is None else env
+    repos = state_root(env)
+    try:
+        where = "~/" + repos.relative_to(pathlib.Path.home()).as_posix()
+    except ValueError:
+        where = "/" + repos.as_posix()
+    return [f"Read({where}/**)", f"Edit({where}/**)"]
+
+
+def json_indent(text):
+    """The indent a JSON file uses, read from its first indented line; 2 if none."""
+    m = re.search(r'^([ \t]+)"', text, re.M)
+    return m.group(1) if m else 2
+
+
+def allow_notes(env=None, dry_run=False):
+    """Add `notes_rules` to `permissions.allow` in the user's Claude Code settings, those
+    missing only, keeping every other key. Writes `settings.json.bak` first. Returns 0, or 1
+    when the file cannot be read as settings, in which case nothing is changed."""
+    path = claude_config(env) / SETTINGS
+    text = path.read_text(encoding="utf-8") if path.exists() else None
+    try:
+        data = json.loads(text) if text is not None and text.strip() else {}
+    except ValueError:
+        data = None
+    permissions = data.get("permissions", {}) if isinstance(data, dict) else None
+    allow = permissions.get("allow", []) if isinstance(permissions, dict) else None
+    if not isinstance(allow, list):
+        print(f"{core.shown(path)} is not valid settings JSON, so it was left as it is. To skip the "
+              "permission prompt for the notes folder, add these to permissions.allow by hand: "
+              + ", ".join(notes_rules(env)))
+        return 1
+    missing = [rule for rule in notes_rules(env) if rule not in allow]
+    if not missing:
+        print(f"{core.shown(path)} already allows the notes folder.")
+        return 0
+    if dry_run:
+        print(f"Would add to permissions.allow in {core.shown(path)}: {', '.join(missing)}")
+        return 0
+    data.setdefault("permissions", permissions)["allow"] = allow + missing
+    out = json.dumps(data, indent=json_indent(text or ""), ensure_ascii=False) + "\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if text is not None:
+        shutil.copy2(path, path.with_name(SETTINGS + ".bak"))
+    temp = path.with_name(SETTINGS + ".majles-tmp")
+    temp.write_text(out, encoding="utf-8")
+    if text is not None:
+        shutil.copymode(path, temp)
+    os.replace(temp, path)
+    print(f"Added to permissions.allow in {core.shown(path)}: {', '.join(missing)}")
+    if text is not None:
+        print(f"The file as it was is in {core.shown(path.with_name(SETTINGS + '.bak'))}.")
+    return 0
+
+
+def cmd_setup(source=None, dry_run=False, which=shutil.which, run=subprocess.run, allow=True, env=None):
+    """Add the marketplace and install the plugin for this user, printing each command first;
+    then allow the notes folder in the user's settings, unless `allow` is False."""
     if source:
         local = pathlib.Path(source).expanduser().resolve()
         if not (local / ".claude-plugin" / "marketplace.json").is_file():
@@ -309,19 +376,22 @@ def cmd_setup(source=None, dry_run=False, which=shutil.which, run=subprocess.run
         if code:
             print(f"That command failed (exit {code}); nothing after it was run.")
             return code
+    code = allow_notes(env, dry_run) if allow else 0
     if dry_run:
-        print("Dry run: nothing was run.")
+        print("Dry run: nothing was run or changed.")
     else:
         print("Done. Next: in a repo you work in, run `majles work on`, then start a session there.")
-    return 0
+    return code
 
 
-def cmd_work(action, path=None, event=None, source=None, dry_run=False):
+def cmd_work(action, path=None, event=None, source=None, dry_run=False, allow=True):
     """The front door: one `majles work` action, with the state root from the environment."""
     home = state_root()
     if action == "hook":
+        if event == "pre-bash":
+            return guard.cmd_hook(sys.stdin)
         return cmd_hook(sys.stdin, home) if event == "session-start" else 0
     if action == "setup":
-        return cmd_setup(source, dry_run)
+        return cmd_setup(source, dry_run, allow=allow)
     where = pathlib.Path(path or ".").resolve()
     return {"on": cmd_on, "off": cmd_off, "path": cmd_path, "status": cmd_status}[action](where, home)

@@ -1056,3 +1056,15 @@ Problem. An agent under pressure makes a check pass by weakening it: a `noqa`, a
 Choice. One stack-neutral table of patterns (suppressions, skipped or focused tests, loosened CI and scripts, lowered thresholds), read against the added lines of a diff. A threshold counts only when the same key's number went the wrong way, and only in config files, so product code is not flagged. Removed suppressions are listed as good news. It is read-only and exits 1, so `/majles:review` and a CI step can both use it. Rejected: a blocking hook, since some suppressions are right and a person has to judge them.
 
 **Consequence:** a new pattern is one row in the table plus a sample in `test_bar.py`. `majles bar` on this repo flags `bar.py` and its test, since they hold the patterns.
+
+## 52. The git guard is on in every repo with the plugin, and allows what it cannot read
+
+> **TLDR.** A `PreToolUse` hook refuses Claude's git commands that lose work or push to `main` or `master`, in every repo while the plugin is enabled. A command it cannot parse is allowed.
+> **Your call:** nothing.
+> **Next:** `majles worktrees`, in its own pull request.
+
+Problem. A Majles project refuses a push to `main` with its git hook, but nothing stops an agent's `reset --hard`, `clean -fd`, `branch -D` or force push, and a work repo has no Majles hook at all.
+
+Choice. `plugin/hooks/pre-bash.sh` exits at once for a command without `git`, so most Bash calls never start Python; otherwise `majles/guard.py` splits the command (`;`, `&&`, pipes, `$( )`, `sh -c`, `cd`) and refuses the listed forms, with the reason and "ask the developer to run it". Quoted text is not a command, and a dry run (`clean -n`) is allowed. It runs in every repo, since losing work is as bad in a hobby repo as at work. Rejected: blocking on a parse failure, which would refuse harmless commands; guarding only repos switched on.
+
+**Consequence:** a developer who means one of these commands runs it in their own terminal. `majles work setup` also adds `Read` and `Edit` allow rules for the notes folder to the user's settings, after a backup; a session showed the `Edit` rule alone lets a note be written there without a prompt.

@@ -1,7 +1,7 @@
 {
   "name": "majles",
   "version": "0.3.1",
-  "description": "Majles in any repo: skills to interview, review, diagnose, explain history, prototype, check a merge and hand off, plus working rules for the repos you switch on with `majles work on`. Nothing is written in the repo.",
+  "description": "Majles in any repo: skills to interview, review, diagnose, explain history, prototype, edit writing, check a merge and hand off, a git guard, and working rules for the repos you switch on with `majles work on`. Nothing is written in the repo.",
   "author": {
     "name": "Ahmed Shaher"
   },

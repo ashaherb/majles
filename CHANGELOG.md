@@ -28,6 +28,10 @@ the bold first sentence of each entry since your project's version, and lists ev
 - **`majles worktrees` shows which worktrees are done.** Each one's size, last commit,
   whether it is clean and merged, and its pull request; `--remove <path> --yes` removes one
   only when it is clean and merged, and never deletes a branch.
+- **`/majles:edit` takes the AI habits out of writing.** Filler, stock words, empty
+  contrasts, padded lists, needless headings and bullets, extra hedges and em dashes go;
+  every fact, number, link and code span stays, and it says what it cut. It also starts
+  when you ask to "unslop" a draft.
 
 ## 0.3.1: screens that look less generated, and lighter standing text, 2 December 2026
 

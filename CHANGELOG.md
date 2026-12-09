@@ -5,7 +5,7 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it. Sync ope
 the bold first sentence of each entry since your project's version, and lists every
 `Your step:` line under "Steps only you can do".
 
-## Unreleased
+## 0.4.0: Majles in any repo, as a Claude Code plugin, and screens that look less generated, 9 December 2026
 
 - **Majles now works in repos it did not make, with nothing added to them.** `majles work
   on` switches a repo on from outside it, and the new Claude Code plugin (`majles work
@@ -33,7 +33,6 @@ the bold first sentence of each entry since your project's version, and lists ev
   every fact, number, link and code span stays, and it says what it cut. It also starts
   when you ask to "unslop" a draft.
 
-## 0.3.1: screens that look less generated, and lighter standing text, 2 December 2026
 
 - **Screens start from a design contract, and lint reads them.** The designer offers two or
   three directions for you to pick, writes `design/contracts/<screen>.md`, and drops the

@@ -286,9 +286,15 @@ class Script(WorkCase):
 
 
 class Setup(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.config = pathlib.Path(tmp.name)
+        self.env = {"CLAUDE_CONFIG_DIR": str(self.config)}  # never the real ~/.claude
+
     def test_dry_run_prints_both_commands_and_runs_nothing(self):
         calls = []
-        code, out = run(work.cmd_setup, str(ROOT), True, which=lambda _: None, run=calls.append)
+        code, out = run(work.cmd_setup, str(ROOT), True, which=lambda _: None, run=calls.append, env=self.env)
         self.assertEqual((code, calls), (0, []))
         self.assertIn(f"$ claude plugin marketplace add {ROOT}", out)
         self.assertIn("$ claude plugin install majles@majles --scope user", out)
@@ -299,10 +305,11 @@ class Setup(unittest.TestCase):
         def fake(cmd):
             calls.append(cmd)
             return subprocess.CompletedProcess(cmd, 1 if cmd[2] == "install" else 0)
-        code, out = run(work.cmd_setup, str(ROOT), False, which=lambda _: "/bin/claude", run=fake)
+        code, out = run(work.cmd_setup, str(ROOT), False, which=lambda _: "/bin/claude", run=fake, env=self.env)
         self.assertEqual(code, 1)
         self.assertEqual([c[2] for c in calls], ["marketplace", "install"])
         self.assertIn("failed (exit 1)", out)
+        self.assertFalse((self.config / "settings.json").exists())  # nothing after the failure
 
     def test_no_claude_command(self):
         code, out = run(work.cmd_setup, str(ROOT), False, which=lambda _: None)
@@ -320,13 +327,20 @@ class Setup(unittest.TestCase):
 
 class CommandLine(WorkCase):
     def test_the_cli_reaches_each_action_with_the_state_root_from_the_environment(self):
-        with mock.patch.dict(os.environ, {"MAJLES_HOME": str(self.home.parent)}):
+        with mock.patch.dict(os.environ, {"MAJLES_HOME": str(self.home.parent),
+                                          "CLAUDE_CONFIG_DIR": str(self.tmp / "config")}):
             self.assertEqual(run(cli.main, ["work", "on", str(self.repo)])[0], 0)
             self.assertEqual(run(cli.main, ["work", "path", str(self.repo)]),
                              (0, f"{self.home / work.identify(self.repo).key}\n"))
             with mock.patch.object(sys, "stdin", io.StringIO("garbage")):
                 self.assertEqual(run(cli.main, ["work", "hook", "session-start"]), (0, ""))
             self.assertEqual(run(cli.main, ["work", "setup", "--from", str(ROOT), "--dry-run"])[0], 0)
+            with mock.patch.object(sys, "stdin", io.StringIO('{"tool_input": {"command": "git push -f"}}')):
+                code, out = run(cli.main, ["work", "hook", "pre-bash"])
+            self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "deny")
+            with mock.patch.object(work, "allow_notes") as allow:
+                run(cli.main, ["work", "setup", "--from", str(ROOT), "--dry-run", "--no-allow"])
+            allow.assert_not_called()
 
     def test_a_refusal_exits_2_with_its_message(self):
         project = self.make_repo("made", remote="https://example.com/acme/made")
@@ -335,6 +349,86 @@ class CommandLine(WorkCase):
         with mock.patch.dict(os.environ, {"MAJLES_HOME": str(self.home.parent)}), contextlib.redirect_stderr(err):
             self.assertEqual(cli.main(["work", "on", str(project)]), 2)
         self.assertIn("already has the full rules", err.getvalue())
+
+
+class AllowNotes(unittest.TestCase):
+    """`work setup` allows the notes folder in the user's settings, in a temporary config folder."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.config = pathlib.Path(tmp.name) / "config"
+        self.env = {"CLAUDE_CONFIG_DIR": str(self.config)}
+        self.settings = self.config / "settings.json"
+        self.rules = ["Read(~/.majles/repos/**)", "Edit(~/.majles/repos/**)"]
+
+    def allow(self, dry_run=False, env=None):
+        return run(work.allow_notes, env or self.env, dry_run)
+
+    def test_the_rules_name_the_notes_folder(self):
+        self.assertEqual(work.notes_rules({}), self.rules)
+        self.assertEqual(work.notes_rules({"MAJLES_HOME": str(pathlib.Path.home() / "state")}),
+                         ["Read(~/state/repos/**)", "Edit(~/state/repos/**)"])
+        self.assertEqual(work.notes_rules({"MAJLES_HOME": "/srv/majles"}),
+                         ["Read(//srv/majles/repos/**)", "Edit(//srv/majles/repos/**)"])
+
+    def test_adds_only_what_is_missing_and_keeps_everything_else(self):
+        self.config.mkdir()
+        original = ('{\n    "model": "opus",\n    "permissions": {\n        "allow": ["Bash(ls)", '
+                    '"Read(~/.majles/repos/**)"],\n        "deny": ["Read(.env)"]\n    },\n'
+                    '    "hooks": {"Stop": []}\n}\n')
+        self.settings.write_text(original)
+        code, out = self.allow()
+        self.assertEqual(code, 0)
+        self.assertIn("Added to permissions.allow in", out)
+        self.assertIn("Edit(~/.majles/repos/**)", out)
+        self.assertNotIn("Read(~/.majles/repos/**)", out.split("\n")[0].split(": ", 1)[1])
+        data = json.loads(self.settings.read_text())
+        self.assertEqual(data, {"model": "opus", "hooks": {"Stop": []},
+                                "permissions": {"allow": ["Bash(ls)", *self.rules], "deny": ["Read(.env)"]}})
+        self.assertEqual(list(data), ["model", "permissions", "hooks"])  # key order kept
+        self.assertIn('\n    "model"', self.settings.read_text())  # and the indent
+        self.assertEqual((self.config / "settings.json.bak").read_text(), original)
+
+    def test_twice_changes_nothing_the_second_time(self):
+        self.allow()
+        before = self.settings.read_text()
+        code, out = self.allow()
+        self.assertEqual((code, self.settings.read_text()), (0, before))
+        self.assertIn("already allows the notes folder", out)
+
+    def test_a_missing_file_is_created_with_no_backup(self):
+        self.allow()
+        self.assertEqual(json.loads(self.settings.read_text()), {"permissions": {"allow": self.rules}})
+        self.assertFalse((self.config / "settings.json.bak").exists())
+
+    def test_dry_run_only_prints(self):
+        code, out = self.allow(dry_run=True)
+        self.assertEqual(code, 0)
+        self.assertIn("Would add to permissions.allow", out)
+        self.assertFalse(self.config.exists())
+
+    def test_settings_that_are_not_valid_change_nothing(self):
+        self.config.mkdir()
+        for text in ('{"permissions": ', '[]', '{"permissions": []}', '{"permissions": {"allow": "x"}}'):
+            self.settings.write_text(text)
+            code, out = self.allow()
+            self.assertEqual(code, 1, text)
+            self.assertIn("is not valid settings JSON, so it was left as it is", out)
+            self.assertEqual(self.settings.read_text(), text)
+            self.assertFalse((self.config / "settings.json.bak").exists())
+
+    def test_setup_allows_after_installing_unless_told_not_to(self):
+        def ok(cmd):
+            return subprocess.CompletedProcess(cmd, 0)
+        code, out = run(work.cmd_setup, str(ROOT), False, which=lambda _: "/bin/claude", run=ok, env=self.env,
+                        allow=False)
+        self.assertEqual(code, 0)
+        self.assertFalse(self.settings.exists())
+        code, out = run(work.cmd_setup, str(ROOT), False, which=lambda _: "/bin/claude", run=ok, env=self.env)
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(self.settings.read_text())["permissions"]["allow"], self.rules)
+        self.assertLess(out.index("$ claude plugin install"), out.index("Added to permissions.allow"))
 
 
 class Plugin(unittest.TestCase):
@@ -349,13 +443,14 @@ class Plugin(unittest.TestCase):
 
     def test_the_hook_file_is_wrapped_and_runs_an_executable_script(self):
         hooks = json.loads((PLUGIN / "hooks/hooks.json").read_text())
-        self.assertEqual(list(hooks["hooks"]), ["SessionStart"])  # without the wrapper it fails to load
-        group = hooks["hooks"]["SessionStart"][0]
-        self.assertEqual(group["matcher"], "startup|resume|clear|compact")
-        command = group["hooks"][0]["command"]
-        self.assertTrue(command.startswith('"${CLAUDE_PLUGIN_ROOT}"/'), command)
-        script = PLUGIN / command.split("/", 1)[1]
-        self.assertTrue(script.is_file() and os.access(script, os.X_OK), script)
+        self.assertEqual(list(hooks["hooks"]), ["SessionStart", "PreToolUse"])  # without the wrapper it fails to load
+        for event, matcher in (("SessionStart", "startup|resume|clear|compact"), ("PreToolUse", "Bash")):
+            group = hooks["hooks"][event][0]
+            self.assertEqual(group["matcher"], matcher)
+            command = group["hooks"][0]["command"]
+            self.assertTrue(command.startswith('"${CLAUDE_PLUGIN_ROOT}"/'), command)
+            script = PLUGIN / command.split("/", 1)[1]
+            self.assertTrue(script.is_file() and os.access(script, os.X_OK), script)
         self.assertTrue(shutil.which("sh"))
 
     def test_the_rules_stay_short_and_defer_to_the_repo(self):

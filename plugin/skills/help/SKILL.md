@@ -55,5 +55,10 @@ Run these in a terminal, inside the repo.
 | `majles work path` | Prints the notes folder; exits with 1 when the repo is off |
 | `majles bar` | Lists added lines that lower the quality bar: suppressions, skipped tests, loosened CI, lowered thresholds. Works in any git repo |
 
+While the plugin is enabled, a git guard stops Claude from running git
+commands that lose work or push to main or master: `reset --hard`, forced
+cleans and branch deletes, discarding checkouts, dropped stashes, force
+pushes. If one is blocked and you really mean it, run it yourself.
+
 A project made with Majles already has the full rules, so it is never
 switched on this way.

@@ -609,6 +609,12 @@ loud, and never commit or push unless asked. The repo's own `CLAUDE.md`, `AGENTS
 and conventions come first. Notes and handoffs go in a folder outside the repo, which
 `majles work path` prints.
 
+While the plugin is enabled, in any repo, a git guard refuses the git commands that lose
+work or push to `main` or `master`: `reset --hard`, forced cleans and branch deletes,
+discarding checkouts, dropped stashes, force pushes. Claude is told to ask you to run one
+yourself if you mean it. `majles work setup` also allows Claude to read and edit the notes
+folder, so a handoff saves without a prompt (`--no-allow` skips that).
+
 What it remembers lives in `~/.majles/repos/`, one folder per repo, named from its
 `origin` remote, so every clone and worktree of one repo share it. `majles work status`
 says whether this repo is on, when the hook last ran, and whether the plugin is

@@ -1044,3 +1044,15 @@ Problem. A skill runs only if its description matches what the user types. With 
 Choice. A test with no model and no new dependency: every skill has a `name` equal to its folder, a description with "Use when", and the typed-only flag the test lists; at least 90% of sample requests rank their own skill first under BM25 over the descriptions; and no two descriptions are closer than a set cosine limit. The "Not for ...; that is X." sentence is left out of the scoring, since word overlap reads it as a match. The four model cases in `plugin/evals/` check that Claude itself picks the skill; they cost money, so the suite never runs them. Rejected: running the eval in CI, which would spend money on every pull request.
 
 **Consequence:** a new skill fails the test until it is added to the test's routes, and to its typed-only list if it starts only when typed.
+
+## 51. A lowered bar is found by one pattern table, and only reported
+
+> **TLDR.** `majles bar` lists added lines that lower the quality bar, from one table of patterns in `majles/bar.py`. It works in any git repo and exits 1 on a find; it blocks nothing by itself.
+> **Your call:** nothing.
+> **Next:** the git guard (W3a).
+
+Problem. An agent under pressure makes a check pass by weakening it: a `noqa`, a skipped test, `continue-on-error`, a coverage threshold moved down. Each looks small in a diff, and a review that reads for logic misses them.
+
+Choice. One stack-neutral table of patterns (suppressions, skipped or focused tests, loosened CI and scripts, lowered thresholds), read against the added lines of a diff. A threshold counts only when the same key's number went the wrong way, and only in config files, so product code is not flagged. Removed suppressions are listed as good news. It is read-only and exits 1, so `/majles:review` and a CI step can both use it. Rejected: a blocking hook, since some suppressions are right and a person has to judge them.
+
+**Consequence:** a new pattern is one row in the table plus a sample in `test_bar.py`. `majles bar` on this repo flags `bar.py` and its test, since they hold the patterns.

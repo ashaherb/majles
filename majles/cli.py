@@ -38,6 +38,10 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
                                            the evidence done.md asks for, each present or
                                            missing; exits 1 if any is missing or unchecked
                                            (majles/donecheck.py)
+    majles bar [base] [--staged|--worktree] [--warn] [--json]
+                                           added lines that lower the quality bar (suppressions,
+                                           skipped tests, loosened CI, lowered thresholds), in any
+                                           git repo; exits 1 if any (majles/bar.py)
     majles second-opinion <PR|range> [project] [--tool NAME] [--yes]
                                            the critic's brief and the diff, to another vendor's
                                            tool; shows what it would send first (majles/secondopinion.py)
@@ -99,7 +103,7 @@ import subprocess
 import sys
 import textwrap
 
-from . import __version__, autoupdate, doctor, donecheck, lint, secondopinion, tools, usage, whatsnew, work
+from . import __version__, autoupdate, bar, doctor, donecheck, lint, secondopinion, tools, usage, whatsnew, work
 from .core import (BD_BAD_NOTE, BD_BAD_VERSION, DELETED_HERE, HOOK_COMMAND, HOOK_EVENTS, LEGACY_HOOK_MARKS,
                    LEGACY_LOCKS, LOCK, NODE_MAJOR, SELF, SETTINGS, SETUP_GUIDE, MajlesError, as_source,
                    check_lock_paths, default_source, digest, enclosing_project, git_dir, has_lock, inside,
@@ -1105,6 +1109,16 @@ def build_parser():
     p.add_argument("--checked-by-hand", action="append", default=[], metavar="ITEM",
                    help="an item it can't check here that the developer checked: "
                         + ", ".join(donecheck.KEYS.values()) + ", or all (repeat for more)")
+    p = command("bar", "list added lines that lower the quality bar in a diff; exit 1 if any", project=False)
+    p.add_argument("base", nargs="?",
+                   help="compare with the merge base of this branch or commit (default: origin/HEAD, else main "
+                        "or master)")
+    which = p.add_mutually_exclusive_group()
+    which.add_argument("--staged", action="store_true", help="check the staged changes instead")
+    which.add_argument("--worktree", action="store_true",
+                       help="check every uncommitted change instead, untracked files included")
+    p.add_argument("--warn", action="store_true", help="report, but always exit 0")
+    p.add_argument("--json", action="store_true", help="print the findings as JSON, for tools")
     p = command("second-opinion", "send the critic's brief and a diff to another vendor's tool, after your yes",
                 project=False)
     p.add_argument("target", help="a pull request number, or a git range such as main..my-branch")
@@ -1172,7 +1186,7 @@ def main(argv=None):
         return autoupdate.cmd_prompt(resolve_project(a.project))
     try:
         BP = default_source() if a.cmd not in ("detach", "lint", "placeholders", "research-find", "migrate",
-                                                 "assumptions", "doctor", "usage", "resume", "done-check",
+                                                 "assumptions", "doctor", "usage", "resume", "done-check", "bar",
                                                  "second-opinion", "work") else None
         if a.cmd == "new":
             return cmd_new(BP, a.slug, root, a.tools, KINDS[a.workspace])
@@ -1216,6 +1230,8 @@ def main(argv=None):
         if a.cmd == "done-check":
             return donecheck.cmd_done_check(resolve_project(a.project), a.target, a.pr, a.tests,
                                             a.checked_by_hand)
+        if a.cmd == "bar":
+            return bar.cmd_bar(pathlib.Path.cwd(), a.base, a.staged, a.worktree, a.warn, a.json)
         if a.cmd == "second-opinion":
             return secondopinion.cmd_second_opinion(resolve_project(a.project), a.target, a.tool, a.yes)
         if a.cmd == "tools":

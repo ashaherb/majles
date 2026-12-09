@@ -632,6 +632,7 @@ for the five marked *also by asking*:
 | `/majles:prototype` | Throwaway code on a marked branch to answer one design question (also by asking) |
 | `/majles:wizard` | A script you run yourself for steps only you can do, such as setting secrets |
 | `/majles:attempts` | Several fresh tries at one problem, each in its own worktree, keeping the best |
+| `/majles:lessons` | Turns a mistake made twice into a check, and proves the check fails on the real past mistake |
 | `/majles:help` | Which skill fits, and the `majles work` commands |
 
 ### Commands
@@ -673,6 +674,9 @@ majles work on|off            switch Majles's work rules on or off for this repo
 majles work status|path       whether this repo is on and the plugin installed; the notes
                               folder, exit 1 when off
 majles work setup             install the Claude Code plugin: --from <checkout>, --dry-run
+majles bar [base]             added lines that lower the quality bar: suppressions,
+                              skipped tests, loosened CI, lowered thresholds; any git
+                              repo; --staged, --worktree, --warn, --json
 ```
 
 Commands that act on one project use the current directory, or take its path as a last

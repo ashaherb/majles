@@ -24,6 +24,7 @@ at one skill, add one line at the end recommending it.
 | Answer one design question with throwaway code | `/majles:prototype` |
 | Get a script for steps only you can do | `/majles:wizard` |
 | Several fresh tries at one problem, keeping the best | `/majles:attempts` |
+| Turn a mistake made twice into a check that catches it | `/majles:lessons` |
 | See this guide | `/majles:help` |
 
 Interview, review, diagnose, why and prototype also start when you ask in
@@ -52,14 +53,7 @@ Run these in a terminal, inside the repo.
 | `majles work off` | Switches it off. The notes stay until you delete the folder |
 | `majles work status` | Shows whether it is on, the notes folder, the last session start, and whether the plugin is installed |
 | `majles work path` | Prints the notes folder; exits with 1 when the repo is off |
+| `majles bar` | Lists added lines that lower the quality bar: suppressions, skipped tests, loosened CI, lowered thresholds. Works in any git repo |
 
 A project made with Majles already has the full rules, so it is never
 switched on this way.
-
-## Not yet
-
-These are planned and not available yet. Typing them does nothing.
-
-| Planned | What it will do |
-| --- | --- |
-| lessons | Turn a mistake made twice into a check that catches it |

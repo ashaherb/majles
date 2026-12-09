@@ -28,6 +28,14 @@ TYPED_ONLY = {"attempts", "catch-up", "handoff", "help", "lessons", "plain", "sh
 # What a user might type, and the skill it should reach. At least 3 per skill, and 6 for a
 # skill the model may start on its own, since only those are routed by the description.
 ROUTES = {
+    "edit": [
+        "unslop this draft",
+        "this PR description sounds like AI, fix it",
+        "make this post sound human",
+        "de-AI this paragraph and cut the filler",
+        "tighten the writing in docs/setup.md",
+        "deslop my release notes",
+    ],
     "lessons": [
         "we keep making the same mistake, turn it into a check",
         "find mistakes the agent repeats and add a lint rule for them",

@@ -29,9 +29,12 @@ EXAMPLES = {"LIKE_THIS", "PLACEHOLDER"}  # illustrations in the setup text
 # The project's CLAUDE.md and README.md ship from template/.
 REPO_LEVEL = {"README.md", "CLAUDE.md", "DECISIONS.md", "LICENSE", "CHANGELOG.md",
               "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", "pyproject.toml",
-              "setup.py", ".github/FUNDING.yml", ".github/ISSUE_TEMPLATE/config.yml"}
+              "setup.py", ".github/FUNDING.yml", ".github/ISSUE_TEMPLATE/config.yml",
+              "plugin/.claude-plugin/plugin.json"}
 NOT_SHIPPED = {"MAINTAINING.md"} | REPO_LEVEL  # plus everything under majles/
-NOT_SHIPPED_DIRS = (".github", "bench", "build", "dist", "majles.egg-info")  # bench/: the maintainer's benchmark; then build output
+# bench/: the maintainer's benchmark; plugin/ and .claude-plugin/: the Claude Code plugin and
+# its marketplace, installed by `majles work setup`, never copied into a project; then build output
+NOT_SHIPPED_DIRS = (".github", "bench", "plugin", ".claude-plugin", "build", "dist", "majles.egg-info")
 # Domain words that only a particular product would bring into a shared file. Neutral
 # examples, not any real product's; private names are checked by digest below.
 PRODUCT_WORDS = re.compile(r"\b(catalog|invoices?|recipes?|playlists?|arabic)\b", re.I)
@@ -545,8 +548,9 @@ COMPATIBILITY = {"majles/cli.py", "majles/core.py", "majles/test_cli.py", "majle
 # Repo-level files that name the maintainer's account on purpose: the sponsor link,
 # the author line, the conduct contact and the package URLs. Exempt by name only.
 # The issue chooser links to the repo's private security advisories.
+# The plugin's manifest links the repo, as pyproject.toml does.
 NAMES_THE_MAINTAINER = {".github/FUNDING.yml", ".github/ISSUE_TEMPLATE/config.yml", "README.md",
-                        "CODE_OF_CONDUCT.md", "pyproject.toml"}
+                        "CODE_OF_CONDUCT.md", "pyproject.toml", "plugin/.claude-plugin/plugin.json"}
 # The standard Apache 2.0 text has the phrase "boilerplate notice"; the changelog and the
 # decision log name the earlier names on purpose, to say what was renamed.
 SAYS_THE_OLD_NAME = {"LICENSE", "CHANGELOG.md", "DECISIONS.md"}
@@ -597,6 +601,13 @@ class Portability(unittest.TestCase):
         hits = self.hits(BLOCKLIST, set(all_repo_files()) - COMPATIBILITY - NAMES_THE_MAINTAINER)
         hits += self.hits(PRIVATE, set(all_repo_files()) - COMPATIBILITY)
         self.assertFalse(hits, "personal words in the repo:\n" + "\n".join(hits))
+
+    def test_the_scans_read_the_plugin_and_its_marketplace(self):
+        # They sit outside the manifest, so only the whole-repo scans reach them.
+        scanned = set(all_repo_files())
+        for rel in ("plugin/work/rules.md", "plugin/hooks/session-start.sh", "plugin/README.md",
+                    ".claude-plugin/marketplace.json", "plugin/.claude-plugin/plugin.json"):
+            self.assertIn(rel, scanned)
 
     def test_the_old_name_is_only_in_the_compatibility_code(self):
         hits = self.hits(OLD_NAME, set(all_repo_files()) - COMPATIBILITY - SAYS_THE_OLD_NAME)

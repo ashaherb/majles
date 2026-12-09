@@ -217,6 +217,17 @@ sections each one lacks and lists the first few (`--diff` lists all). A kept
 if the file is not valid JSON, adopt prints the hook to add by hand. Adopt also says
 when the folder is not a git repo yet. Then say "set up this project from SETUP.md" in Claude.
 
+## The plugin for work repos
+
+`plugin/` is a Claude Code plugin, and `.claude-plugin/marketplace.json` at the root
+makes this repo its marketplace, so it installs as `majles@majles` (DECISIONS.md, entry
+49). It holds no logic: its one hook, `hooks/session-start.sh`, runs `majles work hook
+session-start`, and `majles/work.py` decides the rest. The rules it adds are
+`plugin/work/rules.md`, kept under 1.5 KB by a test, because they go with every call.
+Neither folder ships into a project. After changing either, run `claude plugin validate
+plugin` and `claude plugin validate .`; to try a change, `majles work setup --from .`
+installs from this checkout.
+
 ## What setup does
 
 The setup procedure ships with every project as `SETUP.md` (its source is
@@ -292,6 +303,10 @@ majles/tools.py           `majles tools`, and the files sync renders for other
                           agent tools: AGENTS.md, .agents/skills/
 majles/usage.py           `majles usage` and `majles resume`: wrap up near the usage
                           limit, and one job that resumes after the reset
+majles/work.py            `majles work`: the work rules in a repo made without
+                          Majles, switched on from ~/.majles/repos/
+plugin/                   the Claude Code plugin for work repos; never shipped
+.claude-plugin/           the marketplace that lists the plugin
 majles/manifest.txt       every shipped file, as shared or once, by module
 majles/test_*.py          tests for the CLI, and checks on the template itself
 .githooks/pre-push        refuses pushes to main, then runs pre-push.local
@@ -375,9 +390,11 @@ entry that says what changes in a project (written as below), and merge.
 files the manifest lists, so a file missing from the manifest never ships.
 Build one locally to look with `python3 -m pip wheel . --no-deps -w dist`.
 
-`__version__` is the only place the version is written: `pyproject.toml` reads
-it, and so do `majles --version` and the lock of a project made from the
-package. A tag is `v` plus that string, so the tag `v0.1.0rc2` goes on the
+`__version__` is the only place the package's version is written: `pyproject.toml`
+reads it, and so do `majles --version` and the lock of a project made from the
+package. The plugin shares that version but cannot read it, so a release also bumps
+`version` in `plugin/.claude-plugin/plugin.json`; `test_work.py` fails until the two
+match. Claude Code keeps every user on the cached plugin until that string changes. A tag is `v` plus that string, so the tag `v0.1.0rc2` goes on the
 commit where `majles --version` prints `majles 0.1.0rc2`. Check that before
 tagging.
 

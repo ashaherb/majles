@@ -589,6 +589,33 @@ this project from SETUP.md".
 A project made under one of Majles's earlier names moves over with `majles migrate`,
 then `majles sync --apply`, on a branch.
 
+### Work repos
+
+For a repo you work in but did not make with Majles, such as your team's codebase, the
+Majles plugin for Claude Code brings a short set of working rules into each session and
+adds nothing to the repo. Install it once, then switch on each repo you want it in:
+
+```bash
+majles work setup        # runs `claude plugin marketplace add ashaherb/majles`,
+                         # then `claude plugin install majles@majles --scope user`
+cd my-team-repo
+majles work on           # writes nothing in the repo
+```
+
+At each session start in a repo that is on, the plugin adds the rules in
+`plugin/work/rules.md`: done means evidence from the real thing, one question at a time
+with your recommended answer, read the code before arguing, short output, disagree out
+loud, and never commit or push unless asked. The repo's own `CLAUDE.md`, `AGENTS.md`, CI
+and conventions come first. Notes and handoffs go in a folder outside the repo, which
+`majles work path` prints.
+
+What it remembers lives in `~/.majles/repos/`, one folder per repo, named from its
+`origin` remote, so every clone and worktree of one repo share it. `majles work status`
+says whether this repo is on, when the hook last ran, and whether the plugin is
+installed. `majles work off` switches it off and keeps the notes. A Majles project
+already has the full rules, so `work on` refuses one. Inside Claude Code, the same
+install is `/plugin marketplace add ashaherb/majles`, then `/plugin install majles@majles`.
+
 ### Commands
 
 ```text
@@ -623,6 +650,11 @@ majles usage                  the plan usage last recorded; --check exits 1 at t
 majles resume schedule        arm one job to resume the run after the limit resets;
                               --session, --at <time or limit message>, --permission-mode
 majles resume list|cancel     show the job, or remove it and its lock
+majles work on|off            switch Majles's work rules on or off for this repo; nothing
+                              is written in it
+majles work status|path       whether this repo is on and the plugin installed; the notes
+                              folder, exit 1 when off
+majles work setup             install the Claude Code plugin: --from <checkout>, --dry-run
 ```
 
 Commands that act on one project use the current directory, or take its path as a last

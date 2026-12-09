@@ -1,12 +1,18 @@
 {
   "name": "majles",
   "version": "0.3.1",
-  "description": "Working rules for the repos you switch on with `majles work on`, added at session start. Nothing is written in the repo. Needs the majles command.",
+  "description": "Majles in any repo: skills to interview, review, diagnose, explain history and hand off, plus working rules for the repos you switch on with `majles work on`. Nothing is written in the repo.",
   "author": {
     "name": "Ahmed Shaher"
   },
   "homepage": "https://github.com/ashaherb/majles",
   "repository": "https://github.com/ashaherb/majles",
   "license": "Apache-2.0",
-  "keywords": ["rules", "workflow", "session-start"]
+  "keywords": [
+    "rules",
+    "workflow",
+    "review",
+    "debugging",
+    "handoff"
+  ]
 }

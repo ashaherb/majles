@@ -616,6 +616,19 @@ installed. `majles work off` switches it off and keeps the notes. A Majles proje
 already has the full rules, so `work on` refuses one. Inside Claude Code, the same
 install is `/plugin marketplace add ashaherb/majles`, then `/plugin install majles@majles`.
 
+The plugin also brings skills, in any repo, on or off. Type them, or ask in your own words
+for the four marked *also by asking*:
+
+| Skill | What it does |
+| --- | --- |
+| `/majles:interview` | Asks every open question about a plan in one round, each with a recommended answer (also by asking) |
+| `/majles:review` | Two fresh reviewers check a diff against the repo's standards and against its intent; a finding counts only when it is shown (also by asking) |
+| `/majles:diagnose` | Builds a pass/fail reproduction before the fix, and shows it passing after (also by asking) |
+| `/majles:why` | Why the code is the way it is, from its history, with guesses marked (also by asking) |
+| `/majles:handoff` | A dated note for the next session, saved in the notes folder |
+| `/majles:catch-up` | What changed since you were last here, and what waits on you |
+| `/majles:help` | Which skill fits, and the `majles work` commands |
+
 ### Commands
 
 ```text

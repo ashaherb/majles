@@ -605,7 +605,8 @@ class Portability(unittest.TestCase):
     def test_the_scans_read_the_plugin_and_its_marketplace(self):
         # They sit outside the manifest, so only the whole-repo scans reach them.
         scanned = set(all_repo_files())
-        for rel in ("plugin/work/rules.md", "plugin/hooks/session-start.sh", "plugin/README.md",
+        for rel in ("plugin/work/rules.md", "plugin/hooks/session-start.sh", "plugin/hooks/pre-bash.sh",
+                    "plugin/README.md",
                     ".claude-plugin/marketplace.json", "plugin/.claude-plugin/plugin.json"):
             self.assertIn(rel, scanned)
 

@@ -52,9 +52,12 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
                                            usage limit resets (majles/usage.py)
     majles work on|off|status|path [repo]   Majles's rules in a repo made without it, switched on
                                            from outside it; nothing is written in the repo
-    majles work setup [--from PATH] [--dry-run]
-                                           install the Claude Code plugin that adds them
-                                           (majles/work.py)
+    majles work setup [--from PATH] [--dry-run] [--no-allow]
+                                           install the Claude Code plugin that adds them and
+                                           guards git, and allow its notes folder (majles/work.py)
+    majles worktrees [repo] [--remove PATH [--yes]]
+                                           each worktree's size, state and pull request; remove
+                                           one only if clean and merged (majles/worktrees.py)
 
 [project] defaults to the current directory. <root>, the directory that holds
 your projects, is --root if given, else $MAJLES_ROOT, else the current
@@ -99,7 +102,8 @@ import subprocess
 import sys
 import textwrap
 
-from . import __version__, autoupdate, doctor, donecheck, lint, secondopinion, tools, usage, whatsnew, work
+from . import (__version__, autoupdate, doctor, donecheck, lint, secondopinion, tools, usage, whatsnew, work,
+               worktrees)
 from .core import (BD_BAD_NOTE, BD_BAD_VERSION, DELETED_HERE, HOOK_COMMAND, HOOK_EVENTS, LEGACY_HOOK_MARKS,
                    LEGACY_LOCKS, LOCK, NODE_MAJOR, SELF, SETTINGS, SETUP_GUIDE, MajlesError, as_source,
                    check_lock_paths, default_source, digest, enclosing_project, git_dir, has_lock, inside,
@@ -1149,10 +1153,18 @@ def build_parser():
                         description="install the Claude Code plugin for this user")
     a.add_argument("--from", dest="source", metavar="PATH",
                    help="a local Majles checkout to install from (default: the package's repository)")
-    a.add_argument("--dry-run", action="store_true", help="print the commands without running them")
-    a = acts.add_parser("hook", help="what the plugin's hook runs; reads the event from stdin",
-                        description="what the plugin's hook runs; reads the event from stdin")
-    a.add_argument("event", choices=["session-start"], help="the hook event: session-start")
+    a.add_argument("--dry-run", action="store_true", help="print the commands and changes without making them")
+    a.add_argument("--no-allow", action="store_true",
+                   help="leave your Claude Code settings alone: no permission rules for the notes folder")
+    a = acts.add_parser("hook", help="what the plugin's hooks run; reads the event from stdin",
+                        description="what the plugin's hooks run; reads the event from stdin")
+    a.add_argument("event", choices=["session-start", "pre-bash"],
+                   help="the hook event: session-start, or pre-bash for the git guard")
+    p = command("worktrees", "list every worktree of this repo with its size and state; remove one that is done",
+                project=False)
+    p.add_argument("project", nargs="?", help="a folder in the repo (default: the current folder)")
+    p.add_argument("--remove", metavar="PATH", help="remove this worktree, only if it is clean and merged")
+    p.add_argument("--yes", action="store_true", help="with --remove: do it, rather than say what it would do")
     for p in sub.choices.values():  # --root is accepted after the command too
         p.add_argument("--root", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     return ap
@@ -1173,7 +1185,7 @@ def main(argv=None):
     try:
         BP = default_source() if a.cmd not in ("detach", "lint", "placeholders", "research-find", "migrate",
                                                  "assumptions", "doctor", "usage", "resume", "done-check",
-                                                 "second-opinion", "work") else None
+                                                 "second-opinion", "work", "worktrees") else None
         if a.cmd == "new":
             return cmd_new(BP, a.slug, root, a.tools, KINDS[a.workspace])
         if a.cmd == "adopt":
@@ -1235,7 +1247,10 @@ def main(argv=None):
                     "run": usage.cmd_resume_run}[a.action](project)
         if a.cmd == "work":
             return work.cmd_work(a.action, getattr(a, "project", None), getattr(a, "event", None),
-                                 getattr(a, "source", None), getattr(a, "dry_run", False))
+                                 getattr(a, "source", None), getattr(a, "dry_run", False),
+                                 not getattr(a, "no_allow", False))
+        if a.cmd == "worktrees":
+            return worktrees.cmd_worktrees(pathlib.Path(a.project or ".").resolve(), a.remove, a.yes)
     except MajlesError as e:
         print(f"majles: {e}", file=sys.stderr)
         return 2

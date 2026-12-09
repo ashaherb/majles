@@ -12,6 +12,9 @@ the bold first sentence of each entry since your project's version, and lists ev
   setup` installs it) adds a short set of working rules at each session start there. The
   repo's own `CLAUDE.md` and conventions come first. Nothing changes in a Majles project:
   `work on` refuses one, since it already has the full rules.
+- **The plugin brings seven skills to any repo.** `/majles:interview`, `review`,
+  `diagnose`, `why`, `handoff`, `catch-up` and `help`, with a `reviewer` agent that the
+  review runs twice, once against the repo's standards and once against the intent.
 
 ## 0.3.1: screens that look less generated, and lighter standing text, 2 December 2026
 

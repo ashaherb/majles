@@ -61,6 +61,9 @@ contradicts it.
 
 - Drop duplicates. Rerun each proof that is cheap to rerun. A proof that
   does not reproduce moves the finding to Unproven.
+- When `majles` is installed, run `majles bar` on the same diff (the base
+  branch as its argument, or `--worktree` for uncommitted changes) and treat
+  each flagged line as a finding to justify or remove.
 - Rank: breaks behaviour, data or security; then misses the intent; then
   breaks a written standard; then the rest.
 

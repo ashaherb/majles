@@ -1068,3 +1068,15 @@ Problem. A Majles project refuses a push to `main` with its git hook, but nothin
 Choice. `plugin/hooks/pre-bash.sh` exits at once for a command without `git`, so most Bash calls never start Python; otherwise `majles/guard.py` splits the command (`;`, `&&`, pipes, `$( )`, `sh -c`, `cd`) and refuses the listed forms, with the reason and "ask the developer to run it". Quoted text is not a command, and a dry run (`clean -n`) is allowed. It runs in every repo, since losing work is as bad in a hobby repo as at work. Rejected: blocking on a parse failure, which would refuse harmless commands; guarding only repos switched on.
 
 **Consequence:** a developer who means one of these commands runs it in their own terminal. `majles work setup` also adds `Read` and `Edit` allow rules for the notes folder to the user's settings, after a backup; a session showed the `Edit` rule alone lets a note be written there without a prompt.
+
+## 53. "Ready to try" waits on a try file that a script checks
+
+> **TLDR.** Before the developer hears a build is ready, the session writes `docs/status/tries/slice-N.md` with screenshots at both sizes in every language, and `majles try-check` exits 1 until every part is there. `done-check` counts it as an item.
+> **Your call:** nothing.
+> **Next:** nothing.
+
+Problem. `done.md` level 3 asked for "a few honest lines" in prose that nothing checked, so a build could reach the developer untried, and they were the first to use it.
+
+Choice. One file per slice with fixed parts: `By:`, `Languages:`, `## Screens`, `## Against the developer's complaints`, `## How it felt`, `## Would trip over`. The file names its own language codes; reading them from `CLAUDE.md` was rejected as fragile. A screenshot counts for a language and a size by its file name (`home-phone-ar.png`), and every listed one must exist and be non-empty. A complaint line must say `holds` or `fails`, so the section can't be a heading over nothing. The format lives in `docs/status/README.md`, since `done.md` sits near its 5,000-byte limit.
+
+**Consequence:** a product with no screen says so, with its reason (`Screens: none, <why>`). The screenshots are committed beside the file, so `done-check` finds them in any checkout. The check proves the parts exist, not that the try was honest.

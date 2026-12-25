@@ -19,6 +19,8 @@ docs/status/
   screens/     screenshots from the latest try as the user (.claude/rules/done.md),
                named so they sort in the order a user meets them; not committed
     captions.md  optional, one `- <file>: <caption>` line per screenshot
+  tries/       the try as the user before each "ready to try" (below); committed
+    slice-N.md   one per slice, and its screenshots in slice-N/
 ```
 
 The page also shows "What we assumed for you": the entries in
@@ -34,6 +36,43 @@ name, without a leading number (`03-lesson-phone.png` reads "Lesson phone").
 Publish the page with the screenshot files the renderer lists, at the same
 relative paths (`screens/<file>` beside the page). `--root <dir>` renders
 another project with this copy of the renderer.
+
+## The try file
+
+Before the developer hears a build is ready to try, the main session, or an
+agent briefed for the try alone, uses it as the user (`.claude/rules/done.md`,
+level 3) and writes `tries/slice-N.md`. `majles try-check slice-N` reads it
+and exits 1 while a part is missing; `majles done-check slice-N` counts it too.
+
+```markdown
+By: the main session
+Languages: en, ar
+
+## Screens
+- slice-1/home-phone-en.png
+- slice-1/home-desktop-en.png
+- slice-1/home-phone-ar.png
+- slice-1/home-desktop-ar.png
+
+## Against the developer's complaints
+- "<a complaint in docs/direction.md>" (d-4): holds, <why>
+
+## How it felt
+<at least one honest line>
+
+## Would trip over
+<each thing, fixed or reported; or "nothing found">
+```
+
+- **By:** who used it. A scripted run is not a try.
+- **Screens:** paths relative to the try file. For every code on
+  `Languages:`, at least one image whose file name holds `phone` and
+  `-<code>`, and one with `desktop` (`home-phone-ar.png`). Every listed image
+  must exist and be non-empty. A product with no screen writes
+  `Screens: none, <why>` instead of the section.
+- **Complaints:** each line names a complaint and says `holds` or `fails`.
+- The other sections need one line that says something; an HTML comment does
+  not count.
 
 ## The slice strip
 

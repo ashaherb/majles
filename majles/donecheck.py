@@ -5,7 +5,8 @@ asks for and whether each is present (DECISIONS.md, entry 42).
 
 The main session runs it before it tells the developer a slice is done or closes its card.
 Evidence in files is read from the tester's folder: the one `--tests` names, else the one
-folder that holds `try-it.md` or `must-not-break.md`. Evidence on GitHub is read with `gh`,
+folder that holds `try-it.md` or `must-not-break.md`. A slice's try file is read by `trycheck`.
+Evidence on GitHub is read with `gh`,
 when it is installed and the project's `origin` is on GitHub; otherwise that item says it
 can't be checked here.
 
@@ -31,9 +32,11 @@ Item = collections.namedtuple("Item", "what status detail")
 GATE = "the gate passed on the pull request's last commit"
 PLANTED = "the must-not-break test was shown failing on a planted bug"
 TRY = "the try-it checklist exists, and the developer tried it or parked it"
+TRY_FILE = "the try file holds screens at both sizes in every language"
 LIVE = "the live check passed after the first deploy"
 V0 = "the v0 check is in the suite"
-KEYS = {GATE: "gate", PLANTED: "planted-bug", TRY: "try-it", LIVE: "live-check", V0: "v0-check"}
+KEYS = {GATE: "gate", PLANTED: "planted-bug", TRY: "try-it", TRY_FILE: "try-file", LIVE: "live-check",
+        V0: "v0-check"}
 # How a person checks an item this command can't check here.
 HOW = {GATE: "open the pull request's checks on GitHub, or find the merge's `Gate:` line (git.md)"}
 
@@ -195,6 +198,14 @@ def v0_check(folder, project):
     return Item(what, PRESENT, rel(hits[0], project))
 
 
+def try_file(project, slice_no):
+    """The session's own try, written before the developer hears a build is ready (done.md, level 3)."""
+    from . import trycheck  # here, not at the top: trycheck reads Item and the statuses from this module
+
+    status, detail = trycheck.summary(project, slice_no)
+    return Item(TRY_FILE, status, detail)
+
+
 def rel(path, project):
     try:
         return str(path.relative_to(project))
@@ -207,7 +218,7 @@ def rel(path, project):
 
 def evidence(project, slice_no=None, pr=None, tests=None, run=default_run, which=shutil.which):
     """Each item done.md asks for. A pull request alone needs the gate and the v0 check; a
-    slice needs the planted bug and the try-it too, and slice 1 the live check."""
+    slice needs the planted bug, the try-it and the try file too, and slice 1 the live check."""
     checks = [(V0, v0_check)]
     if slice_no is not None:
         checks = [(PLANTED, planted_bug), (TRY, lambda f, p: tried(f, p, slice_no))]
@@ -216,6 +227,8 @@ def evidence(project, slice_no=None, pr=None, tests=None, run=default_run, which
     folder, why = tester_folder(project, tests)
     items = [gate(project, pr, run, which)]
     items += [check(folder, project) if folder else Item(what, MISSING, why) for what, check in checks]
+    if slice_no is not None:  # after the try-it; the try file lives in docs/status, not the tester's folder
+        items.insert(3, try_file(project, slice_no))
     return items
 
 

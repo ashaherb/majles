@@ -38,6 +38,9 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
                                            the evidence done.md asks for, each present or
                                            missing; exits 1 if any is missing or unchecked
                                            (majles/donecheck.py)
+    majles try-check <slice-N> [project]    the session's own try, docs/status/tries/slice-N.md: who,
+                                           languages, screens at both sizes, complaints; exits 1
+                                           if a part is missing (majles/trycheck.py)
     majles bar [base] [--staged|--worktree] [--warn] [--json]
                                            added lines that lower the quality bar (suppressions,
                                            skipped tests, loosened CI, lowered thresholds), in any
@@ -106,8 +109,8 @@ import subprocess
 import sys
 import textwrap
 
-from . import (__version__, autoupdate, bar, doctor, donecheck, lint, secondopinion, tools, usage, whatsnew, work,
-               worktrees)
+from . import (__version__, autoupdate, bar, doctor, donecheck, lint, secondopinion, tools, trycheck, usage,
+               whatsnew, work, worktrees)
 from .core import (BD_BAD_NOTE, BD_BAD_VERSION, DELETED_HERE, HOOK_COMMAND, HOOK_EVENTS, LEGACY_HOOK_MARKS,
                    LEGACY_LOCKS, LOCK, NODE_MAJOR, SELF, SETTINGS, SETUP_GUIDE, MajlesError, as_source,
                    check_lock_paths, default_source, digest, enclosing_project, git_dir, has_lock, inside,
@@ -1113,6 +1116,10 @@ def build_parser():
     p.add_argument("--checked-by-hand", action="append", default=[], metavar="ITEM",
                    help="an item it can't check here that the developer checked: "
                         + ", ".join(donecheck.KEYS.values()) + ", or all (repeat for more)")
+    p = command("try-check", "check the try file a build needs before the developer hears it is ready; exit 1 "
+                "if a part is missing", project=False)
+    p.add_argument("target", help="the slice, such as slice-1")
+    p.add_argument("project", nargs="?", help=PROJECT_HELP)
     p = command("bar", "list added lines that lower the quality bar in a diff; exit 1 if any", project=False)
     p.add_argument("base", nargs="?",
                    help="compare with the merge base of this branch or commit (default: origin/HEAD, else main "
@@ -1201,7 +1208,7 @@ def main(argv=None):
     try:
         BP = default_source() if a.cmd not in ("detach", "lint", "placeholders", "research-find", "migrate",
                                                  "assumptions", "doctor", "usage", "resume", "done-check", "bar",
-                                                 "second-opinion", "work", "worktrees") else None
+                                                 "try-check", "second-opinion", "work", "worktrees") else None
         if a.cmd == "new":
             return cmd_new(BP, a.slug, root, a.tools, KINDS[a.workspace])
         if a.cmd == "adopt":
@@ -1244,6 +1251,8 @@ def main(argv=None):
         if a.cmd == "done-check":
             return donecheck.cmd_done_check(resolve_project(a.project), a.target, a.pr, a.tests,
                                             a.checked_by_hand)
+        if a.cmd == "try-check":
+            return trycheck.cmd_try_check(resolve_project(a.project), a.target)
         if a.cmd == "bar":
             return bar.cmd_bar(pathlib.Path.cwd(), a.base, a.staged, a.worktree, a.warn, a.json)
         if a.cmd == "second-opinion":

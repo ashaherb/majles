@@ -1,0 +1,205 @@
+"""Refuse "ready to try" without a written try: `majles try-check slice-N [project]`.
+
+Where to start: `cmd_try_check`, then `parts`, which reads `docs/status/tries/slice-N.md` and
+lists each part its format asks for (`docs/status/README.md`, "The try file"), present or missing.
+
+The main session runs it before it tells the developer a build is ready to try
+(`.claude/rules/done.md`, level 3), and `majles done-check slice-N` runs it as one item.
+Language codes come from the file's own `Languages:` line, never from `CLAUDE.md`.
+
+Invariants, each guarded by a test in test_trycheck.py:
+- It changes nothing: it reads the try file and looks at the screenshots, and writes nowhere.
+- Every code on `Languages:` needs a phone and a desktop screenshot whose file name holds
+  `-<code>` and the size word, unless the file says `Screens: none, <why>`.
+- A screenshot the file lists must exist and be non-empty, needed for a language or not.
+- Any part missing, the file itself included, exits 1.
+"""
+
+import pathlib
+import re
+
+from . import core, donecheck
+
+PRESENT, MISSING, Item = donecheck.PRESENT, donecheck.MISSING, donecheck.Item
+FORMAT = "docs/status/README.md"
+FILE = "the try file"
+BY, LANGUAGES, SCREENS = "who used it", "the language codes tried", "a phone and a desktop screenshot per language"
+COMPLAINTS = "each of the developer's complaints, held or failed"
+FELT, TRIP = "how it felt", "what a user would trip over"
+KEYS = {FILE: "file", BY: "by", LANGUAGES: "languages", SCREENS: "screens", COMPLAINTS: "complaints",
+        FELT: "how-it-felt", TRIP: "trip-over"}
+SIZES = ("phone", "desktop")
+
+LINE = r"^[ \t]*(?:[-*][ \t]*)?\**{}\**:\**[ \t]*(.*)$"  # `By: x`, `- By: x`, `**By:** x`
+BY_LINE = re.compile(LINE.format("By"), re.I | re.M)
+LANGUAGES_LINE = re.compile(LINE.format("Languages"), re.I | re.M)
+NO_SCREENS = re.compile(LINE.format("Screens"), re.I | re.M)
+NONE_WHY = re.compile(r"none\b[\s,;:.-]*(.*)", re.I)
+CODE = re.compile(r"[a-z]{2,3}(?:-[a-z0-9]{2,8})*", re.I)
+HEADING = re.compile(r"^(#+)\s+(.*?)\s*#*\s*$")
+IMAGE = r"[^\s()<>\"'`]+\.(?:png|jpe?g|webp|gif|avif)"
+LINKED = re.compile(r"\]\(\s*<?([^)>]+?)>?\s*\)")  # a Markdown link or image target, spaces allowed
+BARE = re.compile(rf"({IMAGE})", re.I)
+VERDICT = re.compile(r"\b(holds?|held|fails?|failed)\b", re.I)
+
+
+def parse_slice(text):
+    m = re.fullmatch(r"(?:slice[-_ ]?|s)(\d+)", text.strip(), re.I)
+    if not m:
+        raise core.MajlesError(f"try-check: {text!r} is not a slice; name one such as slice-1")
+    return int(m.group(1))
+
+
+def try_file(project, slice_no):
+    return project / "docs" / "status" / "tries" / f"slice-{slice_no}.md"
+
+
+def section(text, title):
+    """The lines under the `## <title>` heading (any level, case and apostrophe aside), up to
+    the next heading as high; None when there is no such heading."""
+    want, out, level = squash(title), None, 0
+    for line in text.splitlines():
+        m = HEADING.match(line)
+        if out is not None and m and len(m.group(1)) <= level:
+            break
+        if out is not None:
+            out.append(line)
+        elif m and squash(m.group(2)) == want:
+            out, level = [], len(m.group(1))
+    return None if out is None else out
+
+
+def squash(heading):
+    return re.sub(r"[\s'\u2019]+", " ", heading).strip().lower()
+
+
+def written(lines):
+    """The lines that say something: not blank, not an HTML comment."""
+    return [line.strip() for line in lines or () if line.strip() and not line.strip().startswith("<!--")]
+
+
+def line_value(pattern, text):
+    m = pattern.search(text)
+    return m.group(1).strip() if m else None
+
+
+# ---------------------------------------------------------------- the parts
+
+
+def by(text):
+    who = line_value(BY_LINE, text)
+    if not who:
+        return Item(BY, MISSING, "no `By:` line naming the session or the agent that used it")
+    return Item(BY, PRESENT, who)
+
+
+def languages(text):
+    """(the item, the codes it names)."""
+    value = line_value(LANGUAGES_LINE, text)
+    codes = [c for c in re.split(r"[\s,;/]+", value or "") if c]
+    if not codes:
+        return Item(LANGUAGES, MISSING, "no `Languages:` line with the codes tried, such as `en, ar`"), []
+    odd = [c for c in codes if not CODE.fullmatch(c)]
+    if odd:
+        return Item(LANGUAGES, MISSING, f"not a language code: {', '.join(odd)}"), []
+    return Item(LANGUAGES, PRESENT, ", ".join(codes)), [c.lower() for c in codes]
+
+
+def listed(lines):
+    """Every image path in the section: Markdown link and image targets, then bare paths."""
+    text = "\n".join(lines)
+    paths = [t for t in LINKED.findall(text) if re.search(rf"^{IMAGE}$", t, re.I)]
+    paths += BARE.findall(LINKED.sub(" ", text))
+    return list(dict.fromkeys(p.strip() for p in paths))
+
+
+def shows(name, code, size):
+    """Whether a file name holds `-<code>` and the size word, each standing alone."""
+    stem = name.lower().rsplit(".", 1)[0]
+    return (re.search(rf"-{re.escape(code)}(?=$|[-_.])", stem) is not None
+            and re.search(rf"(?<![a-z]){size}(?![a-z])", stem) is not None)
+
+
+def screens(text, codes, where):
+    """The screenshots, checked against the codes; `where` is the try file's folder."""
+    said = line_value(NO_SCREENS, text)
+    if said is not None and said.lower().startswith("none"):
+        why = NONE_WHY.match(said).group(1).strip()
+        if not why:
+            return Item(SCREENS, MISSING, "`Screens: none` needs its reason: `Screens: none, <why>`")
+        return Item(SCREENS, PRESENT, f"none: {why}")
+    lines = section(text, "Screens")
+    if lines is None:
+        return Item(SCREENS, MISSING, "no `## Screens` section, and no `Screens: none, <why>` line")
+    paths = listed(lines)
+    if not paths:
+        return Item(SCREENS, MISSING, "`## Screens` lists no image paths")
+    broken = [p for p in paths if not (where / p).is_file() or (where / p).stat().st_size == 0]
+    lacks = [f"no {size} screenshot for {code}" for code in codes for size in SIZES
+             if not any(shows(pathlib.PurePath(p).name, code, size) for p in paths)]
+    if not codes:
+        lacks.append("no language codes to check them against")
+    lacks += [f"{p} is missing or empty" for p in broken]
+    if lacks:
+        return Item(SCREENS, MISSING, "; ".join(lacks))
+    return Item(SCREENS, PRESENT, f"{len(paths)} screenshot{'s' if len(paths) != 1 else ''}, "
+                                  f"phone and desktop in {', '.join(codes)}")
+
+
+def complaints(text):
+    lines = section(text, "Against the developer's complaints")
+    if lines is None:
+        return Item(COMPLAINTS, MISSING, "no `## Against the developer's complaints` section")
+    judged = [line for line in written(lines) if VERDICT.search(line)]
+    if not judged:
+        return Item(COMPLAINTS, MISSING, "no line names a complaint from docs/direction.md and says it holds "
+                                         "or fails")
+    return Item(COMPLAINTS, PRESENT, f"{len(judged)} complaint{'s' if len(judged) != 1 else ''} checked")
+
+
+def said_under(text, title, what):
+    lines = section(text, title)
+    if lines is None:
+        return Item(what, MISSING, f"no `## {title}` section")
+    if not written(lines):
+        return Item(what, MISSING, f"`## {title}` is empty" + ("; write `nothing found` if so" if what == TRIP else ""))
+    return Item(what, PRESENT, written(lines)[0][:60])
+
+
+def parts(project, slice_no):
+    """Each part of the slice's try file, present or missing. With no file, that one item."""
+    page = try_file(project, slice_no)
+    shown = donecheck.rel(page, project)
+    if not page.is_file():
+        return [Item(FILE, MISSING, f"no {shown}; its format is in {FORMAT}")]
+    text = page.read_text(encoding="utf-8", errors="replace")
+    langs, codes = languages(text)
+    return [Item(FILE, PRESENT, shown), by(text), langs, screens(text, codes, page.parent), complaints(text),
+            said_under(text, "How it felt", FELT), said_under(text, "Would trip over", TRIP)]
+
+
+def summary(project, slice_no):
+    """(PRESENT or MISSING, a detail): the whole try file as one item, for done-check."""
+    items = parts(project, slice_no)
+    shown = donecheck.rel(try_file(project, slice_no), project)
+    lacking = [KEYS[i.what] for i in items if i.status != PRESENT]
+    if not lacking:
+        return PRESENT, shown
+    if lacking == ["file"]:
+        return MISSING, items[0].detail
+    return MISSING, f"{shown} lacks {', '.join(lacking)}; run majles try-check slice-{slice_no}"
+
+
+def cmd_try_check(project, target):
+    slice_no = parse_slice(target)
+    items = parts(project, slice_no)
+    print(f"Try check: slice {slice_no}")
+    for item in items:
+        print(f"  {item.status:<17} {KEYS[item.what]}: {item.what}: {item.detail}")
+    missing = sum(i.status != PRESENT for i in items)
+    if missing:
+        print(f"Not ready: {missing} part{'s' if missing != 1 else ''} missing. Do not tell the developer the "
+              f"build is ready to try until each is present (.claude/rules/done.md; the format is in {FORMAT}).")
+        return 1
+    print("Every part is there. Name the try file when you tell the developer the build is ready.")
+    return 0

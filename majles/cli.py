@@ -59,7 +59,7 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
     majles work setup [--from PATH] [--dry-run] [--no-allow]
                                            install the Claude Code plugin that adds them and
                                            guards git, and allow its notes folder (majles/work.py)
-    majles worktrees [repo] [--remove PATH [--yes]]
+    majles worktrees [repo] [--remove PATH [--yes] [--include-ignored]]
                                            each worktree's size, state and pull request; remove
                                            one only if clean and merged (majles/worktrees.py)
 
@@ -1179,6 +1179,8 @@ def build_parser():
     p.add_argument("project", nargs="?", help="a folder in the repo (default: the current folder)")
     p.add_argument("--remove", metavar="PATH", help="remove this worktree, only if it is clean and merged")
     p.add_argument("--yes", action="store_true", help="with --remove: do it, rather than say what it would do")
+    p.add_argument("--include-ignored", action="store_true",
+                   help="with --remove: also delete the worktree's git-ignored files, which it names")
     for p in sub.choices.values():  # --root is accepted after the command too
         p.add_argument("--root", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     return ap
@@ -1266,7 +1268,8 @@ def main(argv=None):
                                  getattr(a, "source", None), getattr(a, "dry_run", False),
                                  not getattr(a, "no_allow", False))
         if a.cmd == "worktrees":
-            return worktrees.cmd_worktrees(pathlib.Path(a.project or ".").resolve(), a.remove, a.yes)
+            return worktrees.cmd_worktrees(pathlib.Path(a.project or ".").resolve(), a.remove, a.yes,
+                                            include_ignored=a.include_ignored)
     except MajlesError as e:
         print(f"majles: {e}", file=sys.stderr)
         return 2

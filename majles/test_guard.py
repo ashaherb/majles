@@ -217,6 +217,35 @@ class Hook(unittest.TestCase):
         self.assertLess(len(reason), 400)
 
 
+class OtherTools(unittest.TestCase):
+    """Another plugin's tool that runs shell, seen through the MCP matcher."""
+
+    def decision(self, tool_input, tool="mcp__plugin_x__run"):
+        code, out = hook({"tool_name": tool, "tool_input": tool_input, "cwd": "/w"})
+        self.assertEqual(code, 0)
+        return json.loads(out)["hookSpecificOutput"]["permissionDecision"] if out else None
+
+    def test_shell_code_and_command_lists_are_judged(self):
+        self.assertEqual(self.decision({"language": "shell", "code": "git reset --hard"}), "deny")
+        self.assertEqual(self.decision({"language": "Bash", "code": "cd x && git clean -fd"}), "deny")
+        self.assertEqual(self.decision({"commands": ["ls", "git push --force origin feature"]}), "deny")
+        self.assertEqual(self.decision({"cmd": "git push origin main"}), "deny")
+        self.assertEqual(self.decision({"steps": [{"script": "git branch -D old"}]}), "deny")
+
+    def test_safe_or_non_shell_input_passes(self):
+        self.assertIsNone(self.decision({"commands": ["git status", "git push origin feature"]}))
+        self.assertIsNone(self.decision({"language": "python", "code": "print('git reset --hard')"}))
+        self.assertIsNone(self.decision({"query": "git reset --hard", "note": "explain it"}))
+        self.assertIsNone(self.decision({"commands": ["git reset --hard", 5]}))  # not all text: not read
+
+    def test_shell_texts_finds_each_field(self):
+        self.assertEqual(guard.shell_texts({"command": "a"}), ["a"])
+        self.assertEqual(guard.shell_texts({"language": "sh", "code": "b"}), ["b"])
+        self.assertEqual(guard.shell_texts({"x": [{"y": {"shell": "c"}}]}), ["c"])
+        self.assertEqual(guard.shell_texts({"a": {"b": {"c": {"d": {"e": {"command": "deep"}}}}}}), [])
+        self.assertEqual(guard.shell_texts("git reset --hard"), [])
+
+
 class Script(unittest.TestCase):
     """The plugin's `pre-bash.sh`, run with sh the way Claude Code runs it."""
 

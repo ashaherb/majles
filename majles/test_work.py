@@ -444,7 +444,7 @@ class Plugin(unittest.TestCase):
     def test_the_hook_file_is_wrapped_and_runs_an_executable_script(self):
         hooks = json.loads((PLUGIN / "hooks/hooks.json").read_text())
         self.assertEqual(list(hooks["hooks"]), ["SessionStart", "PreToolUse"])  # without the wrapper it fails to load
-        for event, matcher in (("SessionStart", "startup|resume|clear|compact"), ("PreToolUse", "Bash")):
+        for event, matcher in (("SessionStart", "startup|resume|clear|compact"), ("PreToolUse", "Bash|mcp__.*")):
             group = hooks["hooks"][event][0]
             self.assertEqual(group["matcher"], matcher)
             command = group["hooks"][0]["command"]

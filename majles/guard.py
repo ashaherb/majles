@@ -1,9 +1,15 @@
 """The plugin's git guard: `majles work hook pre-bash`.
 
-Where to start: `cmd_hook`, which Claude Code runs before every Bash command that mentions
-git, then `check`, which says why a command is blocked or returns None. The plugin's
-`hooks/pre-bash.sh` calls it only when the command text contains `git`, so most Bash calls
-never start Python.
+Where to start: `cmd_hook`, which Claude Code runs before every Bash command and every MCP
+tool call that mentions git, then `check`, which says why a command is blocked or returns
+None. The plugin's `hooks/pre-bash.sh` calls it only when the event contains `git`, so most
+calls never start Python.
+
+Other plugins' tools can run shell too (a tool that takes `language: shell` and `code`, or a
+list of `commands`), and the Bash hook never sees them. `shell_texts` finds the shell text in
+any tool's input by its usual field names. What no hook sees: a git button in another app,
+and code in another language that calls git; `.githooks/pre-push` still refuses a push to
+main from any of them in a Majles project.
 
 It blocks the git commands that lose work or rewrite what others share: a hard reset, a
 forced clean, a forced branch delete, a checkout or restore that discards changes, dropping
@@ -21,6 +27,8 @@ Invariants, each guarded by a test in test_guard.py:
 - Anything it cannot parse is allowed: the guard never blocks on its own failure.
 - The hook always exits 0, and prints only the deny decision or nothing.
 - A push to any branch but main or master is allowed.
+- In an MCP tool's input, only shell text is read: a field named command, cmd, script, shell
+  or commands, or code whose language is a shell. Code in other languages is not judged.
 """
 
 import json
@@ -30,6 +38,8 @@ import re
 import subprocess
 
 PROTECTED = ("main", "master")
+SHELL_FIELDS = {"command", "cmd", "script", "shell", "commands"}
+SHELL_LANGUAGES = {"shell", "bash", "sh", "zsh"}
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 # Words that may come before the command itself: shell keywords and wrappers.
 PREFIXES = {"if", "then", "elif", "else", "while", "until", "do", "!", "{", "}", "time", "command",
@@ -403,15 +413,41 @@ def deny_reason(command, why):
             "to run it themselves; do not look for another way around the guard.")
 
 
+def shell_texts(value, depth=0):
+    """Every piece of shell text in a tool's input: Bash's `command`, or another tool's
+    shell field, a list of them, or `code` whose `language` is a shell. Searched four deep."""
+    if depth > 4:
+        return []
+    if isinstance(value, list):
+        return [t for item in value for t in shell_texts(item, depth + 1)]
+    if not isinstance(value, dict):
+        return []
+    found = []
+    for key, item in value.items():
+        if key in SHELL_FIELDS and isinstance(item, str):
+            found.append(item)
+        elif key in SHELL_FIELDS and isinstance(item, list) and all(isinstance(i, str) for i in item):
+            found.extend(item)
+        elif key == "code" and isinstance(item, str) and str(value.get("language", "")).lower() in SHELL_LANGUAGES:
+            found.append(item)
+        else:
+            found.extend(shell_texts(item, depth + 1))
+    return found
+
+
 def cmd_hook(stdin, branch_of=None):
-    """The PreToolUse hook on Bash. Prints a deny decision when the command is blocked;
-    otherwise, and on any problem at all, prints nothing. Always returns 0."""
+    """The PreToolUse hook on Bash and on MCP tools. Prints a deny decision when a command is
+    blocked; otherwise, and on any problem at all, prints nothing. Always returns 0."""
     try:
         event = json.loads(stdin.read() or "null")
-        command = event["tool_input"]["command"]
-        if not isinstance(command, str) or "git" not in command:
+        found = None
+        for command in shell_texts(event["tool_input"]):
+            if "git" in command:
+                found = check(command, event.get("cwd"), branch_of)
+                if found:
+                    break
+        if not found:
             return 0
-        found = check(command, event.get("cwd"), branch_of)
     except Exception:  # noqa: BLE001  the guard never blocks on its own failure
         return 0
     if found:

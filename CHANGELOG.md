@@ -5,7 +5,7 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it. Sync ope
 the bold first sentence of each entry since your project's version, and lists every
 `Your step:` line under "Steps only you can do".
 
-## 0.4.1: safer worktree removal, and the git guard reads other plugins' shell tools, unreleased
+## 0.4.1: safer worktree removal, and the git guard reads other plugins' shell tools, 25 December 2026
 
 - **`majles worktrees` no longer deletes git-ignored files unseen.** `git status` leaves
   them out, and `git worktree remove` deleted them with the worktree, so notes or a local

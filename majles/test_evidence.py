@@ -56,12 +56,6 @@ class Repo(unittest.TestCase):
         self.assertEqual((len(findings), warnings, info), (1, [], []), findings)
         self.assertIn(text, findings[0])
 
-    def assertNoted(self, text):
-        """On the only branch there is, nothing can be repaired, so it is info."""
-        findings, warnings, info = self.bars()
-        self.assertEqual((findings, warnings, len(info)), ([], [], 1), findings)
-        self.assertIn(text, info[0])
-
 
 class Bars(Repo):
     def setUp(self):
@@ -75,24 +69,24 @@ class Bars(Repo):
         r = subprocess.run(["git", "status", "--porcelain"], cwd=self.root, capture_output=True, text=True)
         self.assertEqual(r.stdout, "")
 
-    def test_bars_in_the_same_commit_are_noted(self):
+    def test_bars_in_the_same_commit_fail_and_lint_exits_1(self):
         self.commit(files={BARS: "95%", RESULT: ENTRY})
-        self.assertNoted("reply.md:3: its bars, evals/reply/README.md, were not committed in an earlier commit")
+        self.assertFinding("reply.md:3: its bars, evals/reply/README.md, were not committed in an earlier commit")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            lint.cmd_lint(self.root)
+            self.assertEqual(lint.cmd_lint(self.root), 1)
         self.assertIn("were not committed", out.getvalue())
 
-    def test_bars_committed_after_or_never_are_noted(self):
+    def test_bars_committed_after_or_never_fail(self):
         self.commit(files={RESULT: ENTRY})
-        self.assertNoted("not committed in an earlier commit")
+        self.assertFinding("not committed in an earlier commit")
         self.commit(files={BARS: "80%"})
-        self.assertNoted("not committed in an earlier commit")
+        self.assertFinding("not committed in an earlier commit")
 
-    def test_bars_changed_by_the_result_commit_are_noted(self):
+    def test_bars_changed_by_the_result_commit_fail(self):
         self.commit(files={BARS: "95%"})
         self.commit(files={BARS: "80%", RESULT: ENTRY})
-        self.assertNoted("also changed its bars")
+        self.assertFinding("also changed its bars")
 
     def test_bars_changed_or_renamed_later_pass(self):
         text = "The pass mark is 95 percent of the cases.\n" * 5
@@ -115,7 +109,7 @@ class Bars(Repo):
         self.assertEqual(self.bars(), ([], [], []))
         third = "\n## 2026-03-02: length\n\nBars: evals/length.md, set today\n"
         self.commit(files={RESULT: ENTRY + second + third, "evals/length.md": "1"})
-        self.assertNoted("reply.md:11: its bars, evals/length.md,")
+        self.assertFinding("reply.md:11: its bars, evals/length.md,")
 
     def test_no_bars_line_warns_and_fails_only_under_strict(self):
         self.commit(files={RESULT: "# reply\n\n## 2026-01-02: chosen\n\n```\nBars: a/b.md\n```\n"})
@@ -149,7 +143,7 @@ class Bars(Repo):
         self.commit(files={RESULT: ENTRY})
         self.assertEqual(self.bars(), ([], [], []))
         self.commit(files={BARS: "80%", RESULT: ENTRY + "\n## 2026-02-02: b\n\nBars: " + BARS + "\n"})
-        self.assertNoted("also changed its bars")
+        self.assertFinding("also changed its bars")
 
 
 class Landed(Repo):
@@ -164,18 +158,16 @@ class Landed(Repo):
         self.git("merge", "-q", "--squash", branch)
         self.git("commit", "-qm", branch)
 
-    def test_bars_first_on_the_same_branch_fail_there_and_are_info_once_merged(self):
+    def test_bars_first_on_the_same_branch_fail_there_and_only_warn_once_merged(self):
         self.git("switch", "-qc", "run")
         self.commit(files={BARS: "95%"})
         self.commit(files={RESULT: ENTRY})
-        self.assertFinding("are not on a branch this one merges into. Merge the bars in an earlier pull request")
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(lint.cmd_lint(self.root), 1)
+        self.assertFinding("are not on the default branch yet. Merge the bars in an earlier pull request")
         self.squash("run")
-        self.assertNoted("a squash merge erased the order")
         self.git("switch", "-qc", "next")
-        self.assertNoted("a squash merge erased the order")
-        self.assertFalse([f for f in lint.lint(self.root, strict=True) if "bars" in f])
+        findings, warnings, _ = self.bars()
+        self.assertEqual((findings, len(warnings)), ([], 1))
+        self.assertIn("a squash merge erased the order", warnings[0])
 
     def test_bars_merged_in_an_earlier_pull_request_pass_before_and_after_the_merge(self):
         self.git("switch", "-qc", "bars")
@@ -198,32 +190,9 @@ class Landed(Repo):
     def test_origins_default_branch_counts_too(self):
         self.commit(files={BARS: "95%"})
         self.git("update-ref", "refs/remotes/origin/main", "HEAD")
-        self.git("switch", "-qc", "run")
-        self.git("branch", "-qD", "main")
-        self.commit(files={BARS: "80%"})
+        self.commit(files={BARS: "80%"})  # on local main, not on origin yet
         self.commit(files={RESULT: ENTRY})
         self.assertFinding("this branch changed its bars")
-
-    def test_an_oddly_named_only_branch_never_goes_red_for_good(self):
-        self.git("branch", "-qm", "main", "stable")
-        self.git("switch", "-qc", "run")
-        self.commit(files={BARS: "95%"})
-        self.commit(files={RESULT: ENTRY})
-        self.assertEqual(self.bars()[0], [])  # nothing says which branch it merges into
-        self.git("switch", "-q", "stable")
-        self.git("merge", "-q", "--squash", "run")
-        self.git("commit", "-qm", "run")
-        self.assertEqual(self.bars()[0], [])
-
-    def test_bars_merged_to_develop_count_while_main_is_the_default(self):
-        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
-        self.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
-        self.git("switch", "-qc", "develop")
-        self.commit(files={BARS: "95%"})
-        self.git("update-ref", "refs/remotes/origin/develop", "HEAD")
-        self.git("switch", "-qc", "run")
-        self.commit(files={RESULT: ENTRY})
-        self.assertEqual(self.bars(), ([], [], []))
 
 
 class Unknown(Repo):

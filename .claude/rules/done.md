@@ -47,7 +47,7 @@ is not done. **Try it:** in `CLAUDE.md`, and the status page's TLDR, always
 name where to try the current version. At v0 the main session sends the
 developer a two-line try-it: "open X, you should see Y".
 
-**Why:** until it runs, the developer can judge only plans.
+**Why:** until something runs, the developer can judge only plans.
 
 ## A slice is done when the developer has tried it
 

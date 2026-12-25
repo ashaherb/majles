@@ -161,10 +161,6 @@ class TryCheck(unittest.TestCase):
         after = "## Against" + rest.split("## Against")[1]
         self.write(head + after.replace("## Against", "Blind try: none, no time\n\n## Against"))
         self.assertIn("only for a product with `Screens: none", self.missing()["blind-try"])
-        self.write(head + after.replace("## Against", "Blind try: none, no driver: no iOS simulator\n\n## Against"))
-        self.assertNotIn("blind-try", self.missing())
-        self.write(head + after.replace("## Against", "Blind try: none, no driver\n\n## Against"))
-        self.assertIn("blind-try", self.missing())
         start = TRY.split("## Screens")[0] + "Screens: none, a command-line tool\n"
         self.write(start + "Blind try: none, nothing to look at\n\n" + after)
         self.assertEqual(self.missing(), {})

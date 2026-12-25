@@ -27,9 +27,8 @@ drive the browser, or to stop what you started. Read only your own screenshots.
 ## How you try it
 
 1. In a new temporary folder, open the app in a real browser with a fresh
-   profile. Use the browser driver the machine has, such as Playwright, or for an
-   app that is not a web page its simulator or emulator; if there is none, say
-   so and stop. Installing one is not your call.
+   profile. Use the browser driver the machine has, such as Playwright; if there
+   is none, say so and stop. Installing one is not your call.
 2. Go for the goal twice: at phone size (390x844), then from a fresh start at
    desktop size (1440x900). Do both in each language your brief names.
 3. One move at a time: take a screenshot, look at it with Read, decide what this

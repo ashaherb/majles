@@ -1111,7 +1111,7 @@ Problem. In an earlier project the bars were set from the worst of the runs they
 nothing failed. A written date proves nothing, since anyone can type one.
 
 Choice. `majles lint` reads git: on a branch, the bars an eval result names must already be
-on a branch it could merge into, unchanged. A result that has merged is only noted, because
-a squash merge erases the order inside a branch and nobody can repair it later.
+on the default branch, unchanged. A result that has merged is only warned about, because a
+squash merge erases the order inside a branch and nobody can repair it later.
 
 **Consequence:** new bars and their first result take two pull requests.

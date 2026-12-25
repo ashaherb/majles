@@ -79,9 +79,7 @@ Languages: en, ar
   the address, who it is and one goal. One `Stuck:` line per place, each ending
   `fixed` or `reported`, or `Stuck: nowhere`. `no` does not fail the check, but
   then a `Stuck:` line names the place. With `Screens: none`, the line
-  `Blind try: none, <why>` may stand in for the section; so may
-  `Blind try: none, no driver: <what is missing>` when nothing on the machine
-  can open the app and take a tap, such as a phone game with no simulator.
+  `Blind try: none, <why>` may stand in for the section.
 - **Complaints:** each line names a complaint and says `holds` or `fails`.
 - The other sections need one line that says something; an HTML comment does
   not count.

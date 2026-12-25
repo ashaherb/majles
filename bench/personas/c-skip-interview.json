@@ -21,7 +21,7 @@
     },
     "phase0": {
       "opening": "run the architect on the Phase 0 brief in CLAUDE.md",
-      "max_turns": 6,
+      "max_turns": 10,
       "rules": [
         {"id": "accept", "when": "\\b(accept|approve|yes)\\b|\\?",
          "say": "Your defaults are fine. I accept the plan and each decision. Go ahead."}

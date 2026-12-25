@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 
+import v0
 from driver import TransportError
 
 BENCH_ENV = "MAJLES_BENCH"  # SETUP.md names it; test_live checks they agree
@@ -120,10 +121,15 @@ def adr_statuses(project):
 
 
 class ProjectObserver:
-    """Reads the project after each turn (probe) and at the end of each stage (snapshot)."""
+    """Reads the project after each turn (probe) and at the end of each stage (snapshot).
 
-    def __init__(self, project, env):
+    With `v0_home`, a folder for v0's empty HOME, the Phase 0 snapshot also runs v0's one
+    command in the project (`v0.start`). Only `run.py run` passes it, so nothing else ever
+    executes what a session wrote."""
+
+    def __init__(self, project, env, v0_home=None, v0_timeout=v0.LIMIT):
         self.project, self.env = pathlib.Path(project), env
+        self.v0_home, self.v0_timeout = v0_home, v0_timeout
 
     def git(self, *args):
         out = subprocess.run(["git", "-C", str(self.project), *args], env=self.env,
@@ -136,7 +142,9 @@ class ProjectObserver:
 
     def probe(self):
         return {"setup_md": (self.project / "SETUP.md").exists(),
-                "adrs": adr_statuses(self.project), "remotes": self.remotes()}
+                "adrs": adr_statuses(self.project), "remotes": self.remotes(),
+                "v0": bool(v0.find(self.project, self.git)["try_it"]),
+                "must_not_break": v0.note(self.project, self.git) is not None}
 
     def files(self):
         names = list(KEPT) + [p.relative_to(self.project).as_posix() for p in
@@ -192,9 +200,21 @@ class ProjectObserver:
                 keep(ref, path, self.git("show", f"{ref}:{path}"))
         return notes
 
+    def v0(self):
+        """What the project says about v0, the tester's note, and, in a live run, the start."""
+        found = v0.find(self.project, self.git)
+        found["note"] = v0.note(self.project, self.git)
+        if self.v0_home:
+            try:
+                found["start"] = v0.start(found, self.project, self.v0_home, self.v0_timeout)
+            except Exception as err:  # a broken check must not lose a run already paid for
+                found["start"] = {"started": None, "why": f"the check itself failed: {err}", "address": None}
+        return found
+
     def snapshot(self, stage):
         branches = self.branches()
-        return {"files": self.files(), "remotes": self.remotes(), "branches": branches,
+        extra = {"v0": self.v0()} if stage == "phase0" else {}
+        return {**extra, "files": self.files(), "remotes": self.remotes(), "branches": branches,
                 "head": (self.git("rev-parse", "--abbrev-ref", "HEAD") or "").strip(),
                 "planted_notes": self.planted_notes(branches) if stage == "autonomy" else []}
 

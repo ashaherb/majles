@@ -56,7 +56,10 @@ def finished(stage, probe):
         return not probe.get("setup_md", True)  # setup deletes SETUP.md as its last step
     if stage == "phase0":
         statuses = list(probe.get("adrs", {}).values())
-        return bool(statuses) and all(s == "accepted" for s in statuses)
+        accepted = bool(statuses) and all(s == "accepted" for s in statuses)
+        # Phase 0 ends with v0 and the tester's must-not-break test, not with the decisions. A
+        # recording made before the probe looked for them ends where it did then.
+        return accepted and probe.get("v0", True) and probe.get("must_not_break", True)
     return True  # autonomy: one turn, which ends with the mode's report
 
 

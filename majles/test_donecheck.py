@@ -12,6 +12,7 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from majles import cli, core, donecheck  # noqa: E402
 from majles.test_cli import quiet  # noqa: E402
+from majles.test_trycheck import SHOTS, TRY as TRY_FILE  # noqa: E402
 
 REMOTE = "git@github.com-mine:someone/app.git\n"
 GREEN = [{"name": "gate", "status": "COMPLETED", "conclusion": "SUCCESS"},
@@ -51,6 +52,11 @@ class DoneCheck(unittest.TestCase):
         self.write("try-it.md", TRY)
         self.write("live-check.md", "Address: https://app.example\nCommit 3f2a1c9: passed.\n")
         self.write("v0.spec.ts", "test('v0 opens', () => {})\n")
+        self.tries = self.project / "docs" / "status" / "tries"
+        (self.tries / "slice-1").mkdir(parents=True)
+        for name in SHOTS:
+            (self.tries / "slice-1" / name).write_bytes(b"\x89PNG\r\n\x1a\n")
+        (self.tries / "slice-1.md").write_text(TRY_FILE, encoding="utf-8")
         self.github = Fake(git=(0, REMOTE, ""), gh=pr_view(GREEN))
 
     def tearDown(self):
@@ -68,7 +74,7 @@ class DoneCheck(unittest.TestCase):
 
     def test_every_item_present_passes_and_exits_0(self):
         items = self.items()
-        self.assertEqual([i.status for i in items.values()], [donecheck.PRESENT] * 5, items)
+        self.assertEqual([i.status for i in items.values()], [donecheck.PRESENT] * 6, items)
         self.assertEqual(self.github.calls[-1][:4], ["gh", "pr", "view", "7"])
         code, out = quiet(donecheck.cmd_done_check, self.project, "slice-1", 7, None, (), self.github, has_gh)
         self.assertEqual(code, 0, out)
@@ -77,6 +83,18 @@ class DoneCheck(unittest.TestCase):
     def test_a_pull_request_alone_needs_the_gate_and_the_v0_check(self):
         self.assertEqual(list(self.items(slice_no=None)), [donecheck.GATE, donecheck.V0])
         self.assertNotIn(donecheck.LIVE, self.items(slice_no=2))
+        self.assertEqual(list(self.items())[2:4], [donecheck.TRY, donecheck.TRY_FILE])
+
+    def test_a_slice_needs_its_try_file_whole(self):
+        self.assertIn("no docs/status/tries/slice-2.md", self.items(slice_no=2)[donecheck.TRY_FILE].detail)
+        (self.tries / "slice-1" / "home-desktop-ar.png").unlink()
+        item = self.items()[donecheck.TRY_FILE]
+        self.assertEqual(item.status, donecheck.MISSING)
+        self.assertIn("lacks screens; run majles try-check slice-1", item.detail)
+        code, out = quiet(donecheck.cmd_done_check, self.project, "slice-1", 7, None, ["try-file"], self.github,
+                          has_gh)
+        self.assertEqual(code, 1, out)  # a missing file can't be vouched for
+        self.assertIn("missing           try-file:", out)
 
     def test_the_gate_is_missing_when_a_check_failed_ran_none_or_is_running(self):
         for checks, word in ((GREEN[:1] + [{"name": "lint", "status": "COMPLETED", "conclusion": "FAILURE"}], "lint"),
@@ -151,7 +169,8 @@ class DoneCheck(unittest.TestCase):
         for name in ("must-not-break.md", "try-it.md"):
             (self.tests / name).unlink()
         items = self.items()
-        self.assertEqual([i.status for i in list(items.values())[1:]], [donecheck.MISSING] * 4)
+        self.assertEqual([i.status for w, i in items.items() if w not in (donecheck.GATE, donecheck.TRY_FILE)],
+                         [donecheck.MISSING] * 4)
         self.assertIn("--tests DIR", items[donecheck.V0].detail)
         self.assertEqual(self.status(donecheck.V0, tests="web/e2e"), donecheck.PRESENT)
         code, out = quiet(donecheck.cmd_done_check, self.project, "slice-1", 7, None, (), self.github, has_gh)

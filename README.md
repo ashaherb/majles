@@ -570,6 +570,12 @@ It reads the tester's files, and the pull request's checks with `gh` when the pr
 on GitHub. An item it cannot check there counts as missing, with how to check it by hand;
 once you have, `--checked-by-hand gate` (or `all`) says so.
 
+`majles try-check slice-1` reads the session's own try, `docs/status/tries/slice-1.md`,
+before the developer hears a build is ready: who used it, the languages, a phone and a
+desktop screenshot in each that exist, the developer's complaints held or failed, how it
+felt and what a user would trip over. It exits 1 when a part is missing, and done-check
+counts it as one item. The format is in `docs/status/README.md`.
+
 ### An existing project
 
 ```bash
@@ -671,6 +677,9 @@ majles research-find <words>  search earlier research in every project under the
 majles done-check <slice-N|PR> the evidence done.md asks for, each present or missing;
                               exits 1 if any is missing or unchecked; --pr N,
                               --tests <dir>, --checked-by-hand <item|all>
+majles try-check <slice-N>    the try file before "ready to try": who, languages, phone
+                              and desktop screens in each, complaints; exits 1 if a
+                              part is missing
 majles second-opinion <PR|range>
                               the critic's brief and the diff, to another vendor's tool,
                               only after your yes; --tool <name>, --yes

@@ -312,6 +312,10 @@ majles/guard.py           the plugin's git guard: blocks the git commands that l
                           work or push to main
 majles/worktrees.py       `majles worktrees`: each worktree's size and state, and a
                           safe removal
+majles/donecheck.py       `majles done-check`: the evidence a slice or pull request
+                          needs before it is called done
+majles/trycheck.py        `majles try-check`: the try file a build needs before the
+                          developer hears it is ready
 plugin/                   the Claude Code plugin for work repos; never shipped
 .claude-plugin/           the marketplace that lists the plugin
 majles/manifest.txt       every shipped file, as shared or once, by module

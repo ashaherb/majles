@@ -30,9 +30,12 @@ briefs for this alone, uses the real app as the person in "Who this is for":
 - reading every screenshot, not only checking that the script finished. Every
   wait in a try script has a time limit.
 
-Then it writes, in a few honest lines, how it felt to use, and fixes or reports
-what that person would trip over. A screen that works but would not make them
-come back is not done.
+Then it writes the try file, `docs/status/tries/slice-N.md` (its format is in
+`docs/status/README.md`): the screenshots, the developer's complaints held or
+failed, a few honest lines on how it felt, and what that person would trip
+over, fixed or reported. `majles try-check slice-N` passes before the developer
+hears the build is ready, and that message names the file. A screen that works
+but would not make them come back is not done.
 
 ## v0 keeps running
 

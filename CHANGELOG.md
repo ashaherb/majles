@@ -5,6 +5,16 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it. Sync ope
 the bold first sentence of each entry since your project's version, and lists every
 `Your step:` line under "Steps only you can do".
 
+## 0.5.0: no "ready to try" without a written try, unreleased
+
+- **Before the developer hears a build is ready, the session writes a try file and
+  `majles try-check` checks it.** `docs/status/tries/slice-N.md` names who used the
+  build, the languages tried, a phone and a desktop screenshot in each, the developer's
+  complaints held or failed, how it felt and what a user would trip over. `try-check
+  slice-N` exits 1 while a part is missing, and `done-check slice-N` gains it as an item,
+  so a slice with no try file is not done. `done.md` level 3, the `/autonomous` skill and
+  `docs/status/README.md`, which holds the format, change with it.
+
 ## 0.4.1: safer worktree removal, and the git guard reads other plugins' shell tools, 25 December 2026
 
 - **`majles worktrees` no longer deletes git-ignored files unseen.** `git status` leaves

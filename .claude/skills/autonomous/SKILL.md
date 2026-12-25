@@ -83,7 +83,8 @@ Never done in this mode, whatever the goal says:
 - publishing or making anything public: a release, a package, a deploy, a
   repository's visibility. For a deploy, or anything on the developer's
   account, prepare the deploy runbook, the try-it checklist and a local run
-  (`done.md`), so their part takes minutes;
+  (`done.md`), so their part takes minutes. Before stopping for their try,
+  write the try file and pass `majles try-check slice-N`;
 - spending money, or any paid call the developer did not approve;
 - reading secrets or `.env` files;
 - merging a pull request whose CI is not green on that pull request. A local

@@ -361,9 +361,9 @@ bench/                    the benchmark: personas, a runner and scores; never sh
 
 `bench/` checks the template's behaviour on a real session: it makes a fresh project
 from this checkout, plays a scripted developer through setup, Phase 0 and optionally
-`/autonomous`, and scores the interview, the ADRs, the plain-words rule and the pull
-request sizes. A real run spends Claude usage (about $10 at list price to the end of
-Phase 0) and never touches GitHub: setup reads `MAJLES_BENCH` as "this computer only". `bench/README.md` says
+`/autonomous`, and scores the interview, the ADRs, the plain-words rule, whether v0
+starts and the pull request sizes. A real run spends Claude usage (more than $10 at list
+price to the end of Phase 0, which includes v0) and never touches GitHub: setup reads `MAJLES_BENCH` as "this computer only". `bench/README.md` says
 how to run one, what each check means, and how the dry mode replays a recording in the
 tests.
 

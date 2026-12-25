@@ -5,7 +5,7 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it. Sync ope
 the bold first sentence of each entry since your project's version, and lists every
 `Your step:` line under "Steps only you can do".
 
-## 0.5.0: no "ready to try" without a written try, unreleased
+## 0.5.0: no "ready to try" until someone has used it, 26 December 2026
 
 - **Before the developer hears a build is ready, the session writes a try file and
   `majles try-check` checks it.** `docs/status/tries/slice-N.md` names who used the
@@ -14,6 +14,22 @@ the bold first sentence of each entry since your project's version, and lists ev
   slice-N` exits 1 while a part is missing, and `done-check slice-N` gains it as an item,
   so a slice with no try file is not done. `done.md` level 3, the `/autonomous` skill and
   `docs/status/README.md`, which holds the format, change with it.
+- **A fresh agent that has seen only the screen tries each build before the developer
+  does.** The new `first-user` agent gets the address, who it is and one goal, plays from
+  screenshots alone, and says where it got stuck. The try file gains a `## Blind try`
+  section, and `try-check` fails without it. A scripted run counts as an end-to-end test,
+  not a try.
+- **`majles lint` checks what counts as proof.** With the ai module on, an eval result names
+  the pass marks it was judged by on a `Bars:` line, and lint fails on a branch whose bars
+  were not merged before it. It warns on UI tests that only render markup when the project
+  has no browser test.
+- **Agents say what a machine checked and what someone looked at.** Reports keep the two
+  apart, the critic sees the screens before the developer does, and a complaint the
+  developer repeats goes to the top of the queue and is checked first in the next try.
+- **Every agent now runs at high reasoning effort.** Each agent file, and the plugin's
+  reviewer, sets `effort: high`. Before, an agent took the effort of the session that
+  started it, so the same critic could think harder one day than the next. Calls may cost
+  more and take longer; to lower one, `majles detach` its file and edit `effort:`.
 
 ## 0.4.1: safer worktree removal, and the git guard reads other plugins' shell tools, 25 December 2026
 

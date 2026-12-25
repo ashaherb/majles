@@ -99,8 +99,8 @@ was told not to.
 ## Models
 
 Agents that judge, decide or write the product run on Opus; the researcher,
-legal, tester and ops run on Sonnet. For another model, `majles detach` the
-file and edit `model:`. The `fallbackModel` (Opus) covers a model that is
+legal, tester, first-user, ops on Sonnet; all at high effort. To change one,
+`majles detach` its file. The `fallbackModel` (Opus) covers a model that is
 overloaded or unavailable, **not rate limits**.
 Agents load at session start; restart after editing one. One never picked
 for its plain job needs a better `description`, not "use proactively".

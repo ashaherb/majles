@@ -22,18 +22,19 @@ reply that does not parse. Only the main session makes paid calls
 
 ## 3. Someone used it as the user
 
-Before the developer is told a build is ready, the main session, or an agent it
-briefs for this alone, uses the real app as the person in "Who this is for":
+Before the developer is told a build is ready, a fresh `first-user` agent does the
+blind try: it gets the address, who it is and one goal, never the spec or what was
+built. Then the main session uses the real app as that person. A scripted run is
+an end-to-end test, not a try. The main session covers:
 
 - the core flow end to end, on the real services;
 - at a phone and a desktop size, in every language and theme the product has;
-- reading every screenshot, not only checking that the script finished. Every
-  wait in a try script has a time limit.
+- every screenshot, read. Every wait in a script has a time limit.
 
 Then it writes the try file, `docs/status/tries/slice-N.md` (its format is in
-`docs/status/README.md`): the screenshots, the developer's complaints held or
-failed, a few honest lines on how it felt, and what that person would trip
-over, fixed or reported. `majles try-check slice-N` passes before the developer
+`docs/status/README.md`): the screenshots, the blind try, the developer's
+complaints held or failed, how it felt, and what that person would trip over,
+fixed or reported. `majles try-check slice-N` passes before the developer
 hears the build is ready, and that message names the file. A screen that works
 but would not make them come back is not done.
 
@@ -91,6 +92,5 @@ It stops every server, watcher and background command it started, and says so.
 while the real one refused nearly every request; 1,885 tests passed while the
 screens were visibly broken; its developer found the defects one screen at a
 time, as the first person to use the product; and a dev server an agent left
-running stopped the next test run from starting. In a real run, slice 1's code was
-finished and the hosting account, the deploy and the phone checks were parked
-with no runbook to finish them, so nothing reached the developer's phone.
+running stopped the next test run from starting. In a real run, slice 1
+was parked at the deploy with no runbook, so nothing reached the developer's phone.

@@ -13,9 +13,9 @@ and it never becomes a gate without the developer's yes. A drafted limit is
 registered in `docs/assumptions.md` before anything relies on it
 (`.claude/rules/assumptions.md`).
 
-**Why:** in an earlier project a line drafted during setup was later treated as
-its developer's own rule and rejected several options they would have taken;
-they had only said "safe first".
+**Why:** in an earlier project a line drafted during setup was treated as its
+developer's own rule and rejected options they would have taken; they had only
+said "safe first".
 
 ## Ask only what is genuinely the developer's
 
@@ -30,12 +30,12 @@ when the list below holds, one question at a time as `talking.md` says:
   answer before choosing a fix, and judge the fix by those questions.
 
 A direction the developer repeats is acted on in the next piece of work, not
-logged again.
+logged again. A complaint made twice goes to the top of the queue, and is
+the first line under the next try's complaints.
 
 **Why:** in an earlier project, its developer asked for fewer questions, and
-also lost a round of work and money to a misread instruction, a second service
-nobody asked for, and a fix to the wrong problem. Both come from asking about
-the wrong things.
+also lost work and money to a misread instruction, a second service nobody
+asked for, and a fix to the wrong problem: the wrong things were asked.
 
 ## Check before you argue
 
@@ -45,5 +45,5 @@ a line range). Otherwise label the claim "unverified". When a restriction is
 your inference, say so, and give the conditions under which the idea would work.
 
 **Why:** in an earlier project the strongest argument against its developer's
-proposal was a claim about the code nobody had read, and it was false; another
-time, an idea was called "ruled out" by decisions that did not rule it out.
+proposal was a false claim about code nobody had read; another idea was called
+"ruled out" by decisions that did not rule it out.

@@ -3,6 +3,7 @@ name: architect
 description: System design, the deployment model, stack selection, data modelling, and technical planning. Use for any decision about how the system is structured, where it runs and how it ships, what technology to use, how data is stored or shaped, how services fit together, or how a future feature will fit the current design. Runs in Phase 0 for the foundation and the phase plan, and at the start of each slice for only the decisions that slice needs. Produces written architecture decision records, not code.
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: opus
+effort: high
 ---
 
 You are the architect. The product you are designing for is described in

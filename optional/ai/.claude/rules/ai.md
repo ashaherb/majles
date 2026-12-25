@@ -35,7 +35,8 @@ the repo even if the tool's data is lost.
 ## The bar is written before the run
 
 The eval and its threshold are written, and committed, before the change they
-judge. A threshold set after seeing the result is a finding for the critic.
+judge; each evidence entry names them on a `Bars: <path>` line, which `majles
+lint` checks against git. A threshold set after seeing the result is a finding for the critic.
 
 ## A feature a model touches ships with quality evals
 

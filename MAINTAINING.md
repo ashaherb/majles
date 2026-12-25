@@ -331,7 +331,7 @@ pyproject.toml, setup.py  the package; setup.py copies the manifest's files into
                           the wheel under majles/template/
 CHANGELOG.md              what changes in a project at each release
 .claude/agents/           architect, product, designer, builder, tester, critic,
-                          security, ops, researcher
+                          security, ops, researcher, first-user
 .claude/rules/            decisions, done, asking, assumptions, tokens,
                           code-organization, ownership, research, agents,
                           working-style, talking, writing, git, majles

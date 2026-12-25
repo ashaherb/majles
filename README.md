@@ -220,7 +220,7 @@ majles new my-idea
 This creates `my-idea` in the current directory and prints the next step:
 
 ```text
-Created ~/code/my-idea from Majles @0.4.1.
+Created ~/code/my-idea from Majles @0.5.0.
 Next: cd ~/code/my-idea && claude, then say "set up this project".
 ```
 
@@ -414,7 +414,7 @@ board on any time.
 
 ### The team and the rules
 
-**The team.** Ten agents in `.claude/agents/`, each with one job:
+**The team.** Eleven agents in `.claude/agents/`, each with one job:
 
 | Agent | Job | Model |
 |---|---|---|
@@ -423,6 +423,7 @@ board on any time.
 | designer | The design system and every interface (ui module) | Opus |
 | builder | Writes the code and its unit tests, from specs and ADRs | Opus |
 | tester | Acceptance and end-to-end tests, the must-not-break test, your try-it checklist, the live check | Sonnet |
+| first-user | The blind try: plays your user, seeing only the screen, before you hear a build is ready | Sonnet |
 | critic | Adversarial review at every phase gate | Opus |
 | security | The threat model; reviews changes to auth, data, secrets | Opus |
 | ops | Deployment and the deploy runbook, CI, monitoring, backups, runbooks | Sonnet |
@@ -572,9 +573,10 @@ once you have, `--checked-by-hand gate` (or `all`) says so.
 
 `majles try-check slice-1` reads the session's own try, `docs/status/tries/slice-1.md`,
 before the developer hears a build is ready: who used it, the languages, a phone and a
-desktop screenshot in each that exist, the developer's complaints held or failed, how it
-felt and what a user would trip over. It exits 1 when a part is missing, and done-check
-counts it as one item. The format is in `docs/status/README.md`.
+desktop screenshot in each that exist, the blind try, the developer's complaints held or
+failed, how it felt and what a user would trip over. The blind try is a fresh `first-user`
+agent that gets only the address, who it is and one goal, and says where it got stuck. It
+exits 1 when a part is missing, and done-check counts it as one item. The format is in `docs/status/README.md`.
 
 ### An existing project
 
@@ -678,8 +680,8 @@ majles done-check <slice-N|PR> the evidence done.md asks for, each present or mi
                               exits 1 if any is missing or unchecked; --pr N,
                               --tests <dir>, --checked-by-hand <item|all>
 majles try-check <slice-N>    the try file before "ready to try": who, languages, phone
-                              and desktop screens in each, complaints; exits 1 if a
-                              part is missing
+                              and desktop screens in each, the blind try, complaints;
+                              exits 1 if a part is missing
 majles second-opinion <PR|range>
                               the critic's brief and the diff, to another vendor's tool,
                               only after your yes; --tool <name>, --yes

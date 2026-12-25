@@ -17,6 +17,7 @@ shared .claude/agents/product.md
 shared .claude/agents/researcher.md
 shared .claude/agents/security.md
 shared .claude/agents/tester.md
+shared .claude/agents/first-user.md
 shared .claude/agents/100x-engineer.md
 shared .claude/rules/agents.md
 shared .claude/rules/asking.md

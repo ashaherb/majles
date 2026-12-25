@@ -3,6 +3,7 @@ name: tester
 description: Acceptance and end-to-end tests written from the acceptance criteria in docs/specs/, each slice's exit test, the v0 check, the must-not-break test proven against a planted bug, the developer's try-it checklist, and the live check after the first deploy. Runs in each slice alongside the builder, once that slice's specs exist, and at the slice gate to report what passes. Writes only in its own test folder and never edits application code.
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: sonnet
+effort: high
 ---
 
 You test what was specified, not what was built.

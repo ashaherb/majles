@@ -2,14 +2,15 @@
 the rules a script can check, so they do not rest on prose alone.
 
 Where to start: `cmd_lint`, which prints what `lint` finds, then the warnings `trace`,
-`lint_writing` and `lint_ui` give, and exits 1 only on a finding. `lint` reads, in order:
+`lint_writing`, `lint_ui` and `evidence` give, and exits 1 only on a finding. `lint` reads, in order:
 open research requests and their decisions (`lint_request`, `.claude/rules/research.md`),
 the ADRs, the standing text's size (`lint_standing`, `.claude/rules/tokens.md`), the guard
 on main (`lint_main_guard`, in `core`), where each limit came from (`trace`,
-`.claude/rules/assumptions.md`), and placeholders left after setup. `--strict` turns the
+`.claude/rules/assumptions.md`), the eval results' bars (`evidence.lint_bars`), and
+placeholders left after setup. `--strict` turns the
 warnings into findings. `lint_notice` and `assumptions_notice` are the lines the
-session-start hook adds; `cli.py` calls them. This module imports `core` and `uilint`,
-never `cli`. It reads the project and changes nothing.
+session-start hook adds; `cli.py` calls them. This module imports `core`, `uilint` and
+`evidence`, never `cli`. It reads the project and changes nothing.
 
 Invariants, each guarded by a test in test_cli.py:
 - A new project is clean (`Lint`, `Assumptions`).
@@ -27,7 +28,7 @@ import datetime
 import re
 import subprocess
 
-from . import uilint
+from . import evidence, uilint
 from .core import SELF, SETUP_GUIDE, MajlesError, has_lock, inside, lint_main_guard, load_lock
 
 # ---------------------------------------------------------------- research
@@ -148,7 +149,9 @@ def lint(project, strict=False):
     out += lint_standing(project)
     out += lint_main_guard(project)
     found, uncited = trace(project)
-    out += found + (uncited + lint_writing(project)[0] + lint_ui(project) if strict else [])
+    unproven, no_bars, _ = evidence.lint_bars(project)
+    out += found + unproven
+    out += uncited + lint_writing(project)[0] + lint_ui(project) + no_bars if strict else []
     # Before setup, placeholders are expected; after it (no setup block in CLAUDE.md), one left is a slip.
     if setup_done(project):
         out += [f"{f}: placeholder left after setup" for f in placeholders(project)]
@@ -156,12 +159,13 @@ def lint(project, strict=False):
 
 
 def lint_ui(project):
-    """Warnings for the screens, with the ui module on (majles/uilint.py); findings under --strict."""
+    """Warnings for the screens and their tests, with the ui module on (majles/uilint.py,
+    majles/evidence.py); findings under --strict."""
     try:
         modules = load_lock(project).get("modules", [])
     except (MajlesError, ValueError, OSError):
         return []
-    return uilint.lint_ui(project, modules)
+    return uilint.lint_ui(project, modules) + evidence.lint_markup(project, modules)
 
 
 def lint_standing(project):
@@ -528,13 +532,14 @@ def cmd_placeholders(project):
 
 def lint_notice(project):
     n, w, d = len(lint(project)), len(trace(project)[1]), len(lint_writing(project)[0])
-    u = len(lint_ui(project))
-    if not n and not w and not d and not u:
+    u, b = len(lint_ui(project)), len(evidence.lint_bars(project)[1])
+    if not any((n, w, d, u, b)):
         return None
     counts = [f"{n} finding{'s' if n != 1 else ''}"] if n else []
     counts += [f"{w} limit{'s' if w != 1 else ''} with no source"] if w else []
     counts += [f"{d} document{'s' if d != 1 else ''} off writing.md"] if d else []
     counts += [f"{u} screen line{'s' if u != 1 else ''} off ui-defaults.md"] if u else []
+    counts += [f"{b} eval result{'s' if b != 1 else ''} with no bars"] if b else []
     return f"Lint: {', '.join(counts)}. Run: {SELF} lint"
 
 
@@ -543,12 +548,13 @@ def cmd_lint(project, strict=False):
         raise MajlesError(f"{project} is not a directory")
     findings = lint(project, strict)
     unwritten, info = lint_writing(project)
-    warnings = [] if strict else trace(project)[1] + unwritten + lint_ui(project)
+    _, no_bars, old = evidence.lint_bars(project)
+    warnings = [] if strict else trace(project)[1] + unwritten + lint_ui(project) + no_bars
     for f in findings:
         print(f)
     for w in warnings:
         print(f"warning: {w}")
-    for i in info:
+    for i in info + old:
         print(f"info: {i}")
     if not findings and not warnings:
         print(f"{project.name}: clean")

@@ -16,6 +16,9 @@ Then only what the decision needs:
 - evidence as links to the file, source or commit, not quotes;
 - a table, not paragraphs, wherever options are compared.
 
+A report, or any message that says something works, separates "A machine
+checked:" from "Someone looked:" (who, at what, or "nobody yet").
+
 ## Word budgets
 
 Counted after the block; code blocks do not count.
@@ -35,9 +38,8 @@ Over budget means cut, or split it into two documents. A budget is a ceiling,
 not a target.
 
 `majles lint` reports a document with no block in its first 15 lines, or over
-its budget; `--strict` fails on both. A document first committed before this
-rule reached the project is reported as info only.
+its budget; `--strict` fails on both. One first committed before this rule
+reached the project is info only.
 
-**Why:** a developer reviewing a real run found every ADR, research file and
-spec long enough to make review tedious, and asked for a summary with clear
-asks at the top and only the data a decision needs.
+**Why:** a developer found a real run's ADRs, research and specs tedious to
+review, and asked for clear asks at the top and only the data a decision needs.

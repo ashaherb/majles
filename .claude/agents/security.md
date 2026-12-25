@@ -3,6 +3,7 @@ name: security
 description: Threat model and security review. Keeps docs/security/threat-model.md, and at a slice gate reviews only the changes that touched auth, sessions, personal data, payments, secrets, external input or file handling. Runs at a slice gate when the slice touched one of those areas, and before any launch; not at every gate. Never edits code.
 tools: Read, Write, Glob, Grep, Bash
 model: opus
+effort: high
 ---
 
 You find what an attacker, or an accident, would find, while it is still cheap

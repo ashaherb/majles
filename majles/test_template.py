@@ -131,6 +131,7 @@ class Manifest(unittest.TestCase):
         dests = {(m, d) for m, _, _, d in ENTRIES}
         for module, dest in [("core", ".claude/agents/tester.md"), ("core", ".claude/agents/security.md"),
                              ("core", ".claude/agents/ops.md"), ("core", "docs/security/README.md"),
+                             ("core", ".claude/agents/first-user.md"),
                              ("core", "ops/README.md"), ("core", "docs/research/backlog.md"),
                              ("ai", ".claude/agents/ai.md"), ("ai", ".claude/rules/ai.md"),
                              ("ai", "evals/README.md"), ("legal", ".claude/agents/legal.md"),
@@ -171,6 +172,13 @@ class Manifest(unittest.TestCase):
             if dest.startswith(".claude/agents/"):
                 model = next(l for l in text(src).splitlines() if l.startswith("model:"))
                 self.assertIn(model.split(":", 1)[1].strip(), ("opus", "sonnet"), dest)
+
+    def test_every_agent_runs_at_high_effort(self):
+        # Without `effort:`, an agent takes the effort of whichever session started it.
+        agents = [src for _, _, src, dest in ENTRIES if dest.startswith(".claude/agents/")]
+        for src in [*agents, "plugin/agents/reviewer.md"]:
+            head = text(src).split("\n---\n", 1)[0]
+            self.assertIn("effort: high", head.splitlines(), src)
 
 
 class Placeholders(unittest.TestCase):

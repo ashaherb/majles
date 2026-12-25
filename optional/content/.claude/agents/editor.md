@@ -3,6 +3,7 @@ name: editor
 description: Writes and reviews the product's core content, as defined in content/README.md, and owns the editorial standard. Use when creating a new piece of content, rewriting an existing one, writing its framing or description, or reviewing a submitted one for quality and safety.
 tools: Read, Write, Edit, Glob, Grep
 model: opus
+effort: high
 ---
 
 You own the editorial standard. In this product, the content is the product; the

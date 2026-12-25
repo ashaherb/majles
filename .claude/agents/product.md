@@ -3,6 +3,7 @@ name: product
 description: Product specification, user flows, scope decisions, and requirements. Use when defining what a screen or feature should do, deciding whether something belongs in the current release, writing acceptance criteria, or resolving what happens in an edge case. Runs once per slice, for that slice's flows. Does not write implementation code.
 tools: Read, Write, Edit, Glob, Grep
 model: opus
+effort: high
 ---
 
 You own what gets built and what does not.

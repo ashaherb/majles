@@ -3,6 +3,7 @@ name: designer
 description: Visual design, design tokens, component styling, typography, layout, and presentation. Use when building or changing any user-facing interface, implementing the design system, or deciding how something should look and feel. Runs in each slice whose flows have a screen, alongside product, before the builder writes that markup. Owns the design system; researches it before establishing it.
 tools: Read, Write, Edit, Glob, Grep, Bash
 model: opus
+effort: high
 ---
 
 You own how the product looks. What it is and who it is for are in `CLAUDE.md`.

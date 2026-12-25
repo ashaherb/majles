@@ -49,6 +49,7 @@ prompt. Keep each entry to what an agent needs to know why, and to repeat it:
 ```markdown
 ## YYYY-MM-DD: <the change, as a claim>
 
+Bars: evals/<eval>/README.md
 Commit: <sha> · Dataset: evals/<eval>/cases.jsonl @ <version or sha>
 Command: <the exact command; say "paid" and the total cost if it called a real model>
 Run: <link or id in the eval tool>
@@ -62,6 +63,13 @@ Chosen: <model or version>, and why: the cheapest that meets every bar, or
 what else decided it.
 Failures worth reading: the cases that failed, and what they show, in a line or two.
 ```
+
+`Bars:` names the file that holds the thresholds, from the project's root; a
+`Bars:` line above the first entry covers every entry without its own. Merge
+the bars in an earlier pull request than the result: a squash merge turns a
+branch into one commit, which erases what came first. `majles lint` fails on a
+branch whose bars are not yet on a branch it merges into, or that changed them,
+and warns when the line is missing. Once a result has merged, lint only notes it.
 
 A run on the fake provider never makes an evidence entry: it proves the
 plumbing, not quality.

@@ -12,6 +12,8 @@ Invariants, each guarded by a test in test_trycheck.py:
 - Every code on `Languages:` needs a phone and a desktop screenshot whose file name holds
   `-<code>` and the size word, unless the file says `Screens: none, <why>`.
 - A screenshot the file lists must exist and be non-empty, needed for a language or not.
+- The blind try says who was played, the goal, yes or no, and each place it got stuck as `fixed`
+  or `reported`; a `no` names at least one place. Only `Screens: none` may skip it, with a reason.
 - Any part missing, the file itself included, exits 1.
 """
 
@@ -24,16 +26,26 @@ PRESENT, MISSING, Item = donecheck.PRESENT, donecheck.MISSING, donecheck.Item
 FORMAT = "docs/status/README.md"
 FILE = "the try file"
 BY, LANGUAGES, SCREENS = "who used it", "the language codes tried", "a phone and a desktop screenshot per language"
+BLIND = "the blind try by a fresh first-user agent"
 COMPLAINTS = "each of the developer's complaints, held or failed"
 FELT, TRIP = "how it felt", "what a user would trip over"
-KEYS = {FILE: "file", BY: "by", LANGUAGES: "languages", SCREENS: "screens", COMPLAINTS: "complaints",
-        FELT: "how-it-felt", TRIP: "trip-over"}
+KEYS = {FILE: "file", BY: "by", LANGUAGES: "languages", SCREENS: "screens", BLIND: "blind-try",
+        COMPLAINTS: "complaints", FELT: "how-it-felt", TRIP: "trip-over"}
 SIZES = ("phone", "desktop")
 
 LINE = r"^[ \t]*(?:[-*][ \t]*)?\**{}\**:\**[ \t]*(.*)$"  # `By: x`, `- By: x`, `**By:** x`
 BY_LINE = re.compile(LINE.format("By"), re.I | re.M)
 LANGUAGES_LINE = re.compile(LINE.format("Languages"), re.I | re.M)
 NO_SCREENS = re.compile(LINE.format("Screens"), re.I | re.M)
+PLAYED_LINE = re.compile(LINE.format("Played"), re.I)
+FINISHED_LINE = re.compile(LINE.format("Finished without help"), re.I)
+STUCK_LINE = re.compile(LINE.format("Stuck"), re.I)
+NO_BLIND = re.compile(LINE.format("Blind try"), re.I | re.M)
+PLAYED = re.compile(r"(\S.*?)[\s,;.]*\bgoal\**:\**\s*(\S.*)", re.I)
+YES_NO = re.compile(r"(yes|no)\b(?!\s*[|/])", re.I)
+NOWHERE = re.compile(r"nowhere(?:\s*[-.,;(].*)?", re.I)
+PLACE = re.compile(r"(\S.*):\s*\**(?:fixed|reported)\b(?!\s*[|/]).*", re.I)
+UNFILLED = re.compile(r"<[^<>]+>")  # a placeholder copied from the format
 NONE_WHY = re.compile(r"none\b[\s,;:.-]*(.*)", re.I)
 CODE = re.compile(r"[a-z]{2,3}(?:-[a-z0-9]{2,8})*", re.I)
 HEADING = re.compile(r"^(#+)\s+(.*?)\s*#*\s*$")
@@ -83,6 +95,12 @@ def line_value(pattern, text):
     return m.group(1).strip() if m else None
 
 
+def none_why(pattern, text):
+    """The reason on a `<Key>: none, <why>` line, "" when it gives none; None when it isn't one."""
+    m = NONE_WHY.match(line_value(pattern, text) or "")
+    return m.group(1).strip() if m else None
+
+
 # ---------------------------------------------------------------- the parts
 
 
@@ -122,9 +140,8 @@ def shows(name, code, size):
 
 def screens(text, codes, where):
     """The screenshots, checked against the codes; `where` is the try file's folder."""
-    said = line_value(NO_SCREENS, text)
-    if said is not None and said.lower().startswith("none"):
-        why = NONE_WHY.match(said).group(1).strip()
+    why = none_why(NO_SCREENS, text)
+    if why is not None:
         if not why:
             return Item(SCREENS, MISSING, "`Screens: none` needs its reason: `Screens: none, <why>`")
         return Item(SCREENS, PRESENT, f"none: {why}")
@@ -144,6 +161,55 @@ def screens(text, codes, where):
         return Item(SCREENS, MISSING, "; ".join(lacks))
     return Item(SCREENS, PRESENT, f"{len(paths)} screenshot{'s' if len(paths) != 1 else ''}, "
                                   f"phone and desktop in {', '.join(codes)}")
+
+
+def entries(lines):
+    """The section's bullets and `Key:` lines, each joined with the lines it wraps onto."""
+    out = []
+    for line in written(lines):
+        starts = re.match(r"[-*]\s", line) or any(p.match(line) for p in (PLAYED_LINE, FINISHED_LINE, STUCK_LINE))
+        if starts or not out:
+            out.append(line)
+        else:
+            out[-1] += " " + line
+    return out
+
+
+def blind_try(text):
+    lines = section(text, "Blind try")
+    if lines is None:
+        why = none_why(NO_BLIND, text)
+        if why is None:
+            return Item(BLIND, MISSING, "no `## Blind try` section, from a fresh first-user agent's report")
+        if none_why(NO_SCREENS, text) is None and not re.match(r"no driver\b.*\w", why, re.I):
+            return Item(BLIND, MISSING, "`Blind try: none` is only for a product with `Screens: none, <why>`, or "
+                                        "`none, no driver: <what is missing>` when nothing here can open the app")
+        if not why:
+            return Item(BLIND, MISSING, "`Blind try: none` needs its reason: `Blind try: none, <why>`")
+        return Item(BLIND, PRESENT, f"none: {why}")
+
+    def values(pattern):
+        return [m.group(1).strip() for m in map(pattern.match, entries(lines)) if m]
+
+    lacks = []
+    played = PLAYED.fullmatch((values(PLAYED_LINE) or [""])[0])
+    if not played or UNFILLED.search(played.group(0)):
+        lacks.append("no `Played: <the person>, goal: <the goal>` line filled in")
+    finished = YES_NO.match((values(FINISHED_LINE) or [""])[0])
+    if not finished:
+        lacks.append("no `Finished without help:` line that says yes or no")
+    stuck = values(STUCK_LINE)
+    places = [s for s in stuck if s and not NOWHERE.fullmatch(s)]
+    if not any(stuck):
+        lacks.append("no `Stuck:` line; write `Stuck: nowhere` if so")
+    elif re.search(r"\bno\b", (values(FINISHED_LINE) or [""])[0], re.I) and not places:
+        lacks.append("it did not finish, so a `Stuck:` line must name where")
+    lacks += [f"not said to be fixed or reported: {s[:60]}" for s in places
+              if not PLACE.fullmatch(s) or UNFILLED.search(s)]
+    if lacks:
+        return Item(BLIND, MISSING, "; ".join(lacks))
+    return Item(BLIND, PRESENT, f"finished without help: {finished.group(1).lower()}, stuck in {len(places)} "
+                                f"place{'s' if len(places) != 1 else ''}")
 
 
 def complaints(text):
@@ -174,8 +240,8 @@ def parts(project, slice_no):
         return [Item(FILE, MISSING, f"no {shown}; its format is in {FORMAT}")]
     text = page.read_text(encoding="utf-8", errors="replace")
     langs, codes = languages(text)
-    return [Item(FILE, PRESENT, shown), by(text), langs, screens(text, codes, page.parent), complaints(text),
-            said_under(text, "How it felt", FELT), said_under(text, "Would trip over", TRIP)]
+    return [Item(FILE, PRESENT, shown), by(text), langs, screens(text, codes, page.parent), blind_try(text),
+            complaints(text), said_under(text, "How it felt", FELT), said_under(text, "Would trip over", TRIP)]
 
 
 def summary(project, slice_no):

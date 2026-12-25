@@ -1080,3 +1080,38 @@ Problem. `done.md` level 3 asked for "a few honest lines" in prose that nothing 
 Choice. One file per slice with fixed parts: `By:`, `Languages:`, `## Screens`, `## Against the developer's complaints`, `## How it felt`, `## Would trip over`. The file names its own language codes; reading them from `CLAUDE.md` was rejected as fragile. A screenshot counts for a language and a size by its file name (`home-phone-ar.png`), and every listed one must exist and be non-empty. A complaint line must say `holds` or `fails`, so the section can't be a heading over nothing. The format lives in `docs/status/README.md`, since `done.md` sits near its 5,000-byte limit.
 
 **Consequence:** a product with no screen says so, with its reason (`Screens: none, <why>`). The screenshots are committed beside the file, so `done-check` finds them in any checkout. The check proves the parts exist, not that the try was honest.
+
+## 54. Every agent sets high reasoning effort in its own file
+
+Problem. No agent file set an effort, so each took the effort of the session that started
+it. The same critic could judge at medium in one session and at high in another.
+
+Choice. `effort: high` in every agent file and in the plugin's reviewer, the maintainer's
+call. The models stay: Opus for the agents that judge or write, Sonnet for the rest.
+
+**Consequence:** calls may cost more and run longer. This was not measured first; the
+benchmark's next run gives the numbers. The `CLAUDE_CODE_EFFORT_LEVEL` environment
+variable still overrides it.
+
+## 55. A build gets a blind try by an agent that has seen only the screen
+
+Problem. In an earlier project the try was a script by the people who built the screen. It
+knew the moves, so it passed, and the developer got stuck where a stranger would.
+
+Choice. A separate `first-user` agent with a clean brief: the address, who it is, one goal.
+It reads no code, spec or page source, and `try-check` wants its result in the try file.
+
+**Consequence:** each slice costs one more short agent run. A "no" passes `try-check` when
+it names where the agent got stuck: the check asks for honesty, not success. Keeping the
+agent blind rests on its instructions, since its context may already hold `CLAUDE.md`.
+
+## 56. Pass marks are merged before the result they judge, and lint compares commits
+
+Problem. In an earlier project the bars were set from the worst of the runs they judged, so
+nothing failed. A written date proves nothing, since anyone can type one.
+
+Choice. `majles lint` reads git: on a branch, the bars an eval result names must already be
+on a branch it could merge into, unchanged. A result that has merged is only noted, because
+a squash merge erases the order inside a branch and nobody can repair it later.
+
+**Consequence:** new bars and their first result take two pull requests.

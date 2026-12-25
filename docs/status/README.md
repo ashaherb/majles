@@ -39,9 +39,9 @@ another project with this copy of the renderer.
 
 ## The try file
 
-Before the developer hears a build is ready to try, the main session, or an
-agent briefed for the try alone, uses it as the user (`.claude/rules/done.md`,
-level 3) and writes `tries/slice-N.md`. `majles try-check slice-N` reads it
+Before the developer hears a build is ready to try, a fresh `first-user` agent
+does the blind try, then the main session uses it as the user
+(`.claude/rules/done.md`, level 3) and writes `tries/slice-N.md`. `majles try-check slice-N` reads it
 and exits 1 while a part is missing; `majles done-check slice-N` counts it too.
 
 ```markdown
@@ -54,6 +54,11 @@ Languages: en, ar
 - slice-1/home-phone-ar.png
 - slice-1/home-desktop-ar.png
 
+## Blind try
+- Played: <the person>, goal: <the goal>
+- Finished without help: yes | no
+- Stuck: <where, and why>: fixed | reported
+
 ## Against the developer's complaints
 - "<a complaint in docs/direction.md>" (d-4): holds, <why>
 
@@ -64,12 +69,19 @@ Languages: en, ar
 <each thing, fixed or reported; or "nothing found">
 ```
 
-- **By:** who used it. A scripted run is not a try.
+- **By:** who used it. A scripted run is an end-to-end test, not a try.
 - **Screens:** paths relative to the try file. For every code on
   `Languages:`, at least one image whose file name holds `phone` and
   `-<code>`, and one with `desktop` (`home-phone-ar.png`). Every listed image
   must exist and be non-empty. A product with no screen writes
   `Screens: none, <why>` instead of the section.
+- **Blind try:** from the `first-user` agent's report, whose brief held only
+  the address, who it is and one goal. One `Stuck:` line per place, each ending
+  `fixed` or `reported`, or `Stuck: nowhere`. `no` does not fail the check, but
+  then a `Stuck:` line names the place. With `Screens: none`, the line
+  `Blind try: none, <why>` may stand in for the section; so may
+  `Blind try: none, no driver: <what is missing>` when nothing on the machine
+  can open the app and take a tap, such as a phone game with no simulator.
 - **Complaints:** each line names a complaint and says `holds` or `fails`.
 - The other sections need one line that says something; an HTML comment does
   not count.

@@ -198,6 +198,64 @@ class Remove(WorktreeCase):
             self.remove(done, True, Refuses())
 
 
+class IgnoredFiles(WorktreeCase):
+    """`git status` leaves out git-ignored files and `git worktree remove` deletes them."""
+
+    def merged_with_ignored(self):
+        (self.repo / ".gitignore").write_text("notes/\n*.log\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "ignore")
+        done = self.worktree("done")
+        git(self.repo, "merge", "-q", "--ff-only", "done")
+        (done / "notes").mkdir()
+        (done / "notes" / "plan.md").write_text("only copy\n")
+        (done / "run.log").write_text("log\n")
+        return done
+
+    def test_the_listing_names_them_and_holds_the_worktree_back(self):
+        done = self.merged_with_ignored()
+        _, out = self.listing()
+        self.assertIn("clean, merged, 2 ignored, can be removed with --include-ignored", out)
+        self.assertIn("ignored, deleted with it: notes/, run.log", out)
+        self.assertIn("0 can be removed, 1 more with --include-ignored.", out)
+        self.assertIn("--remove <path> --yes --include-ignored", out)
+        self.assertTrue((done / "notes" / "plan.md").is_file())
+
+    def test_remove_refuses_without_the_flag_and_names_them(self):
+        done = self.merged_with_ignored()
+        with self.assertRaisesRegex(core.MajlesError, r"2 git-ignored path\(s\): notes/, run.log.*--include-ignored"):
+            self.remove(done, True)
+        self.assertTrue((done / "notes" / "plan.md").is_file())
+
+    def test_with_the_flag_it_says_what_goes_then_removes(self):
+        done = self.merged_with_ignored()
+        _, out = run(worktrees.cmd_worktrees, self.repo, str(done), False, run=Runner(), which=no_gh,
+                     cwd=self.repo, include_ignored=True)
+        self.assertIn("It would also delete these git-ignored paths: notes/, run.log", out)
+        self.assertTrue(done.is_dir())
+        _, out = run(worktrees.cmd_worktrees, self.repo, str(done), True, run=Runner(), which=no_gh,
+                     cwd=self.repo, include_ignored=True)
+        self.assertFalse(done.exists())
+        self.assertIn("Deleted with it, git-ignored: notes/, run.log", out)
+
+    def test_a_long_list_is_cut_short(self):
+        self.assertEqual(worktrees.some(("a", "b", "c", "d", "e")), "a, b, c and 2 more")
+
+    def test_read_status_tells_dirty_from_ignored(self):
+        self.assertEqual(worktrees.read_status("!! notes/\n!! x.log"), (False, ("notes/", "x.log")))
+        self.assertEqual(worktrees.read_status("?? new.txt\n!! notes/"), (True, ("notes/",)))
+        self.assertEqual(worktrees.read_status("M a.py"), (True, ()))  # git() strips the first space
+        self.assertEqual(worktrees.read_status(""), (False, ()))
+        self.assertEqual(worktrees.read_status(None), (None, ()))
+
+    def test_the_cli_takes_the_flag(self):
+        done = self.merged_with_ignored()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(["worktrees", str(self.repo), "--remove", str(done), "--yes",
+                                       "--include-ignored"]), 0)
+        self.assertFalse(done.exists())
+
+
 class CommandLine(WorktreeCase):
     def test_the_cli_lists_and_refuses(self):
         self.assertEqual(run(cli.main, ["worktrees", str(self.repo)])[0], 0)

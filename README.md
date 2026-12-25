@@ -685,7 +685,8 @@ majles bar [base]             added lines that lower the quality bar: suppressio
                               skipped tests, loosened CI, lowered thresholds; any git
                               repo; --staged, --worktree, --warn, --json
 majles worktrees [--remove P]  each worktree's size, state and pull request; removes one
-                              only with --yes, and only when it is clean and merged
+                              only with --yes, and only when it is clean and merged;
+                              git-ignored files go only with --include-ignored
 ```
 
 Commands that act on one project use the current directory, or take its path as a last

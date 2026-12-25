@@ -43,7 +43,7 @@ STUCK_LINE = re.compile(LINE.format("Stuck"), re.I)
 NO_BLIND = re.compile(LINE.format("Blind try"), re.I | re.M)
 PLAYED = re.compile(r"(\S.*?)[\s,;.]*\bgoal\**:\**\s*(\S.*)", re.I)
 YES_NO = re.compile(r"(yes|no)\b(?!\s*[|/])", re.I)
-NOWHERE = re.compile(r"nowhere(?:\s*[.,;(].*)?", re.I)
+NOWHERE = re.compile(r"nowhere(?:\s*[-.,;(].*)?", re.I)
 PLACE = re.compile(r"(\S.*):\s*\**(?:fixed|reported)\b(?!\s*[|/]).*", re.I)
 UNFILLED = re.compile(r"<[^<>]+>")  # a placeholder copied from the format
 NONE_WHY = re.compile(r"none\b[\s,;:.-]*(.*)", re.I)
@@ -181,8 +181,9 @@ def blind_try(text):
         why = none_why(NO_BLIND, text)
         if why is None:
             return Item(BLIND, MISSING, "no `## Blind try` section, from a fresh first-user agent's report")
-        if none_why(NO_SCREENS, text) is None:
-            return Item(BLIND, MISSING, "`Blind try: none` is only for a product with `Screens: none, <why>`")
+        if none_why(NO_SCREENS, text) is None and not re.match(r"no driver\b.*\w", why, re.I):
+            return Item(BLIND, MISSING, "`Blind try: none` is only for a product with `Screens: none, <why>`, or "
+                                        "`none, no driver: <what is missing>` when nothing here can open the app")
         if not why:
             return Item(BLIND, MISSING, "`Blind try: none` needs its reason: `Blind try: none, <why>`")
         return Item(BLIND, PRESENT, f"none: {why}")
@@ -201,7 +202,7 @@ def blind_try(text):
     places = [s for s in stuck if s and not NOWHERE.fullmatch(s)]
     if not any(stuck):
         lacks.append("no `Stuck:` line; write `Stuck: nowhere` if so")
-    elif finished and finished.group(1).lower() == "no" and not places:
+    elif re.search(r"\bno\b", (values(FINISHED_LINE) or [""])[0], re.I) and not places:
         lacks.append("it did not finish, so a `Stuck:` line must name where")
     lacks += [f"not said to be fixed or reported: {s[:60]}" for s in places
               if not PLACE.fullmatch(s) or UNFILLED.search(s)]

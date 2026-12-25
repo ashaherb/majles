@@ -12,13 +12,13 @@ commit must leave them as they were. Entries are never edited, so `git blame` on
 names that commit.
 
 A squash merge makes one commit of a branch, which erases that order for good. So on a branch
-the bars must already be on the default branch, where it can still be fixed; a result that has
-landed there is only warned about, since nobody can repair its history.
+the bars must already be on a branch it could merge into, where it can still be fixed. A
+result that has merged, or a repo with one branch, is info only: nobody can repair history.
 
 Invariants, each guarded by a test in test_evidence.py:
-- Bars committed with the result, after it, or changed by its commit are a finding (`Bars`).
-- On a branch, bars that are not yet on the default branch are a finding; a result already on
-  the default branch is at most a warning (`Landed`).
+- Bars committed with the result, after it, or changed by its commit are reported (`Bars`).
+- On a branch, bars not yet on any branch it could merge into are a finding, whatever the
+  default branch is called; a result that has merged is info, `--strict` or not (`Landed`).
 - Bars changed later, for a later run, or renamed later are fine (`Bars`).
 - A result with no `Bars:` line is a warning, a finding only under `--strict` (`Bars`).
 - What git cannot tell is skipped, never failed: no git, an uncommitted result, or a commit
@@ -45,6 +45,8 @@ BARS = re.compile(r"^\s*(?:[-*]\s+)?\**Bars\**:\**\s*(.*)$")
 QUOTED = re.compile(r"`([^`]+)`|\]\(([^)\s]+)\)")  # `a/path` or [text](a/path)
 PATHLIKE = re.compile(r"/|\.\w+$")
 UNCOMMITTED = "0" * 40
+SHARED = ("main", "master", "trunk", "develop", "dev")  # branches work merges into
+MAX_REFS = 30  # origin's newest branches looked at
 
 
 def git(project, *args):
@@ -112,16 +114,26 @@ def version(project, commit, names):
 
 
 def landing(project):
-    """(the commit where this branch left the default branch, the commits that have landed), or
-    (None, empty) when there is no default branch to compare with: none on origin, and no
-    local main or master besides the branch we are on."""
+    """(the commits where this branch left each branch it could merge into, the commits those
+    branches hold). Those are origin's branches but this one, and the local SHARED ones. Any
+    of them may be the target, so bars on any of them count. Both are empty when there is no
+    other branch, or this is a shared branch itself, where nothing is left to merge."""
     here = (git(project, "rev-parse", "--abbrev-ref", "HEAD") or "").strip()
-    origin = (git(project, "rev-parse", "--abbrev-ref", "origin/HEAD") or "").strip()
-    for ref in (origin, "origin/main", "origin/master", *(b for b in ("main", "master") if b != here)):
-        base = ref and git(project, "merge-base", "HEAD", ref)
-        if base:
-            return base.strip(), set((git(project, "rev-list", ref) or "").split())
-    return None, set()
+    if here in SHARED or here == default_name(project):
+        return [], set()
+    refs = (git(project, "for-each-ref", f"--count={MAX_REFS}", "--sort=-committerdate",
+                "--format=%(refname)", "refs/remotes/origin") or "").split()
+    refs = [r for r in refs if r not in ("refs/remotes/origin/HEAD", f"refs/remotes/origin/{here}")]
+    named = [f"refs/heads/{b}" for b in SHARED] + [f"refs/remotes/origin/{b}" for b in SHARED]
+    refs = [r for r in dict.fromkeys([*named, *refs]) if git(project, "rev-parse", "--verify", "--quiet", r)]
+    bases = [b.strip() for b in (git(project, "merge-base", "HEAD", r) for r in refs) if b]
+    held = (git(project, "rev-list", *bases) or "").split() if bases else []
+    return list(dict.fromkeys(bases)), set(held)
+
+
+def default_name(project):
+    ref = (git(project, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD") or "").strip()
+    return ref.removeprefix("origin/") or None
 
 
 def judge(project, commit, parents, path, branch=False):
@@ -129,7 +141,7 @@ def judge(project, commit, parents, path, branch=False):
     names = names_of(project, path)
     before = {version(project, p, names) for p in parents} - {None}
     if not before:
-        return f"its bars, {path}, " + ("are not on the default branch yet" if branch
+        return f"its bars, {path}, " + ("are not on a branch this one merges into" if branch
                                         else "were not committed in an earlier commit")
     if version(project, commit, names) not in before:
         return (f"this branch changed its bars, {path}, before the result" if branch
@@ -146,9 +158,9 @@ def lint_bars(project):
         return [], [], []
     rule = asked.split()[-1]
     held = {rule, *(git(project, "rev-list", "--ancestry-path", f"{rule}..HEAD") or "").split()}
-    base, landed = landing(project)
+    bases, landed = landing(project)
     shallow = (git(project, "rev-parse", "--is-shallow-repository") or "").strip() == "true"
-    findings, warnings, old = [], [], 0
+    findings, warnings, settled, old = [], [], [], 0
     for path in files:
         rel = path.relative_to(project).as_posix()
         for n, commit, bars in results(blamed(project, rel)):
@@ -164,18 +176,18 @@ def lint_bars(project):
             if not paths:
                 warnings.append(f"{rel}:{n}: this result has no `Bars: <path>` line naming the bars "
                                 f"it was judged by ({FORMAT})")
-            if commit in landed:
-                warnings += [f"{rel}:{n}: {why}, or a squash merge erased the order. It has merged, so it "
-                             "stays; merge the next run's bars in an earlier pull request"
-                             for why in filter(None, (judge(project, commit, shown.split(), p) for p in paths))]
-                continue
-            against = [base] if base else shown.split()
-            for why in filter(None, (judge(project, commit, against, p, bool(base)) for p in paths)):
-                fix = "Merge the bars in an earlier pull request" if base else "Commit the bars first"
-                findings.append(f"{rel}:{n}: {why}. {fix}, then run again ({FORMAT})")
+            provable = bases and commit not in landed
+            against = bases if provable else shown.split()
+            for why in filter(None, (judge(project, commit, against, p, provable) for p in paths)):
+                if provable:
+                    findings.append(f"{rel}:{n}: {why}. Merge the bars in an earlier pull request, then "
+                                    f"run again ({FORMAT})")
+                else:
+                    settled.append(f"{rel}:{n}: {why}, or a squash merge erased the order. Its history "
+                                   "stays as it is; merge the next run's bars in an earlier pull request")
     info = [f"{old} eval result{'s' if old != 1 else ''} recorded before {FORMAT} asked for a `Bars:` "
             "line; not held to it"] if old else []
-    return findings, warnings, info
+    return findings, warnings, info + settled
 
 
 # ---------------------------------------------------------------- markup is not a screen

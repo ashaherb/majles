@@ -68,9 +68,8 @@ Failures worth reading: the cases that failed, and what they show, in a line or 
 `Bars:` line above the first entry covers every entry without its own. Merge
 the bars in an earlier pull request than the result: a squash merge turns a
 branch into one commit, which erases what came first. `majles lint` fails on a
-branch whose bars are not on the default branch yet, or that changed them, and
-warns when the line is missing. With no such branch to compare with, the bars
-must be in an earlier commit.
+branch whose bars are not yet on a branch it merges into, or that changed them,
+and warns when the line is missing. Once a result has merged, lint only notes it.
 
 A run on the fake provider never makes an evidence entry: it proves the
 plumbing, not quality.

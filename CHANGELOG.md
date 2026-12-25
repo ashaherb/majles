@@ -5,13 +5,18 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it. Sync ope
 the bold first sentence of each entry since your project's version, and lists every
 `Your step:` line under "Steps only you can do".
 
-## 0.4.1: safer worktree removal, unreleased
+## 0.4.1: safer worktree removal, and the git guard reads other plugins' shell tools, unreleased
 
 - **`majles worktrees` no longer deletes git-ignored files unseen.** `git status` leaves
   them out, and `git worktree remove` deleted them with the worktree, so notes or a local
   `.env` in a "clean" worktree could go without a word. The listing now names them, and
   `--remove` refuses a worktree that holds any unless you add `--include-ignored`, which
   says what goes with it.
+- **The git guard now also checks shell run through other plugins' tools.** Before, it
+  read only Claude's Bash tool, so a plugin tool that runs shell could `git reset --hard`
+  or force-push past it. It now reads the shell text in any MCP tool's input (shell `code`,
+  `command`, or a list of `commands`) and blocks the same git commands. Code in other
+  languages, and git buttons in other apps, stay out of its reach; the README says so.
 
 ## 0.4.0: Majles in any repo, as a Claude Code plugin, and screens that look less generated, 9 December 2026
 

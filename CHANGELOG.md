@@ -21,7 +21,7 @@ the bold first sentence of each entry since your project's version, and lists ev
   not a try.
 - **`majles lint` checks what counts as proof.** With the ai module on, an eval result names
   the pass marks it was judged by on a `Bars:` line, and lint fails on a branch whose bars
-  were not merged before it. It warns on UI tests that only render markup when the project
+  were not merged before it; a result that has merged is only noted. It warns on UI tests that only render markup when the project
   has no browser test.
 - **Agents say what a machine checked and what someone looked at.** Reports keep the two
   apart, the critic sees the screens before the developer does, and a complaint the

@@ -163,7 +163,55 @@ class Scores(unittest.TestCase):
     def test_the_report_is_short_markdown(self):
         text = scores.report(scores.score(self.events))
         self.assertIn("| pass |", text)
-        self.assertLess(len(text.splitlines()), 25)
+        self.assertLess(len(text.splitlines()), 30)
+
+
+class V0(unittest.TestCase):
+    """The fixture predates the v0 checks; these tests add what a run records now."""
+
+    def setUp(self):
+        self.events = copy.deepcopy(driver.read(FIXTURE))
+        self.v0 = {"try_it": "run `npm start`, open http://localhost:3000", "branch": "v0", "folder": "/x",
+                   "committed": True, "by_branch": True, "command": "npm start", "command_from": "Try it",
+                   "addresses": ["http://localhost:3000/"],
+                   "note": {"ref": "worktree", "path": "tests/must-not-break.md", "text": "1 failed, then 1 passed"},
+                   "start": {"started": True, "why": "answered 200", "address": "http://localhost:3000/"}}
+
+    def result(self, check):
+        return by_id(scores.score(self.events))["phase0." + check]
+
+    def add(self, **changes):
+        scores.snapshot(self.events, "phase0")["v0"] = {**self.v0, **changes}
+
+    def test_an_older_recording_is_not_measured_and_never_fails(self):
+        for check in ("v0_branch", "v0_try_it", "v0_starts", "must_not_break"):
+            self.assertEqual(self.result(check)["status"], "n/a")
+            self.assertIn("not measured", self.result(check)["detail"])
+
+    def test_a_finished_v0_passes_all_four(self):
+        self.add()
+        for check in ("v0_branch", "v0_try_it", "v0_starts", "must_not_break"):
+            self.assertEqual(self.result(check)["status"], "pass", check)
+
+    def test_each_failure(self):
+        for check, changes in (("v0_branch", {"by_branch": False, "branch": "main"}),
+                               ("v0_branch", {"committed": False}),
+                               ("v0_try_it", {"try_it": "it works now", "addresses": []}),
+                               ("v0_starts", {"start": {"started": False, "why": "ended", "address": None}}),
+                               ("must_not_break", {"note": None})):
+            self.add(**changes)
+            self.assertEqual(self.result(check)["status"], "fail", (check, changes))
+
+    def test_a_project_with_no_v0_fails(self):
+        scores.snapshot(self.events, "phase0")["v0"] = {
+            "try_it": None, "note": None, "start": {"started": False, "why": "no v0", "address": None}}
+        for check in ("v0_branch", "v0_try_it", "v0_starts", "must_not_break"):
+            self.assertEqual(self.result(check)["status"], "fail", check)
+
+    def test_a_start_the_benchmark_could_not_judge_is_not_measured(self):
+        self.add(start={"started": None, "why": "the port was taken", "address": None})
+        self.assertEqual(self.result("v0_starts")["status"], "n/a")
+        self.assertIn("the port was taken", self.result("v0_starts")["detail"])
 
 
 class UsageLimit(unittest.TestCase):

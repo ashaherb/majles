@@ -97,6 +97,14 @@ class Stops(unittest.TestCase):
         status, _ = self.drive([({"result": "a week?"}, PROBE)] * 2, persona)
         self.assertEqual(status, "turn limit")
 
+    def test_phase_0_goes_on_until_v0_and_the_must_not_break_note_exist(self):
+        accepted = {"adrs": {"0001-x.md": "accepted"}}
+        self.assertTrue(driver.finished("phase0", accepted))  # a recording older than the v0 checks
+        self.assertFalse(driver.finished("phase0", {**accepted, "v0": False, "must_not_break": False}))
+        self.assertFalse(driver.finished("phase0", {**accepted, "v0": True, "must_not_break": False}))
+        self.assertTrue(driver.finished("phase0", {**accepted, "v0": True, "must_not_break": True}))
+        self.assertFalse(driver.finished("phase0", {"adrs": {"0001-x.md": "proposed"}, "v0": True}))
+
     def test_local_and_network_remotes(self):
         for url in ("/tmp/x/remote.git", "file:///tmp/x.git", "../remote.git", "C:\\x\\remote.git"):
             self.assertTrue(driver.is_local_remote(url), url)

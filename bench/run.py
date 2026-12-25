@@ -23,6 +23,7 @@ import driver
 import live
 import personas
 import scores
+import v0
 
 HERE = pathlib.Path(__file__).resolve().parent
 CHECKOUT = HERE.parent
@@ -59,7 +60,7 @@ def cmd_run(args):
     project = live.new_project(root, persona["slug"], env)
     print(f"Project {project} from {commit[:12]}; stopping after {args.stop_after}", file=sys.stderr)
     transport = live.ClaudeTransport(project, env, claude, args.turn_timeout)
-    observer = live.ProjectObserver(project, env)
+    observer = live.ProjectObserver(project, env, root / "v0-home", args.v0_timeout)
     recorder = driver.Recorder(out / "recording.jsonl")
     status = driver.drive(persona, transport, observer, recorder, args.stop_after,
                           header={"checkout": commit, "started": stamp})
@@ -90,6 +91,8 @@ def main(argv=None):
     run.add_argument("--claude", default="claude", help="the Claude Code command (default: claude)")
     run.add_argument("--turn-timeout", type=int, default=5400,
                      help="seconds to wait for one turn before stopping the run (default: 5400)")
+    run.add_argument("--v0-timeout", type=int, default=v0.LIMIT,
+                     help=f"seconds to wait for v0's one command to answer (default: {v0.LIMIT})")
     run.set_defaults(func=cmd_run)
     rep = sub.add_parser("replay", help="dry mode: re-drive a recording without Claude, and score it")
     rep.add_argument("recording", help="a recording.jsonl from a run")

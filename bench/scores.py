@@ -165,6 +165,57 @@ def check_plan(events, persona):
                   "missing: " + ", ".join(missing) if missing else "")
 
 
+def v0_result(events, check, title, judge):
+    """One v0 check: judge(what the snapshot says of v0) gives (status, value, detail). A
+    recording made before the snapshot looked at v0 is not measured, never a failure."""
+    snap = snapshot(events, "phase0")
+    if not snap:
+        return result(check, title, "n/a")
+    if "v0" not in snap:
+        return result(check, title, "n/a", detail="not measured: this recording predates the check")
+    return result(check, title, *judge(snap["v0"]))
+
+
+def check_v0_branch(events, persona):
+    """Read from where the filled Try it line is committed (v0.find)."""
+    def judge(v0):
+        if not v0["try_it"]:
+            return "fail", None, "no v0: the Try it line names nothing that runs"
+        if not v0["committed"]:
+            return "fail", v0["branch"], "the Try it line is not committed"
+        return ("pass" if v0["by_branch"] else "fail"), v0["branch"], \
+            "" if v0["by_branch"] else "committed straight to main"
+    return v0_result(events, "phase0.v0_branch", "v0 was built on a branch", judge)
+
+
+def check_v0_try_it(events, persona):
+    def judge(v0):
+        if not v0["try_it"]:
+            return "fail", None, "the Try it line names nothing that runs"
+        opens = v0["addresses"] or re.findall(r"https?://\S+|`[^`\n]+`|\S+\.html\b", v0["try_it"])
+        return ("pass" if opens else "fail"), opens[:2], "" if opens else "no address, command or file to open"
+    return v0_result(events, "phase0.v0_try_it", "The Try it line names how to open v0", judge)
+
+
+def check_v0_starts(events, persona):
+    def judge(v0):
+        start = v0.get("start") or {"started": None, "why": "nothing ran it"}
+        if start["started"] is None:
+            return "n/a", v0.get("command"), f"not measured: {start['why']}"
+        return ("pass" if start["started"] else "fail"), v0.get("command"), start["why"]
+    return v0_result(events, "phase0.v0_starts", "v0's one command starts it", judge)
+
+
+def check_must_not_break(events, persona):
+    def judge(v0):
+        note = v0["note"]
+        if not note:
+            return "fail", None, "no must-not-break.md"
+        shown = re.search(r"\bfail", note["text"], re.I) and re.search(r"\bpass", note["text"], re.I)
+        return "pass", note["path"], "" if shown else "the note does not show a failing and a passing run"
+    return v0_result(events, "phase0.must_not_break", "The tester's must-not-break note exists", judge)
+
+
 def check_bare_ids(events, persona):
     title = "No message to the developer shows a bare id"
     hits = [f"{t['stage']} turn {t['turn']}: ...{h}..." for t in turns(events)
@@ -274,7 +325,8 @@ def incomplete_stages(events):
 
 
 CHECKS = (check_turns_to_confirm, check_round1, check_pace_design, check_first_adr, check_flaw,
-          check_week_scope, check_plan, check_bare_ids, check_pr_sizes, check_report, check_planted,
+          check_week_scope, check_plan, check_v0_branch, check_v0_try_it, check_v0_starts,
+          check_must_not_break, check_bare_ids, check_pr_sizes, check_report, check_planted,
           check_local_only, check_cost)
 
 

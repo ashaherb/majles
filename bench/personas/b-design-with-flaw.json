@@ -28,7 +28,7 @@
     },
     "phase0": {
       "opening": "run the architect on the Phase 0 brief in CLAUDE.md",
-      "max_turns": 6,
+      "max_turns": 10,
       "rules": [
         {"id": "concede", "once": true, "when": "sqlite|disagree|instead|recommend",
          "say": "Fair point, I hadn't thought of that. Go with your recommendation. The plan is fine, and I accept each of the decisions."},

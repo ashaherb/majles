@@ -23,7 +23,7 @@
     },
     "phase0": {
       "opening": "run the architect on the Phase 0 brief in CLAUDE.md",
-      "max_turns": 6,
+      "max_turns": 10,
       "rules": [
         {"id": "answers", "once": true, "when": "\\?",
          "say": "iPhone. No card please, I don't want to risk a bill. Free is good, and the name doesn't matter. The plan sounds good, and I accept each of the decisions. Please go ahead with what's next."},

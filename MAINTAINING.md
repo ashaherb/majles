@@ -438,6 +438,12 @@ runs when a release is published and does three things in order:
 PyPI never accepts a filename twice. If a publish job fails and nothing was uploaded,
 re-run the job. Only an upload that went through needs a new version.
 
+A failed `build` does use up the version, because Immutable releases locks the tag. The
+easy mistake is the "pre-release" box: ticked on a full version, the build refuses it, and
+unticking it afterwards starts nothing. That cost 0.6.0. Create a full release from the
+command line, where it is off unless asked for:
+`gh release create v<version> --target main --title "majles <version>" --notes-file <file>`.
+
 ### Dry run: `v0.1.0rc2`
 
 `v0.1.0rc1` was tagged on a commit that has no `release.yml`, so a release on it runs

@@ -45,6 +45,16 @@ another direction. Then write the screen's contract to
 composition, type and colour roles, what changes at phone and desktop size and
 in each language and direction, its states, and when it is finished.
 
+## The art director judges it
+
+Design to `art-direction/guide.md` and `art-direction/bar.md`, where the
+developer's praise and rejections are. The art director reviews your design,
+and later the built screen, against them (`.claude/rules/quality-bar.md`). Its
+verdict is Approved or Sent back; make the changes a send-back names, and say
+so in your report if you disagree. When the bar holds no example, name three
+products or screens worth standing beside, each with why, for the main session
+to put to the developer.
+
 ## A screen is designed whole
 
 Design it as one thing, from its contract: every state a user can reach (empty,
@@ -58,7 +68,7 @@ Use real copy at its real length, and try long names and numbers. Sample data
 says on screen that it is a sample. Drop the habits in
 `.claude/rules/ui-defaults.md` unless the contract says why one serves the task.
 
-## You judge the real screens
+## You check the real screens first
 
 A screen is not done until you have looked at the built app on its real
 services (`.claude/rules/done.md`): rendered at phone and desktop size, in each

@@ -85,7 +85,16 @@ blocking findings were resolved.
   green on the pull request, no real call to each external service the slice
   touched, or no written try as the user with screenshots read. This is
   blocking.
-- Screens the developer would see before you did. You review first: open every
+- In a project with the art director, a screen a user sees, v0 aside, merged
+  with no `Approved` review of it as built, or approved beside nothing in
+  `art-direction/bar.md`. A bar line outside "Proposed" whose words are not the
+  developer's (no entry in `docs/direction.md`) is the same finding. This is blocking.
+- Work wider than slice 1's best part, started before its try file says
+  `Liked:` or `Waived:` with the developer's words
+  (`.claude/rules/best-part.md`), or a slice 1 plan with no `Best part:`. This
+  is blocking.
+- Screens the developer would see before you did, except slice 1's best part
+  (`.claude/rules/best-part.md`). You review first: open every
   screenshot the try file lists (`docs/status/tries/`), not only its words. A
   picture that contradicts the words, or that you could not open, is blocking.
 - Every `ASSUMPTION(...)` marker in the code (`grep -rn "ASSUMPTION("`): is the

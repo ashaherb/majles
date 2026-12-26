@@ -1,7 +1,7 @@
 # Maintaining Majles
 
 The starting point for every new product. It provides an
-agent team (architect, product, designer, builder, tester, critic, security,
+agent team (architect, product, designer, art director, builder, tester, critic, security,
 ops, researcher), a research protocol that runs only what blocks, working rules, and an architecture decision
 log with a published page generated from the repo. There is no stack and no
 product code; those are the first decisions of each project.
@@ -331,8 +331,9 @@ pyproject.toml, setup.py  the package; setup.py copies the manifest's files into
                           the wheel under majles/template/
 CHANGELOG.md              what changes in a project at each release
 .claude/agents/           architect, product, designer, builder, tester, critic,
-                          security, ops, researcher, first-user
-.claude/rules/            decisions, done, asking, assumptions, tokens,
+                          security, ops, researcher, first-user,
+                          art-director
+.claude/rules/            decisions, done, asking, assumptions, best-part, tokens,
                           code-organization, ownership, research, agents,
                           working-style, talking, writing, git, majles
                           (shared);

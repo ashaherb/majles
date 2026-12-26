@@ -44,11 +44,9 @@ Parallel agents each work in their own git worktree, on their own branch (the
 `Agent` tool's `isolation: "worktree"`). The main session merges their branches
 into the unit's branch locally; that costs no CI.
 
-**Why:** in an earlier project every commit was pushed to `main`, and every push
-ran the full CI: 129 runs in one day, five of them within six minutes, used
-about 2,400 Actions minutes, more than the free plan's month, on the second day.
-GitHub Free does not enforce branch protection on a private repo, so the guard
-has to be local.
+**Why:** in an earlier project every push to `main` ran the full CI, and 129
+runs in one day used more than the free plan's month of minutes. GitHub Free
+does not protect branches on a private repo, so the guard has to be local.
 
 ## Without pull requests
 

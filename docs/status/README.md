@@ -21,6 +21,7 @@ docs/status/
     captions.md  optional, one `- <file>: <caption>` line per screenshot
   tries/       the try as the user before each "ready to try" (below); committed
     slice-N.md   one per slice, and its screenshots in slice-N/
+    best-part.md slice 1's best part (.claude/rules/best-part.md), the same way
 ```
 
 The page also shows "What we assumed for you": the entries in
@@ -47,6 +48,7 @@ and exits 1 while a part is missing; `majles done-check slice-N` counts it too.
 ```markdown
 By: the main session
 Languages: en, ar
+Art review: art-direction/reviews/2026-05-02-home-built.md
 
 ## Screens
 - slice-1/home-phone-en.png
@@ -75,6 +77,12 @@ Languages: en, ar
   `-<code>`, and one with `desktop` (`home-phone-ar.png`). Every listed image
   must exist and be non-empty. A product with no screen writes
   `Screens: none, <why>` instead of the section.
+- **Art review:** with the art director in the project, the reviews of the
+  screens listed, as paths from the project's root, separated by commas. Each
+  says `Verdict: Approved` and `Stage: built`, beside an example the developer
+  gave. When the developer took a screen
+  the art director sent back, a second line, `Art review: none, d-N`, cites
+  their words.
 - **Blind try:** from the `first-user` agent's report, whose brief held only
   the address, who it is and one goal. One `Stuck:` line per place, each ending
   `fixed` or `reported`, or `Stuck: nowhere`. `no` does not fail the check, but
@@ -83,6 +91,9 @@ Languages: en, ar
   `Blind try: none, no driver: <what is missing>` when nothing on the machine
   can open the app and take a tap, such as a phone game with no simulator.
 - **Complaints:** each line names a complaint and says `holds` or `fails`.
+- **Best part:** `best-part.md` has the same shape. Once the developer has
+  tried it, it gains `Liked: d-N`, or `Waived: d-N` when they chose to go wider
+  first; `majles done-check slice-1` looks for it.
 - The other sections need one line that says something; an HTML comment does
   not count.
 

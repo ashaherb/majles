@@ -414,13 +414,14 @@ board on any time.
 
 ### The team and the rules
 
-**The team.** Eleven agents in `.claude/agents/`, each with one job:
+**The team.** Twelve agents in `.claude/agents/`, each with one job:
 
 | Agent | Job | Model |
 |---|---|---|
 | architect | The deployment model, stack, data model, structure; writes the ADRs | Opus |
 | product | What each flow does, what is in scope, acceptance criteria | Opus |
 | designer | The design system and every interface (ui module) | Opus |
+| art-director | Approves or sends back every screen, against what you praised and rejected (ui module) | Opus |
 | builder | Writes the code and its unit tests, from specs and ADRs | Opus |
 | tester | Acceptance and end-to-end tests, the must-not-break test, your try-it checklist, the live check | Sonnet |
 | first-user | The blind try: plays your user, seeing only the screen, before you hear a build is ready | Sonnet |
@@ -448,7 +449,7 @@ can later: `majles enable <module>`, `majles disable <module>`.
 
 | Module | For |
 | --- | --- |
-| `ui` | A visual interface: the designer, `design/` with a contract per screen, and the UI defaults rule. On by default. |
+| `ui` | A visual interface: the designer and the art director, `design/` with a contract per screen, `art-direction/` with your bar, and the UI defaults rule. On by default. |
 | `beads` | [The board](#the-board): a shared work queue and its local view. On by default. |
 | `i18n` | More than one language, or any right-to-left one. |
 | `content` | Products where the content is the product: an editor agent. |
@@ -573,7 +574,7 @@ once you have, `--checked-by-hand gate` (or `all`) says so.
 
 `majles try-check slice-1` reads the session's own try, `docs/status/tries/slice-1.md`,
 before the developer hears a build is ready: who used it, the languages, a phone and a
-desktop screenshot in each that exist, the blind try, the developer's complaints held or
+desktop screenshot in each that exist, the art director's approval, the blind try, the developer's complaints held or
 failed, how it felt and what a user would trip over. The blind try is a fresh `first-user`
 agent that gets only the address, who it is and one goal, and says where it got stuck. It
 exits 1 when a part is missing, and done-check counts it as one item. The format is in `docs/status/README.md`.

@@ -86,11 +86,9 @@ the tests it ran. Markup rendered without a layout cannot show a broken screen.
 
 ## Before any agent reports
 
-It stops every server, watcher and background command it started, and says so.
+It stops every server, watcher and background command it started, and says so:
+a leftover one stops the next test run from starting.
 
-**Why:** in an earlier project every test and eval passed on a fake model
-while the real one refused nearly every request; 1,885 tests passed while the
-screens were visibly broken; its developer found the defects one screen at a
-time, as the first person to use the product; and a dev server an agent left
-running stopped the next test run from starting. In a real run, slice 1
-was parked at the deploy with no runbook, so nothing reached the developer's phone.
+**Why:** in an earlier project every test passed on a fake model while the real
+one refused nearly every request, 1,885 tests passed while the screens were
+visibly broken, and its developer was the first person to use the product.

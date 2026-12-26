@@ -38,8 +38,10 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
                                            the evidence done.md asks for, each present or
                                            missing; exits 1 if any is missing or unchecked
                                            (majles/donecheck.py)
-    majles try-check <slice-N> [project]    the session's own try, docs/status/tries/slice-N.md: who,
-                                           languages, screens at both sizes, complaints; exits 1
+    majles try-check <slice-N|best-part> [project]
+                                           the session's own try, docs/status/tries/slice-N.md: who,
+                                           languages, screens at both sizes, the art director's
+                                           approval, the blind try, complaints; exits 1
                                            if a part is missing (majles/trycheck.py)
     majles bar [base] [--staged|--worktree] [--warn] [--json]
                                            added lines that lower the quality bar (suppressions,
@@ -790,13 +792,24 @@ def cmd_migrate(project):
     return 0
 
 
-def cmd_detach(project, path):
+def ships(bp, lock, path):
+    """Whether the installed Majles ships `path` as a shared file in one of the project's modules."""
+    source = as_source(bp)
+    return any(kind == "shared" and dest == path and module in lock["modules"]
+               for module, kind, _, dest in source.manifest(source.current()))
+
+
+def cmd_detach(project, path, bp=None):
+    """The project takes over a shared file. With `bp`, that includes one Majles ships that the
+    project already had under the same name, which sync reports and never recorded."""
     lock = load_lock(project)
     path = path.strip("/")
     owner = next((d for d in (lock["files"], lock.get(tools.GENERATED, {})) if path in d), None)
-    if owner is None:
+    if owner is not None:
+        del owner[path]
+    elif path not in lock.get("detached", []) and not (bp and ships(bp, lock, path)
+                                                       and (project / path).is_file()):
         raise MajlesError(f"{path} is not a shared or generated file in this project")
-    del owner[path]
     lock["detached"] = sorted(set(lock.get("detached", [])) | {path})
     save_lock(project, lock)
     print(f"{path} now belongs to this project. Sync will skip it.")
@@ -1118,7 +1131,7 @@ def build_parser():
                         + ", ".join(donecheck.KEYS.values()) + ", or all (repeat for more)")
     p = command("try-check", "check the try file a build needs before the developer hears it is ready; exit 1 "
                 "if a part is missing", project=False)
-    p.add_argument("target", help="the slice, such as slice-1")
+    p.add_argument("target", help="the slice, such as slice-1, or best-part")
     p.add_argument("project", nargs="?", help=PROJECT_HELP)
     p = command("bar", "list added lines that lower the quality bar in a diff; exit 1 if any", project=False)
     p.add_argument("base", nargs="?",
@@ -1206,7 +1219,7 @@ def main(argv=None):
     if a.cmd == "check" and a.prompt:  # every prompt: cheap and offline, so no template is read
         return autoupdate.cmd_prompt(resolve_project(a.project))
     try:
-        BP = default_source() if a.cmd not in ("detach", "lint", "placeholders", "research-find", "migrate",
+        BP = default_source() if a.cmd not in ("lint", "placeholders", "research-find", "migrate",
                                                  "assumptions", "doctor", "usage", "resume", "done-check", "bar",
                                                  "try-check", "second-opinion", "work", "worktrees") else None
         if a.cmd == "new":
@@ -1235,7 +1248,7 @@ def main(argv=None):
                 return cmd_board_off(resolve_project(a.project))
             return cmd_board(BP, resolve_project(a.project))
         if a.cmd == "detach":
-            return cmd_detach(resolve_project(a.project), a.path)
+            return cmd_detach(resolve_project(a.project), a.path, BP)
         if a.cmd == "lint":
             return lint.cmd_lint(resolve_project(a.project), a.strict)
         if a.cmd == "assumptions":

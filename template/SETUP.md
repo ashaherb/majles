@@ -364,8 +364,8 @@ them, and a value with its own would come out doubled.
 ```bash
 majles enable i18n      # more than one language, or any right-to-left one
 majles enable content   # the content is the product; adds the editor and content/README.md
-majles disable ui       # no visual interface: removes the designer, design/
-                       # and .claude/rules/ui-defaults.md
+majles disable ui       # no visual interface: removes the designer, the art
+                       # director, design/, art-direction/ and their rules
 majles enable ai        # calls a model at runtime: adds the ai agent, its rule,
                        # and evals/README.md
 majles enable legal     # minors, payments, health or financial data, or a
@@ -375,8 +375,8 @@ majles disable beads    # only when the developer says no to the queue and its
 ```
 
 After `enable i18n` or `enable ai`, add `i18n.md` or `ai.md` to the rules list
-in `CLAUDE.md`; after `disable beads` or `disable ui`, remove `beads.md` or
-`ui-defaults.md` from it. If the content role has a better name in this domain
+in `CLAUDE.md`; after `disable beads`, remove `beads.md` from it; after `disable ui`,
+remove `ui-defaults.md` and `quality-bar.md`. If the content role has a better name in this domain
 (a marketplace of templates might call it "curator"), leave `editor.md` alone.
 Instead, `majles detach .claude/agents/editor.md`, then rename the file and its
 `name:` field.

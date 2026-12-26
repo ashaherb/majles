@@ -52,7 +52,6 @@ one? (default: keep both)".
   `Enforced in:` in one pull request, and set the entry to `lifted`, with
   `Decided: d-N`. The entry stays, so the history does too.
 
-**Why:** in an earlier project, limits agents made up along the way were
-written straight into rules, ADRs and tests, where they read as the developer's
-decisions. Nobody could tell which were assumed, so they held the product back
-for days, and lifting one meant hunting for every place that enforced it.
+**Why:** in an earlier project, limits agents made up read as the developer's
+decisions. They held the product back for days, and lifting one meant hunting
+for every place that enforced it.

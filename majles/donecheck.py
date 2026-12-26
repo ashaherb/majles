@@ -33,10 +33,11 @@ GATE = "the gate passed on the pull request's last commit"
 PLANTED = "the must-not-break test was shown failing on a planted bug"
 TRY = "the try-it checklist exists, and the developer tried it or parked it"
 TRY_FILE = "the try file holds screens at both sizes in every language"
+BEST = "the developer liked the best part, or chose to go wider"
 LIVE = "the live check passed after the first deploy"
 V0 = "the v0 check is in the suite"
-KEYS = {GATE: "gate", PLANTED: "planted-bug", TRY: "try-it", TRY_FILE: "try-file", LIVE: "live-check",
-        V0: "v0-check"}
+KEYS = {GATE: "gate", PLANTED: "planted-bug", TRY: "try-it", TRY_FILE: "try-file", BEST: "best-part",
+        LIVE: "live-check", V0: "v0-check"}
 # How a person checks an item this command can't check here.
 HOW = {GATE: "open the pull request's checks on GitHub, or find the merge's `Gate:` line (git.md)"}
 
@@ -46,6 +47,8 @@ GITHUB = re.compile(r"github\.com[\w.-]*[:/]")  # also an SSH host alias such as
 PASSED = {"SUCCESS", "NEUTRAL", "SKIPPED"}
 V0_NAME = re.compile(r"(?<![a-z0-9])v0(?![0-9])")
 TRIED = re.compile(r"^\s*[-*]?\s*(Tried|Parked):\s*\S", re.I | re.M)
+BEST_PART = re.compile(r"^\s*[-*]?\s*\**Best part\**:\**[ \t]*\S", re.I | re.M)
+LIKED = re.compile(r"^\s*[-*]?\s*\**(Liked|Waived)\**:\**[ \t]*(.*)$", re.I | re.M)
 ADDRESS = re.compile(r"https?://\S+|\b\d{1,3}(?:\.\d{1,3}){3}\b")
 
 
@@ -206,6 +209,32 @@ def try_file(project, slice_no):
     return Item(TRY_FILE, status, detail)
 
 
+def best_part(project):
+    """Slice 1's best part (.claude/rules/best-part.md), or None when its plan names none: a
+    project whose plan was drafted before the rule has nothing to show."""
+    from . import trycheck
+
+    plans = [p for p in (project / "CLAUDE.md", project / "docs" / "phases.md") if p.is_file()]
+    entries = [section(p.read_text(encoding="utf-8", errors="replace"), 1) or "" for p in plans]
+    if not any(BEST_PART.search(entry) for entry in entries):
+        return None
+    page = trycheck.try_file(project, trycheck.BEST_PART)
+    shown = rel(page, project)
+    if not page.is_file():
+        return Item(BEST, MISSING, f"no {shown}, its try file")
+    m = LIKED.search(page.read_text(encoding="utf-8", errors="replace"))
+    if not m:
+        return Item(BEST, MISSING, f"{shown} has no `Liked: d-N` or `Waived: d-N` line")
+    entry = trycheck.said(project, m.group(2))
+    if not entry:
+        return Item(BEST, MISSING, f"{shown}'s `{m.group(1)}:` line does not open with an entry in docs/direction.md, as `d-N`")
+    if m.group(1).lower() == "liked":
+        status, detail = trycheck.summary(project, trycheck.BEST_PART)
+        if status != PRESENT:
+            return Item(BEST, MISSING, detail)
+    return Item(BEST, PRESENT, f"{m.group(1).lower()}, {entry}")
+
+
 def rel(path, project):
     try:
         return str(path.relative_to(project))
@@ -218,7 +247,8 @@ def rel(path, project):
 
 def evidence(project, slice_no=None, pr=None, tests=None, run=default_run, which=shutil.which):
     """Each item done.md asks for. A pull request alone needs the gate and the v0 check; a
-    slice needs the planted bug, the try-it and the try file too, and slice 1 the live check."""
+    slice needs the planted bug, the try-it and the try file too, and slice 1 the live check and,
+    when its plan names one, the best part."""
     checks = [(V0, v0_check)]
     if slice_no is not None:
         checks = [(PLANTED, planted_bug), (TRY, lambda f, p: tried(f, p, slice_no))]
@@ -229,6 +259,9 @@ def evidence(project, slice_no=None, pr=None, tests=None, run=default_run, which
     items += [check(folder, project) if folder else Item(what, MISSING, why) for what, check in checks]
     if slice_no is not None:  # after the try-it; the try file lives in docs/status, not the tester's folder
         items.insert(3, try_file(project, slice_no))
+    best = best_part(project) if slice_no == 1 else None
+    if best:
+        items.insert(4, best)
     return items
 
 

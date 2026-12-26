@@ -145,8 +145,8 @@ approves it (`.claude/rules/agents.md`).
     only if there is a screen; the must-not-break test with its planted bug,
     always; the critic once at the gate, with fix checks only for blocking
     findings; and the developer's try. Write slice 1's `Left for later:` line
-    naming what moves to slice 2: the other flows and specs, the polish, the
-    states and screens that are not on the core path.
+    naming what moves to slice 2: the other flows and specs, and the polish,
+    states and screens outside the best part and the core path.
   - **A month:** the full Phase 0 brief, and slice 1 runs in full.
 - Name the **riskiest unknown**: the one thing most likely to make the product
   fail or the plan wrong. Slice 1 retires it early, with the two or three
@@ -156,6 +156,11 @@ approves it (`.claude/rules/agents.md`).
   booked slot is never given to two people"), as `Must not break:` in slice
   1's entry. The tester proves its test catches a planted bug before slice 1's
   build counts.
+- Name slice 1's **best part**: the one screen, minute or answer a user would
+  show a friend, as `Best part:` in its entry, in the user's words. It is built
+  first, at its final quality, and nothing wider starts until the developer
+  likes it (`.claude/rules/best-part.md`), so plan the slice's order around it. If the riskiest unknown
+  could sink it, answer that first, with something you throw away.
 - Write the plan's `v0:` line: the one screen of the core flow v0 shows,
   where the must-not-break behaviour happens, the one command that starts
   it, and where it runs. v0 is Phase 0's last step, built once your ADRs are

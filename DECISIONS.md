@@ -1115,3 +1115,43 @@ on a branch it could merge into, unchanged. A result that has merged is only not
 a squash merge erases the order inside a branch and nobody can repair it later.
 
 **Consequence:** new bars and their first result take two pull requests.
+
+## 57. The art director judges by the developer's reactions, with two verdicts
+
+Problem. A real project added its own art director. It wrote its own guide and judged by it:
+7 of 52 reviews were sent back, 35 passed "with changes", and ten days in the developer still
+found the product poor beside what others made.
+
+Choice. An `art-director` agent in the ui module. The bar is a file the judge can't write:
+the developer's praise and rejections, quoted, and where a review misjudged them. The verdict
+is `Approved` or `Sent back`, since "with changes" let shortfalls through; a fault the
+developer may not mind is a `Doubt:` on an approval, for them to answer. Until they name an
+example, three the designer proposes let work merge, never be called ready to try. Folding
+this into the designer was rejected, because it would judge its own work, and into the
+critic, which reviews at gates and has a wider job.
+
+Tried blind on screens a developer had already judged. The first two versions were too harsh:
+0 of 1 liked screens approved, then 0 of 2, with every rejected one sent back. Both liked
+screens were called close and no rejected one was, so the line moved: a close call is now an
+approval with a doubt. The third version matched 8 of 9: 4 of 5 liked, 4 of 4 rejected. Five
+of the nine had been used to tune it; on the four new ones it matched 3. The miss was a screen
+the developer had accepted from a target picture, sent back for its panels. One rejection
+matched for a different fault than the developer's. A small trial, so `## Misjudged` keeps
+correcting it in each project.
+
+**Consequence:** each change a user sees costs one more agent run, and some screens wait for
+a second pass. `try-check` reads the verdict, the stage and the example; it can't tell
+whether the review was honest. A project with its own version is not checked, since its
+format is unknown.
+
+## 58. Slice 1 finishes one part the developer likes before anything wider
+
+Problem. Two real projects built engines, modes and a second product before one screen was
+good, and in both the developer called the result poor after weeks.
+
+Choice. The plan names slice 1's `Best part:`, built first at its final quality. Going wider
+waits for `Liked: d-N`, or `Waived: d-N` when the developer prefers breadth: the order is a
+default, and theirs to change. Work no user sees goes on beside it.
+
+**Consequence:** a team may wait on the developer's answer. `done-check slice-1` enforces it
+only where the plan has the line, so projects planned before it are not stopped.

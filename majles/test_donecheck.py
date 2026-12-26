@@ -96,6 +96,30 @@ class DoneCheck(unittest.TestCase):
         self.assertEqual(code, 1, out)  # a missing file can't be vouched for
         self.assertIn("missing           try-file:", out)
 
+    def test_slice_1_needs_the_best_part_liked_or_waived_when_its_plan_names_one(self):
+        plan = self.project / "CLAUDE.md"
+        plan.write_text("### Slice N. <name>\n\nBest part: the template\n\n### Slice 1. Book\n\nExit test: x\n",
+                        encoding="utf-8")
+        self.assertNotIn(donecheck.BEST, self.items())  # a plan drafted before the rule
+        plan.write_text("### Slice 1. Book\n\nBest part: the week at a glance\n\n### Slice 2. Pay\n", encoding="utf-8")
+        self.assertNotIn(donecheck.BEST, self.items(slice_no=2))
+        page, words = self.tries / "best-part.md", self.project / "docs" / "direction.md"
+        self.assertIn("no docs/status/tries/best-part.md", self.items()[donecheck.BEST].detail)
+        page.write_text(TRY_FILE, encoding="utf-8")
+        self.assertIn("no `Liked: d-N`", self.items()[donecheck.BEST].detail)
+        page.write_text(TRY_FILE + "\nLiked: d-3\n", encoding="utf-8")
+        self.assertIn("does not open with", self.items()[donecheck.BEST].detail)
+        words.write_text("## d-3. 2026-12-26: the week view\n", encoding="utf-8")
+        self.assertEqual(self.items()[donecheck.BEST], (donecheck.BEST, donecheck.PRESENT, "liked, d-3"))
+        for no in ("no, d-3", "not yet (d-3)"):
+            page.write_text(TRY_FILE + f"\nLiked: {no}\n", encoding="utf-8")
+            self.assertEqual(self.status(donecheck.BEST), donecheck.MISSING, no)
+        page.write_text("Liked: d-3\n", encoding="utf-8")  # liked, with no try behind it
+        self.assertEqual(self.status(donecheck.BEST), donecheck.MISSING)
+        page.write_text("Waived: d-3, go wider first\n", encoding="utf-8")
+        self.assertEqual(self.items()[donecheck.BEST].detail, "waived, d-3")
+        self.assertEqual(list(self.items())[4], donecheck.BEST)
+
     def test_the_gate_is_missing_when_a_check_failed_ran_none_or_is_running(self):
         for checks, word in ((GREEN[:1] + [{"name": "lint", "status": "COMPLETED", "conclusion": "FAILURE"}], "lint"),
                              ([], "no checks ran"),

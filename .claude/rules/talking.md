@@ -55,6 +55,5 @@ message: they know what happened, and what to reply.
 Agents reporting to the main session may use ids freely. The main session
 translates before anything reaches the developer.
 
-**Why:** in an earlier project its developer had to learn the team's
-numbering to answer at all, replying with bare assumption numbers, and found
-the answer to their own question buried under the context that led to it.
+**Why:** in an earlier project its developer had to learn the team's numbering
+to answer, and found their own answer buried under context.

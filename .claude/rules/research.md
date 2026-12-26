@@ -53,10 +53,7 @@ saves each reply, **unedited**, as `findings.md`. Only the researcher searches
 the web; the critic may spot-check a claim.
 
 **Why:** this keeps one writer for `findings.md`, and the reply is saved as
-the researcher gave it, by the one session that sees every request. Majles chose
-it because a subagent reports back as text; whether a subagent in the current
-Claude Code can write the file itself is not checked here, and the protocol does
-not depend on it.
+the researcher gave it, by the one session that sees every request.
 
 ## Late answers are kept, and the research stands
 

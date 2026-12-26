@@ -1723,7 +1723,8 @@ class Assumptions(Base):
                                  (good, ("A-1", *why, "--tried", "slice-1"), "say why"),
                                  (good, ("A-1", "--tried", "slice-1"), "say why"),
                                  (good, ("A-1", "--tried", "slice-1", "--said", "d-1"), "does not name A-1"),
-                                 (entry(1, decided="d-9"), ("A-1", *why), "already has a `Decided:`"),
+                                 (entry(1, decided="d-9"), ("A-1", *why), "already decided"),
+                                 (good, ("A-1", "--tried", "slice-1", "--said", ".*"), "such as d-12"),
                                  (good + "```\nopen\n", ("A-1", *why), "never closed")):
             self.write(lint.REGISTER, text)
             code, err = self.ours(*args)
@@ -1731,13 +1732,20 @@ class Assumptions(Base):
             self.assertIn(said, err)
             self.assertEqual(self.read(lint.REGISTER), text, args)
 
+    def test_ours_replaces_a_decided_line_left_unfilled(self):
+        for unfilled in ("Decided:", "Decided: d-N, once the developer confirms or lifts it"):
+            self.register(entry(1).rstrip() + f"\n{unfilled}\n\n", entry(2))
+            self.assertEqual(self.ours("A-1", "--why", "tuning")[0], 0)
+            self.assertNotIn(unfilled + "\n", self.read(lint.REGISTER))
+            self.assertEqual(lint.lint(self.project), [])
+
     def test_one_let_stand_in_a_try_is_named_in_that_try_file(self):
         page, args = "docs/status/tries/slice-2.md", ("A-1", "--tried", "slice-2", "--said", "d-7")
         self.register(entry(1))
         for text, direction, lacks in (
                 ("## Would trip over\n- photos (A-1)\n", "## d-7. Tried it\n", "does not name A-1"),
                 ("## We assumed\n- No large photos (A-12)\n", "## d-7. Tried it\n", "does not name A-1"),
-                ("## We assumed\n- No large photos (A-1)\n", "## d-70. Other\n", "has no d-7")):
+                ("## We assumed\n- No large photos (A-1)\n", "```\n## d-7. Example\n```\n## d-70. Other\n", "has no d-7")):
             self.write(page, text)
             self.write("docs/direction.md", direction)
             code, err = self.ours(*args)

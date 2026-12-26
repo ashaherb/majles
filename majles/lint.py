@@ -371,7 +371,8 @@ def let_stand_lacks(project, number, slice_name, words):
     if number not in named:
         return f"{TRIES}/{slice_name}.md does not name {number} under `## We assumed`"
     direction = project / "docs" / "direction.md"
-    if not direction.is_file() or not any(re.match(rf"##\s+{words}\b", line) for line in read_lines(direction)):
+    if not direction.is_file() or not any(re.match(rf"##\s+{re.escape(words)}\b", line)
+                                          for _, line in unfenced(read_lines(direction))):
         return f"docs/direction.md has no {words}"
     return None
 
@@ -535,7 +536,8 @@ def register_lines(project, rel=REGISTER):
     else:
         swallowed = False
     if fence or swallowed:
-        raise MajlesError(f"{rel} has a code fence (```) that is never closed: close it first; nothing was changed")
+        raise MajlesError(f"{rel} has a code fence (```) that is never closed, or holds a whole numbered entry: "
+                          "fix it first; nothing was changed")
     return lines
 
 
@@ -547,6 +549,8 @@ def write_lines(path, text):
 def mark_ours(project, ids, why=None, tried=None, said=None, today=None):
     """Closes open entries as the team's call, with the reason and the day, or as ones the
     developer saw in a try and let stand. All of them, or none when one can't be."""
+    if said and not D_ID.fullmatch(said.lower()):
+        raise MajlesError(f"--said takes an entry of docs/direction.md, such as d-12, not {said}")
     ids = list(dict.fromkeys(i.upper().strip(",") for i in ids))
     lines, entries = register_lines(project), register(project)
     if bool(why) == bool(tried) or bool(tried) != bool(said):
@@ -561,9 +565,9 @@ def mark_ours(project, ids, why=None, tried=None, said=None, today=None):
     wrong = [i for i in ids if status[i] != ["assumed"]]
     if wrong:
         raise MajlesError(f"not waiting in {REGISTER}, so nothing was changed: {', '.join(wrong)}")
-    decided_already = [e["id"] for e in entries if e["id"] in ids and field(e["lines"], "Decided") is not None]
+    decided_already = [e["id"] for e in entries if e["id"] in ids and D_ID.search(field(e["lines"], "Decided") or "")]
     if decided_already:
-        raise MajlesError(f"already has a `Decided:` line, so nothing was changed: {', '.join(decided_already)}")
+        raise MajlesError(f"already decided by the developer's words, so nothing was changed: {', '.join(decided_already)}")
     lacks = [why_not for i in ids if tried and (why_not := let_stand_lacks(project, i, tried, said.lower()))]
     if lacks:
         raise MajlesError(f"nothing was changed: {'; '.join(lacks)}")
@@ -573,6 +577,9 @@ def mark_ours(project, ids, why=None, tried=None, said=None, today=None):
     for e in entries:
         if e["id"] in ids:
             n = next(n for n in range(e["line"], len(shown)) if field([shown[n]], "Status") is not None)
+            for blank in range(e["line"], e["line"] + len(e["lines"])):  # left unfilled from the format
+                if field([shown[blank]], "Decided") is not None:
+                    lines[blank] = ""
             end = lines[n][len(lines[n].rstrip("\r\n")):] or "\n"
             lines[n] = f"Status: ours{end}Decided: {decided}{end}"
     write_lines(project / REGISTER, "".join(lines))

@@ -5,7 +5,10 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it. Sync ope
 the bold first sentence of each entry since your project's version, and lists every
 `Your step:` line under "Steps only you can do".
 
-## 0.6.0: a judge with your taste, one part loved first, fewer questions, 26 December 2026
+## 0.6.1: a judge with your taste, one part loved first, fewer questions, 26 December 2026
+
+0.6.0 was tagged but never published to PyPI: its release was marked as a pre-release, and
+the build refused it. 0.6.1 is the same package under a new number.
 
 - **An art director approves each screen or sends it back, judged by what you praised and
   rejected.** `art-direction/bar.md` holds your words and the examples you would be proud to

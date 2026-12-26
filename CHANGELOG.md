@@ -5,7 +5,7 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it. Sync ope
 the bold first sentence of each entry since your project's version, and lists every
 `Your step:` line under "Steps only you can do".
 
-## Unreleased
+## 0.6.0: a judge with your taste, one part loved first, fewer questions, 26 December 2026
 
 - **An art director approves each screen or sends it back, judged by what you praised and
   rejected.** `art-direction/bar.md` holds your words and the examples you would be proud to
@@ -35,6 +35,7 @@ the bold first sentence of each entry since your project's version, and lists ev
   the decisions page show you those, and `--tidy` moves the settled ones to
   `docs/assumptions-settled.md`. Specs no longer need a source for every
   "never" or "only"; rules you write and ADRs still do, and `(team's call)` is one.
+  `majles lint` warns while more than ten wait, and `majles lint --strict` fails.
   Your step: if more than ten wait, ask the session to sort them with the new test first.
 
 ## 0.5.0: no "ready to try" until someone has used it, 26 December 2026

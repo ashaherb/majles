@@ -16,6 +16,7 @@
 | `docs/security/` | security | The threat model, and one review per slice that touched a sensitive area |
 | `docs/research/` | per file, see below | One directory per research task |
 | `design/` | designer | The design system, once researched (projects with a UI) |
+| `art-direction/` | art director; `bar.md`: main session | The bar, the art guide and the screen reviews (ui module only) |
 | `content/` | editor | The product's core content (content module only) |
 | `evals/` | ai | Eval sets, rubrics and results (ai module only) |
 | `docs/legal/` | legal | Obligations register, questions for counsel, drafts (legal module only) |
@@ -63,10 +64,8 @@ from the owner to the builder.
 - **tester:** acceptance and end-to-end tests, and each slice's exit test.
 - **ai** (ai module only): the prompts the product sends to a model.
 
-**Why:** one copy of the tokens, in the format the stack reads, cannot drift. A
-source in `design/` mirrored into the source tree needs a generator and a
-staleness check to stay true. And a test the builder can edit can be made to
-pass by changing the test.
+**Why:** one copy of the tokens cannot drift, and a test the builder can edit
+can be made to pass by changing the test.
 
 ## No app/ directory until the stack ADR exists
 
@@ -80,7 +79,3 @@ the architect has made it.
 It owns `docs/engineering/`, and it may change any file when that is the
 fastest safe way to an improvement, saying so in its report. Its default is a
 spec the builder carries out.
-
-**Why:** debt that crosses every module needs one reviewer who can see all of
-it. Writing it down for the builder keeps each folder's owner the one who
-changes it.

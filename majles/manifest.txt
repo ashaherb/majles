@@ -22,6 +22,7 @@ shared .claude/agents/100x-engineer.md
 shared .claude/rules/agents.md
 shared .claude/rules/asking.md
 shared .claude/rules/assumptions.md
+shared .claude/rules/best-part.md
 shared .claude/rules/majles.md
 shared .claude/rules/code-organization.md
 shared .claude/rules/decisions.md
@@ -63,9 +64,13 @@ once   docs/assumptions.md
 
 [ui]
 shared .claude/agents/designer.md
+shared .claude/agents/art-director.md
 shared design/README.md
 shared design/contracts/README.md
 shared .claude/rules/ui-defaults.md
+shared .claude/rules/quality-bar.md
+shared art-direction/README.md
+once   art-direction/bar.md
 
 [i18n]
 shared optional/i18n/.claude/rules/i18n.md -> .claude/rules/i18n.md

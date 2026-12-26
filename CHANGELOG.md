@@ -5,6 +5,28 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it. Sync ope
 the bold first sentence of each entry since your project's version, and lists every
 `Your step:` line under "Steps only you can do".
 
+## Unreleased
+
+- **An art director approves each screen or sends it back, judged by what you praised and
+  rejected.** `art-direction/bar.md` holds your words and the examples you would be proud to
+  stand beside; the main session writes it, and the art director only reads it. There is no
+  "approved with changes". A fault you may not mind is a doubt on an approval, for you to
+  answer at the next try. `majles try-check` fails until the try file names an approved
+  review of each built screen, judged beside an example you gave. In a project with the ui
+  module. Until you name one, work merges against three the designer proposes.
+  Your step: name one to three products or screens you would be proud to stand beside, when
+  the session asks.
+- **Slice 1 names its best part, and nothing wider starts until you like it.** The one
+  screen, minute or answer a user would show a friend is built first, at its final quality,
+  and gets its own try file, `docs/status/tries/best-part.md`. Your yes, or your choice to go
+  wider first, is quoted there, and `majles done-check slice-1` looks for it. A plan drafted
+  before this, with no `Best part:` line, is not held to it.
+- **A project with its own art director keeps it.** Sync never overwrites
+  `.claude/agents/art-director.md` or an `art-direction/` folder you made: it reports each
+  one, and `majles detach <path>` keeps yours for good, along with
+  `.claude/rules/quality-bar.md` if your own rule covers it. `detach` now takes a file that
+  sync reported but never recorded; before, it refused the very file sync told you to detach.
+
 ## 0.5.0: no "ready to try" until someone has used it, 26 December 2026
 
 - **Before the developer hears a build is ready, the session writes a try file and

@@ -72,6 +72,94 @@ class TryCheck(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("present           screens:", out)
 
+    def review(self, verdict="Approved", stage="built", where="art-direction/reviews/home-built.md",
+               beside="the week view (d-2)", doubt="none"):
+        page = self.project / where
+        page.parent.mkdir(parents=True, exist_ok=True)
+        page.write_text(f"# Home\n\nVerdict: {verdict}\nStage: {stage}\nBeside: {beside}\nDoubt: {doubt}\n", encoding="utf-8")
+        return where
+
+    def lock(self, **extra):
+        core.save_lock(self.project, {"files": {trycheck.ART_DIRECTOR: "x"}, "modules": ["core", "ui"], **extra})
+
+    def with_review(self, value):
+        self.write(TRY.replace("Languages: en, ar\n", f"Languages: en, ar\nArt review: {value}\n"))
+        return self.missing().get("art-review")
+
+    def test_a_doubt_on_an_approved_review_is_printed_for_the_developer(self):
+        self.lock()
+        for doubt, asked in (("none", False), ("None.", False), ("", False), ("the trees look like balloons", True)):
+            text = f"Art review: {self.review(doubt=doubt)}"
+            item = trycheck.art_review(self.project, text)
+            self.assertEqual(item.status, trycheck.PRESENT, doubt)
+            self.assertEqual("ask the developer" in item.detail, asked, doubt)
+        self.assertIn("balloons", item.detail)
+
+    def test_the_screens_need_an_approved_review_of_the_build(self):
+        self.lock()
+        self.assertIn("no `Art review:` line", self.missing()["art-review"])
+        self.assertIsNone(self.with_review(self.review()))
+        self.assertIsNone(self.with_review(f"{self.review()}, `{self.review(where='art-direction/reviews/b.md')}`"))
+        for verdict in ("Approved with changes", "Sent back", "Approved | Sent back", "Not approved", ""):
+            self.assertIn("not Approved", self.with_review(self.review(verdict)), verdict)
+        self.assertIn("reviews the design", self.with_review(self.review(stage="design")))
+        self.review()
+        self.assertIn("no art-direction/reviews/gone.md",
+                      self.with_review("art-direction/reviews/home-built.md, art-direction/reviews/gone.md"))
+
+    def test_a_review_outside_the_project_does_not_count(self):
+        self.lock()
+        with tempfile.TemporaryDirectory() as other:
+            page = pathlib.Path(other) / "r.md"
+            page.write_text("Verdict: Approved\nStage: built\n", encoding="utf-8")
+            self.assertIn("is not in art-direction/reviews/", self.with_review(str(page)))
+        self.assertIn("is not in", self.with_review("docs/status/tries/slice-1.md"))
+
+    def test_it_needs_an_example_the_developer_gave(self):
+        self.lock()
+        for beside in ("", "nothing", "none yet", "<the example in bar.md>"):
+            self.assertIn("names no example", self.with_review(self.review(beside=beside)), beside)
+        for beside in ("proposed, a calendar app", "**proposed**, Linear", "Linear (proposed)"):
+            self.assertIn("ask the developer", self.with_review(self.review(beside=beside)), beside)
+
+    def test_every_line_and_its_wrapped_paths_count(self):
+        self.lock()
+        good = self.review()
+        bad = self.review("Sent back", where="art-direction/reviews/b.md")
+        self.assertIn("b.md says", self.with_review(f"{good}\nArt review: {bad}"))
+        self.assertIn("b.md says", self.with_review(f"{good},\n  {bad}"))
+        (self.project / "docs" / "direction.md").write_text("## d-7. 2026-12-26: ship it\n", encoding="utf-8")
+        self.assertIsNone(self.with_review(f"{good}\nArt review: none, d-7 for the picker"))
+        page = self.project / good
+        page.write_text(page.read_text() + "\nVerdict: Sent back\n", encoding="utf-8")
+        self.assertIn("not Approved", self.with_review(good))
+
+    def test_only_the_developers_words_stand_in_for_the_review(self):
+        self.lock()
+        self.assertIn("needs the developer's words", self.with_review("none, it looks fine"))
+        self.assertIn("needs the developer's words", self.with_review("none, d-7"))
+        (self.project / "docs" / "direction.md").write_text("## d-7. 2026-12-26: ship it\n", encoding="utf-8")
+        self.assertIsNone(self.with_review("none, d-7"))
+        self.assertIn("needs the developer's words", self.with_review("none, d-70"))
+        self.assertIn("needs the developer's words", self.with_review("none, not asked yet (d-7)"))
+
+    def test_no_review_is_asked_for_without_majles_art_director_or_a_screen(self):
+        self.assertNotIn("art-review", self.items())  # no lock at all
+        self.lock(detached=[trycheck.ART_DIRECTOR])
+        self.assertNotIn("art-review", self.items())
+        self.lock(files={})
+        self.assertNotIn("art-review", self.items())
+        self.lock()
+        self.write(TRY.replace("Languages:", "Screens: none, a command\nLanguages:"))
+        self.assertNotIn("art-review", self.items())
+
+    def test_the_best_part_has_its_own_file(self):
+        code, out = quiet(trycheck.cmd_try_check, self.project, "best-part")
+        self.assertEqual(code, 1, out)
+        self.assertIn("no docs/status/tries/best-part.md", out)
+        (self.tries / "best-part.md").write_text(TRY, encoding="utf-8")
+        self.assertEqual(quiet(trycheck.cmd_try_check, self.project, "best-part")[0], 0)
+
     def test_it_writes_nothing(self):
         def files():
             return sorted((p, p.stat().st_mtime_ns) for p in self.project.rglob("*"))

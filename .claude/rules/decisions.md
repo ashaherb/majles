@@ -42,11 +42,9 @@ A fix found by review is never an ADR. It goes in the commit message. If the
 fix changes which option an existing ADR chose, write a new ADR that supersedes
 it; otherwise there is no ADR.
 
-**Why:** the ADR log is where the developer goes for insight into how the system
-came to be. Process entries bury that signal fast. And in an earlier project,
-the experience was decided in append-only ADRs (the shape of every lesson,
-what the model could say), which made the product rigid exactly where it had
-to be easiest to change; the project wrote 58 ADRs in six days.
+**Why:** process entries bury how the system came to be. And in an earlier
+project the experience was fixed in append-only ADRs, 58 in six days, exactly
+where it had to be easiest to change.
 
 ## ADRs are append-only; rules and specs are living
 

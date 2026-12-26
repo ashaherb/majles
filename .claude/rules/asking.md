@@ -33,9 +33,8 @@ A direction the developer repeats is acted on in the next piece of work, not
 logged again. A complaint made twice goes to the top of the queue, and is
 the first line under the next try's complaints.
 
-**Why:** in an earlier project, its developer asked for fewer questions, and
-also lost work and money to a misread instruction, a second service nobody
-asked for, and a fix to the wrong problem: the wrong things were asked.
+**Why:** in an earlier project its developer asked for fewer questions, and
+still lost work to a misread instruction and a service nobody asked for.
 
 ## Check before you argue
 

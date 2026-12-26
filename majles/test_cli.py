@@ -583,6 +583,24 @@ class Sync(Base):
         self.assertEqual(code, 0)
         self.assertEqual(self.read("rules/a.md"), "ours now\n")
 
+    def test_a_file_the_project_already_had_can_be_detached_as_sync_says(self):
+        self.put("majles/manifest.txt", MANIFEST.replace("shared rules/b.md\n", "shared rules/b.md\nshared rules/c.md\n"))
+        self.put("rules/c.md", "majles's c\n")
+        with self.assertRaises(bp.MajlesError):  # nothing here to keep yet
+            bp.cmd_detach(self.project, "rules/c.md", self.bp)
+        (self.project / "rules/c.md").write_text("our own c\n")
+        code, out = self.sync()
+        self.assertEqual(code, 1, out)
+        self.assertIn("`majles detach rules/c.md`", out)
+        with mock.patch.object(bp, "default_source", return_value=core.GitSource(self.bp)):
+            code, out = quiet(bp.main, ["detach", "rules/c.md", str(self.project)])
+        self.assertEqual(code, 0, out)
+        code, out = self.sync()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.read("rules/c.md"), "our own c\n")
+        with self.assertRaises(bp.MajlesError):  # a file Majles does not ship
+            bp.cmd_detach(self.project, "rules/none.md", self.bp)
+
     def test_deleted_file_names_detach_to_keep_it_gone(self):
         (self.project / "rules/a.md").unlink()
         code, out = self.sync(apply=False)

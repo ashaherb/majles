@@ -131,7 +131,9 @@ class Manifest(unittest.TestCase):
         dests = {(m, d) for m, _, _, d in ENTRIES}
         for module, dest in [("core", ".claude/agents/tester.md"), ("core", ".claude/agents/security.md"),
                              ("core", ".claude/agents/ops.md"), ("core", "docs/security/README.md"),
-                             ("core", ".claude/agents/first-user.md"),
+                             ("core", ".claude/agents/first-user.md"), ("core", ".claude/rules/best-part.md"),
+                             ("ui", ".claude/agents/art-director.md"), ("ui", ".claude/rules/quality-bar.md"),
+                             ("ui", "art-direction/README.md"), ("ui", "art-direction/bar.md"),
                              ("core", "ops/README.md"), ("core", "docs/research/backlog.md"),
                              ("ai", ".claude/agents/ai.md"), ("ai", ".claude/rules/ai.md"),
                              ("ai", "evals/README.md"), ("legal", ".claude/agents/legal.md"),
@@ -1437,7 +1439,7 @@ class Writing(unittest.TestCase):
 
     def test_the_agents_that_write_them_point_at_the_rule(self):
         for agent in ("architect", "product", "researcher", "critic", "security", "100x-engineer",
-                      "builder", "tester", "designer"):
+                      "builder", "tester", "designer", "art-director"):
             self.assertIn("`.claude/rules/writing.md`", flat(f".claude/agents/{agent}.md"), agent)
 
 
@@ -1539,6 +1541,43 @@ class UiDefaults(unittest.TestCase):
                        "fonts loaded", "what you did not check"):
             self.assertIn(phrase, designer)
         self.assertIn("Invented substance", flat(".claude/agents/critic.md"))
+
+
+class QualityBar(unittest.TestCase):
+    # DECISIONS.md entries 57 and 58: the developer's bar, two verdicts, one part loved first.
+    AGENT = ".claude/agents/art-director.md"
+
+    def test_the_bar_is_the_developers_and_the_judge_never_writes_it(self):
+        self.assertIn(("ui", "once", "art-direction/bar.md", "art-direction/bar.md"), ENTRIES)
+        self.assertIn("Owner: **main session**", text("art-direction/bar.md"))
+        self.assertIn("you never edit it", flat(self.AGENT))
+        self.assertIn("## Proposed", text("art-direction/bar.md"))
+        self.assertIn("nobody else edits it", flat(".claude/rules/quality-bar.md"))
+        self.assertIn("`bar.md`: main session", text(".claude/rules/ownership.md"))
+
+    def test_there_are_two_verdicts_and_no_approval_with_changes(self):
+        self.assertIn("Verdict: Approved | Sent back\nStage: design | built\n", text("art-direction/README.md"))
+        self.assertIn('"Approved with changes" is not a verdict', flat(self.AGENT))
+        for either_way in ("Approve what they will reject", "Send back what they would love"):
+            self.assertIn(either_way, flat(self.AGENT))
+        self.assertIn("v0, and a fix that restores an approved look, need none", flat(".claude/rules/quality-bar.md"))
+        self.assertIn("there is no approval with changes", flat(".claude/rules/quality-bar.md"))
+
+    def test_the_designer_and_the_critic_work_to_the_bar(self):
+        for agent in ("designer", "critic"):
+            self.assertIn("`art-direction/bar.md`", flat(f".claude/agents/{agent}.md"), agent)
+
+    def test_the_best_part_is_planned_tried_and_checked(self):
+        self.assertEqual(text("template/CLAUDE.md").count("Best part: (slice 1)"), 2)  # product and workspace
+        for rel in (".claude/agents/architect.md", ".claude/agents/critic.md", ".claude/rules/agents.md",
+                    "docs/status/README.md"):
+            self.assertIn("best-part.md", text(rel), rel)
+        for part in ("`Liked: d-N`", "`Waived: d-N`", "silence is not a yes", "majles try-check best-part"):
+            self.assertIn(part, flat(".claude/rules/best-part.md"))
+
+    def test_the_two_rules_stay_short(self):
+        for rel in (".claude/rules/quality-bar.md", ".claude/rules/best-part.md"):
+            self.assertLess(len((ROOT / rel).read_bytes()), 2500, rel)
 
 
 if __name__ == "__main__":

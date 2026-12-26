@@ -27,20 +27,20 @@ labelled as a default.
   try. The rest moves to slice 2, named.
 - **A month:** the full Phase 0 brief, and slice 1 runs in full.
 
-**Why:** in earlier projects a full Phase 0 was most of a trial's cost, and
-the worst bug surfaced at the gate.
+**Why:** in an earlier project a full Phase 0 was most of the cost.
 
 ## Every later phase is one slice
 
 A slice is something a user could try. Slice 1 is the core loop
 for the person in "Who this is for", end to end, on the real services, and good
-enough to come back to. Infrastructure (admin screens, observability, billing)
-comes with the slice that needs it. Within a slice, in order:
+enough to come back to. It opens with its best part (`best-part.md`).
+Infrastructure (admin, observability, billing) comes with the slice that
+needs it. Within a slice, in order:
 
 1. the architect, for only the decisions this slice needs;
 2. product, and the designer if there is a UI, in parallel, for this slice's
    flows only; each screen designed whole, every state, phone and desktop,
-   before it is built;
+   before it is built (`quality-bar.md`);
 3. the builder, with the tester writing the acceptance tests and the exit test
    alongside, and the editor (content module) writing content;
 4. the gate.
@@ -54,8 +54,8 @@ personal data, takes payment or serves a new country (legal module).
 Each slice iterates on v0, keeps it running (`done.md`), and names what a
 user can then do, its exit test and its needs.
 
-**Why:** in an earlier project operator pages, tracing and review loops came
-before one screen felt good.
+**Why:** in an earlier project operator pages and tracing came before one
+good screen.
 
 ## Every decision names when it is needed
 
@@ -66,7 +66,8 @@ waits under its slice, its research in `docs/research/backlog.md`.
 
 A slice is done when the three levels of `.claude/rules/done.md` hold, its exit
 test passes, the critic has reviewed it, any security review it triggered has
-no open blocking finding, and then the developer has tried it; never first.
+no open blocking finding, and then the developer has tried it; never first, but for
+the best part (`best-part.md`).
 In slice 1, the tester has shown the must-not-break test failing on a
 planted bug, then passing without it, and the critic has checked both runs.
 The critic also reviews a decision expensive to reverse, before it is
@@ -83,8 +84,7 @@ made. An enthusiastic review fails.
 - What a fix check sees that the fix did not cause goes under
   `## Non-blocking`, unless it breaks a non-negotiable.
 
-**Why:** in an earlier project nine reviews in a row reviewed the last one's
-fixes.
+**Why:** in an earlier project nine reviews in a row reviewed fixes.
 
 ## Only the main session spends money or reads secrets
 
@@ -93,8 +93,7 @@ command that costs money (a paid API call, a deploy). An agent that
 needs one says so. Deny rules in `.claude/settings.json` stop
 the Read tool, not a shell command; this rule is the guard.
 
-**Why:** in an earlier project an agent loaded `.env` and ran a paid test it
-was told not to.
+**Why:** in an earlier project an agent loaded `.env` and ran a paid test.
 
 ## Models
 

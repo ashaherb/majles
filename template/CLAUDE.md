@@ -161,6 +161,10 @@ What a user can do at the end of it.
 
 Exit test: one observable check.
 
+Best part: (slice 1) the one screen, minute or answer a user would show a
+friend, in their words; built first and liked before anything wider
+(`.claude/rules/best-part.md`).
+
 Riskiest unknown: (slice 1) what is most likely to sink the plan, and the two
 or three questions this slice answers first to retire it.
 
@@ -291,6 +295,10 @@ What a user can do at the end of it.
 
 Exit test: one observable check.
 
+Best part: (slice 1) the one screen, minute or answer a user would show a
+friend, in their words; built first and liked before anything wider
+(`.claude/rules/best-part.md`).
+
 Must not break: (slice 1) the one behaviour, in the user's words.
 
 Ships when: where the developer tries it at the end (an address, a store
@@ -314,6 +322,8 @@ every agent automatically, and each rule is short and carries its reason:
 - `done.md`: what counts as done: the gate on the pull request, real calls,
   and a try as the user.
 - `asking.md`: the developer's words, verbatim; when to ask, and when to decide.
+- `best-part.md`: slice 1's best part, finished and liked before anything
+  wider.
 - `assumptions.md`: every limit the team assumed is registered, cited, and
   brought to the developer to confirm or lift.
 - `tokens.md`: short-lived agents, short reports, short standing text.
@@ -333,6 +343,8 @@ every agent automatically, and each rule is short and carries its reason:
 - `git.md`: branches and pull requests; nothing is pushed to `main`.
 - `git-account.md`: this project's remote, commit identity and `gh` account.
 - `majles.md`: which files come from the Majles template, and how they update.
+- `quality-bar.md`: the developer's praise and rejections are the bar; the art
+  director approves each screen or sends it back.
 - `ui-defaults.md`: the habits generated screens fall into, and the two that
   are always defects.
 - `beads.md`: the work queue: only the main session writes to it; every

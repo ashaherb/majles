@@ -1,6 +1,7 @@
-"""Refuse "ready to try" without a written try: `majles try-check slice-N [project]`.
+"""Refuse "ready to try" without a written try: `majles try-check <slice-N|best-part> [project]`.
 
-Where to start: `cmd_try_check`, then `parts`, which reads `docs/status/tries/slice-N.md` and
+Where to start: `cmd_try_check`, then `parts`, which reads `docs/status/tries/slice-N.md` (or
+`best-part.md`, for slice 1's best part, `.claude/rules/best-part.md`) and
 lists each part its format asks for (`docs/status/README.md`, "The try file"), present or missing.
 
 The main session runs it before it tells the developer a build is ready to try
@@ -14,6 +15,9 @@ Invariants, each guarded by a test in test_trycheck.py:
 - A screenshot the file lists must exist and be non-empty, needed for a language or not.
 - The blind try says who was played, the goal, yes or no, and each place it got stuck as `fixed`
   or `reported`; a `no` names at least one place. Only `Screens: none` may skip it, with a reason.
+- With the art director in the project, the screens need its reviews: each file named on `Art
+  review:` says `Verdict: Approved` and `Stage: built` beside an example the developer gave, or the
+  line cites their words. Every such line counts.
 - Any part missing, the file itself included, exits 1.
 """
 
@@ -27,13 +31,26 @@ FORMAT = "docs/status/README.md"
 FILE = "the try file"
 BY, LANGUAGES, SCREENS = "who used it", "the language codes tried", "a phone and a desktop screenshot per language"
 BLIND = "the blind try by a fresh first-user agent"
+ART = "the art director approved the built screens"
 COMPLAINTS = "each of the developer's complaints, held or failed"
 FELT, TRIP = "how it felt", "what a user would trip over"
 KEYS = {FILE: "file", BY: "by", LANGUAGES: "languages", SCREENS: "screens", BLIND: "blind-try",
+        ART: "art-review",
         COMPLAINTS: "complaints", FELT: "how-it-felt", TRIP: "trip-over"}
 SIZES = ("phone", "desktop")
 
 LINE = r"^[ \t]*(?:[-*][ \t]*)?\**{}\**:\**[ \t]*(.*)$"  # `By: x`, `- By: x`, `**By:** x`
+BEST_PART = "best-part"  # a target beside the slice numbers
+ART_DIRECTOR = ".claude/agents/art-director.md"
+ART_LINE = re.compile(LINE.format("Art review"), re.I | re.M)
+VERDICT_LINE = re.compile(LINE.format("Verdict"), re.I | re.M)
+STAGE_LINE = re.compile(LINE.format("Stage"), re.I | re.M)
+BESIDE_LINE = re.compile(LINE.format("Beside"), re.I | re.M)
+DOUBT_LINE = re.compile(LINE.format("Doubt"), re.I | re.M)
+KEY_LINE = re.compile(r"^[ \t]*(?:[-*][ \t]*)?\**[A-Z][\w ']{1,30}\**:")  # another `Key: value` line
+REVIEWS = "art-direction/reviews"
+# `d-5`, `[d-5](…)`, `docs/direction.md#d-5`: the developer's words, cited first
+D_N = re.compile(r"[\s\[(`]*(?:(?:docs/)?direction\.md#)?d-(\d+)\b", re.I)
 BY_LINE = re.compile(LINE.format("By"), re.I | re.M)
 LANGUAGES_LINE = re.compile(LINE.format("Languages"), re.I | re.M)
 NO_SCREENS = re.compile(LINE.format("Screens"), re.I | re.M)
@@ -56,14 +73,33 @@ VERDICT = re.compile(r"\b(holds?|held|fails?|failed)\b", re.I)
 
 
 def parse_slice(text):
+    """The slice's number, or BEST_PART."""
+    if re.fullmatch(r"best[-_ ]part", text.strip(), re.I):
+        return BEST_PART
     m = re.fullmatch(r"(?:slice[-_ ]?|s)(\d+)", text.strip(), re.I)
     if not m:
-        raise core.MajlesError(f"try-check: {text!r} is not a slice; name one such as slice-1")
+        raise core.MajlesError(f"try-check: {text!r} is not a slice; name one such as slice-1, "
+                               f"or {BEST_PART}")
     return int(m.group(1))
 
 
+def name(slice_no):
+    return BEST_PART if slice_no == BEST_PART else f"slice-{slice_no}"
+
+
 def try_file(project, slice_no):
-    return project / "docs" / "status" / "tries" / f"slice-{slice_no}.md"
+    return project / "docs" / "status" / "tries" / f"{name(slice_no)}.md"
+
+
+def said(project, text):
+    """The `d-N` the text opens with, when docs/direction.md has that entry, else None. It must
+    come first, so `Liked: not yet (d-5)` cites nothing."""
+    m = D_N.match(text or "")
+    page = project / "docs" / "direction.md"
+    if not m or not page.is_file():
+        return None
+    words = page.read_text(encoding="utf-8", errors="replace")
+    return f"d-{m.group(1)}" if re.search(rf"^#+\s*d-{m.group(1)}\b", words, re.M | re.I) else None
 
 
 def section(text, title):
@@ -212,6 +248,86 @@ def blind_try(text):
                                 f"place{'s' if len(places) != 1 else ''}")
 
 
+def has_art_director(project):
+    """Whether Majles's own art director is here. A project with its own version (detached, or
+    never taken in sync) keeps its own review format, which this does not read."""
+    try:
+        lock = core.load_lock(project)
+    except (core.MajlesError, ValueError):
+        return False
+    return ART_DIRECTOR in lock.get("files", {}) and ART_DIRECTOR not in lock.get("detached", [])
+
+
+def art_lines(text):
+    """The value of every `Art review:` line, each joined with the lines it wraps onto."""
+    out, open_ = [], False
+    for line in text.splitlines():
+        m = ART_LINE.match(line)
+        if m:
+            out.append(m.group(1).strip())
+        elif open_ and line.strip() and not HEADING.match(line) and not KEY_LINE.match(line):
+            out[-1] += " " + line.strip()
+        else:
+            open_ = False
+            continue
+        open_ = True
+    return [value for value in out if value]
+
+
+def review_lacks(project, path):
+    """Why this file is not an approved review of a built screen, or None when it is."""
+    page = (project / path).resolve()
+    if not page.is_relative_to((project / REVIEWS).resolve()):
+        return f"{path} is not in {REVIEWS}/"
+    if not page.is_file():
+        return f"no {path}"
+    review = page.read_text(encoding="utf-8", errors="replace")
+    verdicts = [v.strip(" .") for v in VERDICT_LINE.findall(review)]
+    if [v.lower() for v in verdicts] != ["approved"]:
+        return f"{path} says `{', '.join(verdicts) or 'no verdict'}`, not Approved"
+    if (line_value(STAGE_LINE, review) or "").strip(" .").lower() != "built":
+        return f"{path} reviews the design, not the built screen"
+    beside = line_value(BESIDE_LINE, review) or ""
+    if not beside or UNFILLED.search(beside) or re.match(r"(?:none|nothing|n/a)\b", beside, re.I):
+        return f"{path} names no example on `Beside:`"
+    if re.search(r"\bproposed\b", beside, re.I):
+        return f"{path} was judged beside a proposed example: ask the developer for theirs (art-direction/bar.md)"
+    return None
+
+
+def doubts(project, paths):
+    """What these approved reviews leave for the developer to answer."""
+    out = []
+    for path in paths:
+        review = (project / path).read_text(encoding="utf-8", errors="replace")
+        out += [d.strip() for d in DOUBT_LINE.findall(review) if not re.match(r"(?:none|nothing|n/a)?[\s.]*$", d, re.I)]
+    return out
+
+
+def art_review(project, text):
+    values = art_lines(text)
+    if not values:
+        return Item(ART, MISSING, "no `Art review:` line naming the art director's reviews of these screens")
+    lacks, found, approved = [], [], []
+    for value in values:
+        if NONE_WHY.match(value):
+            entry = said(project, NONE_WHY.match(value).group(1))
+            if entry:
+                found.append(f"the developer's words, {entry}")
+            else:
+                lacks.append("`Art review: none` needs the developer's words: `Art review: none, d-N`, an entry in "
+                             "docs/direction.md")
+            continue
+        paths = [p.strip(" `<>") for p in value.split(",") if p.strip(" `<>")]
+        lacks += [why for why in (review_lacks(project, p) for p in paths) if why]
+        found += paths
+        approved += paths
+    if lacks:
+        return Item(ART, MISSING, "; ".join(lacks))
+    asks = doubts(project, approved)
+    return Item(ART, PRESENT, ", ".join(found) + "".join(f"; ask the developer: {d}" for d in asks))
+
+
 def complaints(text):
     lines = section(text, "Against the developer's complaints")
     if lines is None:
@@ -240,8 +356,10 @@ def parts(project, slice_no):
         return [Item(FILE, MISSING, f"no {shown}; its format is in {FORMAT}")]
     text = page.read_text(encoding="utf-8", errors="replace")
     langs, codes = languages(text)
-    return [Item(FILE, PRESENT, shown), by(text), langs, screens(text, codes, page.parent), blind_try(text),
-            complaints(text), said_under(text, "How it felt", FELT), said_under(text, "Would trip over", TRIP)]
+    art = has_art_director(project) and none_why(NO_SCREENS, text) is None
+    return [Item(FILE, PRESENT, shown), by(text), langs, screens(text, codes, page.parent),
+            *([art_review(project, text)] if art else []), blind_try(text), complaints(text),
+            said_under(text, "How it felt", FELT), said_under(text, "Would trip over", TRIP)]
 
 
 def summary(project, slice_no):
@@ -253,13 +371,13 @@ def summary(project, slice_no):
         return PRESENT, shown
     if lacking == ["file"]:
         return MISSING, items[0].detail
-    return MISSING, f"{shown} lacks {', '.join(lacking)}; run majles try-check slice-{slice_no}"
+    return MISSING, f"{shown} lacks {', '.join(lacking)}; run majles try-check {name(slice_no)}"
 
 
 def cmd_try_check(project, target):
     slice_no = parse_slice(target)
     items = parts(project, slice_no)
-    print(f"Try check: slice {slice_no}")
+    print(f"Try check: {name(slice_no)}")
     for item in items:
         print(f"  {item.status:<17} {KEYS[item.what]}: {item.what}: {item.detail}")
     missing = sum(i.status != PRESENT for i in items)

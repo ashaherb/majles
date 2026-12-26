@@ -25,5 +25,5 @@ Decided: d-N, once the developer confirms or lifts it
 `lifted` (they removed it, and every place in `Enforced in:` went with it) or
 `ours`, which `majles assumptions --ours` writes. `Decided:` cites their words in
 `docs/direction.md`; for `ours` it is `team's call, YYYY-MM-DD: why`, or
-`tried in slice-N, YYYY-MM-DD` for one they saw in that try and let stand. `majles lint` checks
+`d-N, tried in slice-N, YYYY-MM-DD` for one they saw in that try and let stand. `majles lint` checks
 each entry has these lines, and `majles assumptions` lists them by status.

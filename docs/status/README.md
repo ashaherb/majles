@@ -100,8 +100,8 @@ Art review: art-direction/reviews/2026-05-02-home-built.md
 - **We assumed:** up to three open assumptions that show in this build, said to
   the developer in the same words when they are told it is ready. Left out when
   none shows. Once they have tried it and let one stand,
-  `majles assumptions --ours A-N --tried slice-N` closes it, and refuses one this
-  file does not name.
+  `majles assumptions --ours A-N --tried slice-N --said d-N` closes it, citing what
+  they said after the try. It refuses one this section does not name.
 - The other sections need one line that says something; an HTML comment does
   not count.
 

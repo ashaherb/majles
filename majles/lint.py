@@ -292,9 +292,9 @@ developer, or found to be the team's call. Their ids still resolve, and are neve
 again. The open ones are in `docs/assumptions.md`.
 """
 ENTRY = re.compile(r"^##\s+A-(\d+)\.?\s+(.*)$")
-SECTION = re.compile(r"^##?\s")  # what ends an entry; a ### inside one belongs to it
+SECTION = re.compile(r"^##?\s+\S")  # what ends an entry; a ### inside one belongs to it
 TRIES = "docs/status/tries"
-OURS = re.compile(r"(?:team's call, \d{4}-\d{2}-\d{2}: \S|tried in ([\w-]+), \d{4}-\d{2}-\d{2})", re.I)
+OURS = re.compile(r"(?:team's call, \d{4}-\d{2}-\d{2}: \S|(d-\d+), tried in ([\w-]+), \d{4}-\d{2}-\d{2})", re.I)
 A_ID = re.compile(r"\bA-\d+\b")
 D_ID = re.compile(r"\bd-\d+\b")
 DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
@@ -358,10 +358,22 @@ def age(entry, today):
     return f"{days} day{'s' if days != 1 else ''}"
 
 
-def named_in_try(project, slice_name, number):
-    """Whether the try file of that slice names this assumption."""
-    path = project / TRIES / f"{slice_name}.md"
-    return path.is_file() and number in A_ID.findall(path.read_text(encoding="utf-8", errors="replace"))
+def let_stand_lacks(project, number, slice_name, words):
+    """Why this does not show that the developer saw the assumption in a try and let it
+    stand, or None: the try file names it under `## We assumed`, and docs/direction.md holds
+    what they said after the try."""
+    path, named, inside_it = project / TRIES / f"{slice_name}.md", set(), False
+    for _, line in unfenced(read_lines(path)) if path.is_file() else ():
+        if SECTION.match(line):
+            inside_it = line.lstrip("# ").strip().lower() == "we assumed"
+        elif inside_it:
+            named.update(A_ID.findall(line))
+    if number not in named:
+        return f"{TRIES}/{slice_name}.md does not name {number} under `## We assumed`"
+    direction = project / "docs" / "direction.md"
+    if not direction.is_file() or not any(re.match(rf"##\s+{words}\b", line) for line in read_lines(direction)):
+        return f"docs/direction.md has no {words}"
+    return None
 
 
 def lint_register(project, entries):
@@ -383,10 +395,10 @@ def lint_register(project, entries):
             m = OURS.match(field(e["lines"], "Decided") or "")
             if not m:
                 out.append(f"{where} is ours with no `Decided: team's call, YYYY-MM-DD: why` or "
-                           "`Decided: tried in slice-N, YYYY-MM-DD`")
-            elif m.group(1) and not named_in_try(project, m.group(1), e["id"]):
-                out.append(f"{where} says the developer let it stand in a try, but {TRIES}/{m.group(1)}.md "
-                           "does not name it")
+                           "`Decided: d-N, tried in slice-N, YYYY-MM-DD`")
+            elif m.group(1):
+                lacks = let_stand_lacks(project, e["id"], m.group(2), m.group(1).lower())
+                out += [f"{where} says the developer let it stand in a try, but {lacks}"] if lacks else []
     return out
 
 
@@ -504,16 +516,26 @@ def assumptions_notice(project, today=None):
     return "\n".join(lines)
 
 
-def register_lines(project):
-    """docs/assumptions.md as lines with their endings, ready to rewrite. Refuses a file with
-    a code fence left open, since where its entries end is then a guess."""
-    path = project / REGISTER
+def register_lines(project, rel=REGISTER):
+    """The file as lines with their endings, ready to rewrite. Refuses one with a code fence
+    left open, or with a whole entry inside a fence, since where its entries end is then a guess."""
+    path = project / rel
     if not path.is_file():
-        raise MajlesError(f"no {REGISTER}")
+        raise MajlesError(f"no {rel}")
     with path.open(encoding="utf-8", newline="") as f:
         lines = f.read().splitlines(keepends=True)
-    if sum(line.lstrip().startswith("```") for line in lines) % 2:
-        raise MajlesError(f"{REGISTER} has a code fence (```) that is never closed: close it first; nothing was changed")
+    fence = swallowed = False
+    for line in lines:
+        if line.lstrip().startswith("```"):
+            fence, swallowed = not fence, False
+        elif fence and ENTRY.match(line.rstrip("\r\n")):
+            swallowed = True
+        elif swallowed and field([line], "Status") is not None:
+            break
+    else:
+        swallowed = False
+    if fence or swallowed:
+        raise MajlesError(f"{rel} has a code fence (```) that is never closed: close it first; nothing was changed")
     return lines
 
 
@@ -522,13 +544,14 @@ def write_lines(path, text):
         f.write(text)
 
 
-def mark_ours(project, ids, why=None, tried=None, today=None):
+def mark_ours(project, ids, why=None, tried=None, said=None, today=None):
     """Closes open entries as the team's call, with the reason and the day, or as ones the
     developer saw in a try and let stand. All of them, or none when one can't be."""
     ids = list(dict.fromkeys(i.upper().strip(",") for i in ids))
     lines, entries = register_lines(project), register(project)
-    if bool(why) == bool(tried):
-        raise MajlesError('say why with --why "...", or name the try that showed them with --tried slice-N')
+    if bool(why) == bool(tried) or bool(tried) != bool(said):
+        raise MajlesError('say why with --why "...", or give the try that showed them and what the developer said '
+                          "after it, with --tried slice-N --said d-N")
     status = collections.defaultdict(list)
     for e in entries:
         status[e["id"]].append(e["status"] if e["file"] == REGISTER else "settled")
@@ -538,11 +561,14 @@ def mark_ours(project, ids, why=None, tried=None, today=None):
     wrong = [i for i in ids if status[i] != ["assumed"]]
     if wrong:
         raise MajlesError(f"not waiting in {REGISTER}, so nothing was changed: {', '.join(wrong)}")
-    unnamed = [i for i in ids if tried and not named_in_try(project, tried, i)]
-    if unnamed:
-        raise MajlesError(f"{TRIES}/{tried}.md does not name them, so nothing was changed: {', '.join(unnamed)}")
+    decided_already = [e["id"] for e in entries if e["id"] in ids and field(e["lines"], "Decided") is not None]
+    if decided_already:
+        raise MajlesError(f"already has a `Decided:` line, so nothing was changed: {', '.join(decided_already)}")
+    lacks = [why_not for i in ids if tried and (why_not := let_stand_lacks(project, i, tried, said.lower()))]
+    if lacks:
+        raise MajlesError(f"nothing was changed: {'; '.join(lacks)}")
     day = (today or datetime.date.today()).isoformat()
-    decided = f"tried in {tried}, {day}" if tried else f"team's call, {day}: {' '.join(why.split())}"
+    decided = f"{said.lower()}, tried in {tried}, {day}" if tried else f"team's call, {day}: {' '.join(why.split())}"
     shown = [line for _, line in unfenced(lines)]
     for e in entries:
         if e["id"] in ids:
@@ -561,24 +587,21 @@ def tidy(project):
         print(f"Nothing settled to move out of {REGISTER}")
         return
     keep, moved, moving = [], [], False
-    for n, line in unfenced(lines):
+    for n, line in unfenced([line.rstrip("\r\n") for line in lines]):
         if SECTION.match(line):
             moving = n in done
         (moved if moving else keep).append(lines[n - 1])
-    before = SETTLED_HEAD
-    if settled.is_file():
-        with settled.open(encoding="utf-8", newline="") as f:
-            before = f.read()
+    before = "".join(register_lines(project, SETTLED)) if settled.is_file() else SETTLED_HEAD
     write_lines(settled, before.rstrip("\r\n") + "\n\n" + "".join(moved).strip("\r\n") + "\n")
     write_lines(project / REGISTER, "".join(keep).rstrip("\r\n") + "\n")
     print(f"Moved {len(done)} settled entr{'ies' if len(done) != 1 else 'y'} to {SETTLED}")
 
 
-def cmd_assumptions(project, today=None, ours=(), why=None, tried=None, tidied=False, everything=False):
+def cmd_assumptions(project, today=None, ours=(), why=None, tried=None, said=None, tidied=False, everything=False):
     if not project.is_dir():
         raise MajlesError(f"{project} is not a directory")
     if ours:
-        mark_ours(project, ours, why, tried, today)
+        mark_ours(project, ours, why, tried, said, today)
     if tidied:
         tidy(project)
     if ours or tidied:

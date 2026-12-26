@@ -54,7 +54,7 @@ lift one? (default: keep both)".
   in:` in one pull request; the entry becomes `lifted`, with `Decided: d-N`.
 
 A try's message and file name up to three that show in it. One they tried and
-let stand is closed with `--tried slice-N`. They can lift it later.
+let stand closes with `--tried slice-N --said d-N`. They can lift it.
 
 `majles assumptions --tidy` moves settled entries to
 `docs/assumptions-settled.md`, where their ids still resolve.

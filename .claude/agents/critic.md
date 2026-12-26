@@ -180,7 +180,7 @@ A limit in the work you review that leaves the user out, overrules them, costs
 them or holds the product back, and cites neither the developer's words (`d-N`)
 nor an assumption (`A-N`), is a finding. So is one the team closed as its own:
 read each `majles assumptions --all` lists under "The team's call" and dates
-since the last gate, except those `tried in` a slice, which the developer saw.
+since the last gate, except those `tried in` a slice, whose `d-N` you check.
 So is an `A-N` for what is only the team's call.
 
 A limit the developer did not state, of a kind `.claude/rules/assumptions.md`

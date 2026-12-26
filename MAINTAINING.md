@@ -117,7 +117,7 @@ majles sync --apply        # moves the renamed rule to .claude/rules/majles.md
 ```bash
 majles lint [project] [--strict]   # read only; exit 0 when clean, 1 otherwise
 majles assumptions [project]       # the register, by status, with each open one's age
-majles assumptions --ours A-N ... --why "..."   # close the team's own; --tried slice-N for one seen in a try
+majles assumptions --ours A-N ... --why "..."   # close the team's own; or --tried slice-N --said d-N
 majles assumptions --all           # list those too; --tidy moves the settled ones to their own file
 majles research-find <words...>    # earlier research in every project, newest first
 ```
@@ -140,7 +140,8 @@ or `docs/assumptions-settled.md` that is not lifted, and each entry needs `Statu
 (assumed, confirmed, lifted, or ours: the team's call),
 `Assumed by:` with a date, `Why:`, `Costs the user:`, `Enforced in:` and
 `To lift:`, plus `Decided: d-N` once confirmed or lifted, or the reason and date once ours. One closed
-as tried must be named in that slice's try file. Anything else fails.
+as tried must be named under `## We assumed` in that slice's try file, with the `d-N` in
+`docs/direction.md`. Anything else fails.
 Three things only warn, and fail under `--strict`: more than ten entries still
 `assumed`; a paragraph, list item or table row that says "never", "must", "only" or
 "at most" and names no `d-N`, `A-N` or `(team's call)`, in a rule the project wrote

@@ -1721,7 +1721,9 @@ class Assumptions(Base):
         for text, args, said in ((good, ("A-1", "A-2", *why), "not waiting"), (good, ("A-1", "A-9", *why), "A-9"),
                                  (good, ("A-3", *why), "more than one entry"), (good, ("A-1",), "say why"),
                                  (good, ("A-1", *why, "--tried", "slice-1"), "say why"),
-                                 (good, ("A-1", "--tried", "slice-1"), "does not name them"),
+                                 (good, ("A-1", "--tried", "slice-1"), "say why"),
+                                 (good, ("A-1", "--tried", "slice-1", "--said", "d-1"), "does not name A-1"),
+                                 (entry(1, decided="d-9"), ("A-1", *why), "already has a `Decided:`"),
                                  (good + "```\nopen\n", ("A-1", *why), "never closed")):
             self.write(lint.REGISTER, text)
             code, err = self.ours(*args)
@@ -1730,17 +1732,27 @@ class Assumptions(Base):
             self.assertEqual(self.read(lint.REGISTER), text, args)
 
     def test_one_let_stand_in_a_try_is_named_in_that_try_file(self):
+        page, args = "docs/status/tries/slice-2.md", ("A-1", "--tried", "slice-2", "--said", "d-7")
         self.register(entry(1))
-        self.write("docs/status/tries/slice-2.md", "## We assumed\n- No large photos (A-1)\n")
-        self.assertEqual(self.ours("A-1", "--tried", "slice-2")[0], 0)
+        for text, direction, lacks in (
+                ("## Would trip over\n- photos (A-1)\n", "## d-7. Tried it\n", "does not name A-1"),
+                ("## We assumed\n- No large photos (A-12)\n", "## d-7. Tried it\n", "does not name A-1"),
+                ("## We assumed\n- No large photos (A-1)\n", "## d-70. Other\n", "has no d-7")):
+            self.write(page, text)
+            self.write("docs/direction.md", direction)
+            code, err = self.ours(*args)
+            self.assertNotEqual(code, 0)
+            self.assertIn(lacks, err)
+        self.write("docs/direction.md", "## d-7. Tried it\n")
+        self.assertEqual(self.ours(*args)[0], 0)
         self.assertEqual(lint.trace(self.project)[0], [])
-        self.write("docs/status/tries/slice-2.md", "## We assumed\n- No large photos (A-12)\n")
-        self.assertIn("tries/slice-2.md does not name it", lint.trace(self.project)[0][0])
+        self.write(page, "## We assumed\n- nothing\n")
+        self.assertIn("does not name A-1", lint.trace(self.project)[0][0])
         self.register(entry(1, "ours", decided="d-3"))
         self.assertIn("A-1 is ours with no `Decided: team's call", lint.trace(self.project)[0][0])
 
     def test_a_section_inside_an_entry_moves_with_it_and_line_endings_stay(self):
-        long = entry(2, "confirmed", decided="d-4") + "### What they said\n\n```\n## not a heading\n```\n\n"
+        long = entry(2, "confirmed", decided="d-4") + "### What they said\n\n##\n\n```\n## not a heading\n```\n\n"
         text = ("# R\n\n" + entry(1) + long + entry(3)).replace("\n", "\r\n")
         (self.project / "docs").mkdir(exist_ok=True)
         (self.project / lint.REGISTER).write_bytes(text.encode())
@@ -1758,6 +1770,14 @@ class Assumptions(Base):
         self.assertIn("never closed", err.getvalue())
         self.assertEqual(self.read(lint.REGISTER), text)
         self.assertFalse((self.project / lint.SETTLED).exists())
+        for register, settled in ((entry(1, "ours") + "```\n" + entry(2) + entry(3) + "```\n", None),
+                                  (entry(1, "ours"), lint.SETTLED_HEAD + "```\n")):
+            self.write(lint.REGISTER, register)
+            if settled:
+                self.write(lint.SETTLED, settled)
+            with mock.patch("sys.stderr", io.StringIO()):
+                self.assertNotEqual(self.tidy(), 0)
+            self.assertEqual(self.read(lint.REGISTER), register)
 
     def tidy(self):
         return bp.main(["assumptions", str(self.project), "--tidy"])

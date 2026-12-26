@@ -1170,7 +1170,8 @@ fourth status, `ours`, closes those without an answer, always with a reason and 
 critic can read the new ones at each gate and the developer can lift one: `majles assumptions
 --all` and the decisions page list them. At most ten wait: a warning, since a synced project may
 have hundreds. One named with a try, and let stand by the developer who tried it, closes as
-`tried in slice-N`, which lint and `--tried` hold to that slice's try file. `--tidy` moves
+`d-N, tried in slice-N`: the try file names it, and the `d-N` is what they said after the
+try, since the session writes that file before they try anything. `--tidy` moves
 settled entries to `docs/assumptions-settled.md`. Lint stops asking specs for a source, and accepts
 `(team's call)` in rules and ADRs.
 

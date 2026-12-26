@@ -236,7 +236,7 @@ def assumptions(path=ASSUMPTIONS):
         if m:
             current = {"id": m.group(1), "limit": m.group(2).strip()}
             out.append(current)
-        elif re.match(r"##?\s", line):
+        elif re.match(r"##?\s+\S", line):
             current = None
         elif current is not None:
             key, sep, value = line.partition(":")

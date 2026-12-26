@@ -253,9 +253,9 @@ summary and its yes. Then:
    **[working assumption]** in the summary: the pace is a week, and the
    developer's design is none given, so the architect decides; the code lives
    on GitHub if `gh` has an account signed in, else on this computer only, with
-   no backup yet. One that limits
-   anything (never, must, only, at most) is listed in plain words, what it
-   limits and what it costs, with no number: "sessions last under an hour".
+   no backup yet. One that is an
+   assumption by the list in `.claude/rules/assumptions.md` is shown in plain words, what
+   it limits and what it costs, with no number: "sessions last under an hour".
    It gets its number when it is registered in `docs/assumptions.md` after the
    yes ("Then record it").
 3. **Show the one summary below,** in full, with the account setup shown
@@ -303,9 +303,9 @@ step 4 without this yes.
 
 Write every answer in the developer's terms, specific and checkable. A vague
 thesis or audience makes every agent downstream worse. Where the developer is
-unsure, write the working assumption and label it as one; a working assumption
-that limits anything (never, must, only, at most) also gets an entry in
-`docs/assumptions.md`, `Assumed by: setup` (`.claude/rules/assumptions.md`).
+unsure, write the working assumption and label it as one; one of a
+kind `.claude/rules/assumptions.md` lists also gets an entry in
+`docs/assumptions.md`, `Assumed by: setup`.
 
 Record what the developer actually said, quoted and dated, in
 `docs/direction.md`. The answers to the pace and to the developer's design are
@@ -357,7 +357,8 @@ them, and a value with its own would come out doubled.
 - In `constraints.md`, delete every section that does not apply, including
   its italic "keep only if" note. Each section kept cites where it came from:
   the developer's entry (`docs/direction.md#d-N`), or its `A-N` in
-  `docs/assumptions.md`. `majles lint` reports a limit that cites neither.
+  `docs/assumptions.md`, or says `(team's call)`. `majles lint` reports a limit
+  that names none of them.
 
 ## 3. Modules
 

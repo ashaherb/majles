@@ -18,8 +18,7 @@ orientation document (below).
 
 The developer's own words go in `docs/direction.md`, verbatim
 (`.claude/rules/asking.md`). Records cite them; they never paraphrase them as
-the developer's. A limit the team assumed, which the developer has not stated,
-goes in `docs/assumptions.md` and is cited by its `A-N`
+the developer's. A limit the team assumed goes in `docs/assumptions.md`
 (`.claude/rules/assumptions.md`).
 
 **Why:** a decision that lives only in a transcript gets silently reversed next

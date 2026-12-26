@@ -69,6 +69,9 @@ Art review: art-direction/reviews/2026-05-02-home-built.md
 
 ## Would trip over
 <each thing, fixed or reported; or "nothing found">
+
+## We assumed
+- <the limit, in plain words, and what it costs> (A-N)
 ```
 
 - **By:** who used it. A scripted run is an end-to-end test, not a try.
@@ -94,6 +97,11 @@ Art review: art-direction/reviews/2026-05-02-home-built.md
 - **Best part:** `best-part.md` has the same shape. Once the developer has
   tried it, it gains `Liked: d-N`, or `Waived: d-N` when they chose to go wider
   first; `majles done-check slice-1` looks for it.
+- **We assumed:** up to three open assumptions that show in this build, said to
+  the developer in the same words when they are told it is ready. Left out when
+  none shows. Once they have tried it and let one stand,
+  `majles assumptions --ours A-N --tried slice-N --said d-N` closes it, citing what
+  they said after the try. It refuses one this section does not name.
 - The other sections need one line that says something; an HTML comment does
   not count.
 

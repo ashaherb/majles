@@ -29,6 +29,7 @@ ADR_DIR = ROOT / "docs" / "adr"
 RESEARCH_DIR = ROOT / "docs" / "research"
 RULES_DIR = ROOT / ".claude" / "rules"
 ASSUMPTIONS = ROOT / "docs" / "assumptions.md"
+SETTLED = "assumptions-settled.md"  # beside it: what `majles assumptions --tidy` moved
 README = ROOT / "README.md"
 LOCK = ROOT / ".majles.json"
 PROJECT_LOG = ROOT / "plan" / "DECISIONS.md"  # a workspace's own decision log
@@ -220,12 +221,12 @@ ASSUMPTION_ORDER = ("assumed", "confirmed", "lifted")  # the open ones first
 
 
 def assumptions(path=ASSUMPTIONS):
-    """The entries of docs/assumptions.md, oldest first: dicts of the id, the limit and the
-    `Key: value` lines. The format example sits in a code fence, so it is never an entry."""
-    if not path.exists():
-        return []
+    """The entries of docs/assumptions.md, then the settled ones, oldest first: dicts of the
+    id, the limit and the `Key: value` lines. The format example sits in a code fence, so it
+    is never an entry."""
+    pages = [p.read_text(encoding="utf-8") for p in (path, path.with_name(SETTLED)) if p.exists()]
     out, fence, current = [], False, None
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in "\n# \n".join(pages).splitlines():
         if line.lstrip().startswith("```"):
             fence = not fence
             continue
@@ -235,7 +236,7 @@ def assumptions(path=ASSUMPTIONS):
         if m:
             current = {"id": m.group(1), "limit": m.group(2).strip()}
             out.append(current)
-        elif line.startswith("#"):
+        elif re.match(r"##?\s+\S", line):
             current = None
         elif current is not None:
             key, sep, value = line.partition(":")
@@ -248,9 +249,11 @@ def assumptions(path=ASSUMPTIONS):
 
 def render_assumptions(path=ASSUMPTIONS, only=None):
     """"What we assumed for you": each limit with what it costs, why, where it is enforced
-    and how to lift it, the open ones first. `only` keeps one status. "" when there are none."""
+    and how to lift it, the open ones first. The team's own calls (`ours`)
+    come last, folded, one line each: nobody waits on them, but they can be read. `only` keeps one status. "" when there are none."""
     rank = lambda e: ASSUMPTION_ORDER.index(e["Status"]) if e["Status"] in ASSUMPTION_ORDER else 0  # noqa: E731
-    entries = sorted((e for e in assumptions(path) if only is None or e["Status"] == only), key=rank)
+    entries = sorted((e for e in assumptions(path)
+                      if (e["Status"] != "ours" if only is None else e["Status"] == only)), key=rank)
     cards = []
     for e in entries:
         rows = "".join(f"<dt>{k}</dt><dd>{inline(e[k])}</dd>" for k in ASSUMPTION_KEYS[1:] if e.get(k))
@@ -260,6 +263,12 @@ def render_assumptions(path=ASSUMPTIONS, only=None):
             f'<span>{inline(e["limit"])}</span><span class="status">{status}</span></h3>'
             f"<dl>{rows}</dl></article>"
         )
+    ours = [e for e in assumptions(path) if e["Status"] == "ours"] if only is None else []
+    if ours:
+        rows = "".join(f'<li><span class="aid">{e["id"]}</span> {inline(e["limit"])} '
+                       f'<small>{inline(e.get("Decided", ""))}</small></li>' for e in ours)
+        cards.append(f"<details><summary>The team's own calls ({len(ours)}), for you to lift if you disagree</summary>"
+                     f"<ul>{rows}</ul></details>")
     return "".join(cards)
 
 

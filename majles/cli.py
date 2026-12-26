@@ -29,6 +29,11 @@ Zero dependencies. Python 3.10+. Run it from anywhere (or as `python3 -m majles`
                                            length, and screens against ui-defaults.md; --strict
                                            fails on an uncited limit or those too
     majles assumptions [project]            the limits the team assumed, by status, with their age
+    majles assumptions --all [project]      the same, with the ones the team closed as its own
+    majles assumptions --ours <A-N...> --why <reason>
+                                           close these as the team's call; --tried slice-N --said d-N
+                                           when the developer saw them in that try and let them stand
+    majles assumptions --tidy [project]     move the settled ones to docs/assumptions-settled.md
     majles placeholders [project]           placeholders left in the files the project owns
     majles research-find <words...>         find earlier research in every project
     majles migrate [project]               move a project made before the rename onto Majles
@@ -91,7 +96,8 @@ comes from the template packaged with it, and the lock records the package
 version. An installed package holds only its own version's files, which is
 enough: sync needs the new files, and the hashes in the lock to see edits.
 
-lint, assumptions, research-find and doctor read projects and change nothing. lint checks
+lint, research-find and doctor read projects and change nothing; so does assumptions,
+without --ours or --tidy. lint checks
 the rules in .claude/rules/research.md and .claude/rules/assumptions.md that a
 script can check, so they do not rest on prose alone.
 """
@@ -677,7 +683,7 @@ def update_notice(bp, project):
 
 
 CHECK_ADVICE = ("\nMention this to the developer once. Do not sync unless they ask (.claude/rules/majles.md). "
-                "Bring open assumptions to them two at a time (.claude/rules/assumptions.md).")
+                "Bring them the two open assumptions that cost the user most (.claude/rules/assumptions.md).")
 
 
 def session_notices(bp, project, tool="claude"):
@@ -1114,7 +1120,13 @@ def build_parser():
     p.add_argument("project", nargs="?", help=PROJECT_HELP)
     p = command("lint", "check the project's rules, research, decisions and limits")
     p.add_argument("--strict", action="store_true", help="fail on a limit or marker with no source")
-    command("assumptions", "list the limits the team assumed, by status, with their age")
+    p = command("assumptions", "list the limits the team assumed, by status, with their age")
+    p.add_argument("--ours", nargs="+", metavar="A-N", help="close these as the team's call, with --why or --tried")
+    p.add_argument("--why", metavar="REASON", help="with --ours: why they are not the developer's to answer")
+    p.add_argument("--tried", metavar="SLICE", help="with --ours: the try that named them, which the developer let stand")
+    p.add_argument("--said", metavar="D-N", help="with --tried: what the developer said after it, in docs/direction.md")
+    p.add_argument("--all", action="store_true", help="also list the ones the team closed as its own")
+    p.add_argument("--tidy", action="store_true", help=f"move the settled ones to {lint.SETTLED}")
     command("placeholders", "list the placeholders still to fill in the files the project owns")
     p = command("research-find", "find earlier research in every project", project=False)
     p.add_argument("words", nargs="+", help="words that must all appear in the research")
@@ -1252,7 +1264,8 @@ def main(argv=None):
         if a.cmd == "lint":
             return lint.cmd_lint(resolve_project(a.project), a.strict)
         if a.cmd == "assumptions":
-            return lint.cmd_assumptions(resolve_project(a.project))
+            return lint.cmd_assumptions(resolve_project(a.project), ours=a.ours or (), why=a.why, tried=a.tried, said=a.said,
+                                        tidied=a.tidy, everything=a.all)
         if a.cmd == "placeholders":
             return lint.cmd_placeholders(resolve_project(a.project))
         if a.cmd == "research-find":

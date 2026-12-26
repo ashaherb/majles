@@ -324,7 +324,7 @@ every agent automatically, and each rule is short and carries its reason:
 - `asking.md`: the developer's words, verbatim; when to ask, and when to decide.
 - `best-part.md`: slice 1's best part, finished and liked before anything
   wider.
-- `assumptions.md`: every limit the team assumed is registered, cited, and
+- `assumptions.md`: a limit that takes something from the user is registered and
   brought to the developer to confirm or lift.
 - `tokens.md`: short-lived agents, short reports, short standing text.
 - `writing.md`: every document opens with a TLDR and your call, within a word

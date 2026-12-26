@@ -1,57 +1,64 @@
-# Assumptions: limits nobody asked for
+# Assumptions: limits nobody agreed to
 
-A limit is anything that forbids, requires, caps or allows one way only: "never
-X", "Y must", "only Z", "at most N". The developer states some. Agents make up
-the rest while they work, and a made-up limit with no source looks exactly like
-the developer's own. So every limit the team assumes is clear, visible, vocal
-and reversible.
+Most calls the team makes are its own. A few take something the developer
+never agreed to give up. Those few are assumptions: written down, shown to
+the developer, easy to lift.
+
+## What is an assumption
+
+A limit the developer did not state, of one of these kinds:
+
+- **It leaves something out:** what the user can't do, or which person, device
+  or language can't use it.
+- **It overrules the user:** the product refuses, changes, drops or stops what
+  they told it to do, or acts by itself where they gave no order.
+- **It costs them:** they wait, pay, lose something they made, or give
+  something away.
+- **It holds the product back:** it rules out a whole kind of tool, technique,
+  picture, motion or sound, or sets a budget that stops work ("no animation on
+  load", "plain CSS only", "images under 40 KB").
+- **It binds the developer:** their money, their time, work that must wait.
+
+Everything else is **the team's call**: one number, rule or shape where another
+would do as well, and how things are tuned, built inside, or checked. It gets no
+`A-N`; its reason goes where it lives: the spec, the ADR, the test, the data. A
+rule the project writes says `(team's call)`, so nobody takes it for the
+developer's.
 
 ## Register it before you rely on it
 
-An agent that introduces a limit the developer did not state adds it to
-`docs/assumptions.md` first, as `A-N` with `Status: assumed`: the limit, why,
-who assumed it and when, what it costs the user, every place it is enforced, and
-how to lift it. Then it may write the limit into a rule, an ADR, a spec, a test,
-a gate or the code, and it adds each new place to the entry's `Enforced in:`.
+The agent adds it to `docs/assumptions.md` as `A-N`, `Status: assumed`, in the
+format there. Each place that applies it cites the `A-N`; a code marker reads
+`ASSUMPTION(A-N: why)`. A limit the developer's words cover cites the `d-N`.
+Majles's shared rules are exempt; `majles detach` makes one the project's own.
 
-A limit the developer's words already cover cites them and needs no entry.
+Every agent's report ends with `Assumptions I added: A-N, A-M`, or `none`. The
+main session holds each to the list above.
 
-## Every limit cites where it came from
+## At most ten wait
 
-Each "never", "must", "only" or "at most" in a rule the project writes, an ADR,
-a spec, a test or a gate's config cites the developer's words
-(`docs/direction.md#d-N`) or an assumption (`A-N`). A code marker carries its id:
-`ASSUMPTION(A-N: why)`. A test that guards a limit names the same id.
-
-Majles's shared rules are exempt: the developer took them on by choosing Majles,
-and `majles detach` makes one the project's own to change.
-
-`majles lint` reports an uncited limit in a rule, ADR or spec, and a marker with
-no id; `majles lint --strict` fails on them. It always fails on a cited id that
-is missing from the register or already lifted.
-
-## Every report says what it assumed
-
-Every agent's report ends with one line, `Assumptions I added: A-N, A-M` or
-`Assumptions I added: none`. The main session checks each one is in the register.
+With ten `assumed`, none is added until one is settled: ask the developer, build
+it so the limit goes away, or find it was the team's call. The main session closes
+that last kind: `majles assumptions --ours A-N --why "..."`. The critic checks
+each at the gate.
 
 ## The developer confirms or lifts each one
 
-Each session opens with a notice of the assumptions still `assumed`, with their
-age in days; `majles assumptions` lists them all by status. The main session
-brings the open ones to the developer two at a time, oldest first, in one
-question that a short reply answers (`talking.md`). Each is named in plain
-words, what it limits and what it costs the user, with its id after ("the
-assumption that sessions last under an hour (A-N)"), never the id alone. The
-question is keep or lift, with keeping as the default: "Keep both, or lift
-one? (default: keep both)".
+The main session brings the
+two that cost the most in one question (`talking.md`), in plain words, never the id alone: "Keep both, or
+lift one? (default: keep both)".
 
-- **Confirm:** record their words in `docs/direction.md` as `d-N`, set the entry
-  to `confirmed`, with `Decided: d-N`.
-- **Lift:** record their words as `d-N`, remove the limit from every place in
-  `Enforced in:` in one pull request, and set the entry to `lifted`, with
-  `Decided: d-N`. The entry stays, so the history does too.
+- **Confirm:** record their words as `d-N`; the entry becomes `confirmed`, with
+  `Decided: d-N`.
+- **Lift:** record their words, remove the limit from every place in `Enforced
+  in:` in one pull request; the entry becomes `lifted`, with `Decided: d-N`.
 
-**Why:** in an earlier project, limits agents made up read as the developer's
-decisions. They held the product back for days, and lifting one meant hunting
-for every place that enforced it.
+A try's message and file name up to three that show in it. One they tried and
+let stand closes with `--tried slice-N --said d-N`. They can lift it.
+
+`majles assumptions --tidy` moves settled entries to
+`docs/assumptions-settled.md`, where their ids still resolve.
+
+**Why:** in one project, limits agents made up read as the developer's and held
+the product back for days. In the next every limit was registered, 470 waited,
+and the ones that mattered were lost among them.

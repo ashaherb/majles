@@ -176,10 +176,18 @@ But look harder first.
 
 ## Assumptions
 
-A "never", "must", "only" or "at most" in the work you review that cites
-neither the developer's words (`d-N`) nor an assumption (`A-N`) is a finding.
+A limit in the work you review that leaves the user out, overrules them, costs
+them or holds the product back needs a source: the developer's words (`d-N`) or
+an assumption (`A-N`). With neither, it is a finding. So is an `A-N` for what is
+only the team's call.
 
-Before you rely on a limit the developer did not state, register it in
-`docs/assumptions.md` as `A-N`, and cite that id wherever you write the limit
-(`.claude/rules/assumptions.md`). End your report with one line:
+At a gate, read what the team closed as its own since the last one: `majles
+assumptions --all` lists each under "The team's call", with its date and reason.
+One that is such a limit goes back to `assumed`, as a finding. For one closed as
+`tried in` a slice, check the `d-N`: said after that try, about that limit.
+
+A limit the developer did not state, of a kind `.claude/rules/assumptions.md`
+lists, goes in `docs/assumptions.md` as `A-N` before you rely on it, and its id
+wherever you write it. Any other choice is the team's call: give its reason
+where it lives, and no `A-N`. End your report with one line:
 `Assumptions I added: A-N, A-M`, or `Assumptions I added: none`.

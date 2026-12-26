@@ -354,12 +354,14 @@ the three.
 
 ### What we assumed for you
 
-Agents set limits as they work: "never", "must", "only", "at most". A limit you did not
-state is an assumption, and it is never written down as if it were yours. The agent
-registers it first in `docs/assumptions.md`, as `A-1`, `A-2` and so on: the limit, why,
-who assumed it and when, what it costs you, every place it is enforced, and how to lift
-it. Every limit in a rule, ADR, spec, test or gate then cites either your words (`d-N`)
-or its `A-N`, and every agent's report ends with the assumptions it added.
+Agents make many small choices as they work, and most are theirs to make. A few put a
+limit on you or your users that you never agreed to: someone or some device is left out,
+the product overrules what a person told it, they wait or lose something, or a whole kind
+of tool or look is ruled out. That is an assumption, and it is never written down as if it
+were yours. The agent registers it first in `docs/assumptions.md`, as `A-1`, `A-2` and so
+on: the limit, why, who assumed it and when, what it costs you, every place it is enforced,
+and how to lift it. Every agent's report ends with the assumptions it added. At most ten
+wait for you at once; a tuning number or a detail of how something is built is not one.
 
 Each session opens with the ones you have not answered, with their age:
 
@@ -369,10 +371,13 @@ Each session opens with the ones you have not answered, with their age:
 List them: majles assumptions
 ```
 
-Claude brings them to you by name, not by number, one question at a time, with keeping
-as the default. Keep one, and it is marked `confirmed`. Lift one, and every place that
-enforced it goes in the same pull request. `majles lint` reports a limit that cites no
-source (`--strict` fails on it), and both rendered pages show the list.
+Claude brings you the two that cost the most, by name, not by number, in one question, with
+keeping as the default. One you saw in a try and let stand stops waiting for you. Keep one, and it is marked `confirmed`. Lift one, and every place that
+enforced it goes in the same pull request. `majles lint` reports a limit in
+a project's rules or ADRs that names no source, and more than ten waiting (`--strict` fails
+on both). Both rendered pages show the ones waiting. The team closes its own calls with a
+reason and a date; `majles assumptions --all` and the decisions page list those too, so you
+can lift any you disagree with.
 
 ### The board
 
@@ -670,6 +675,7 @@ majles lint                   check the research, ADR, size and main-branch rule
                               each limit came from, each document's TLDR and length, and
                               the screens against ui-defaults.md; --strict fails on these
 majles assumptions            the limits the team assumed, by status, with their age
+                              --all: the team's own calls too; --tidy: file the settled ones
 majles placeholders           list the setup placeholders left in the project's files
 majles check                  what the session-start hook runs; quiet unless there is news;
                               --prompt is the prompt hook's restart reminder

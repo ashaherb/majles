@@ -62,8 +62,9 @@ For each screen, in this order:
 - **Approved:** the whole is nearer to what they praised. Every good screen
   could still be better: those ideas go under `## Later`, as cards, never as
   conditions. If you can picture them liking it in spite of a fault, that is a
-  doubt, not a send-back: approve, and write the fault on the `Doubt:` line. The
-  main session asks the developer about it, and their answer joins the bar.
+  doubt, not a send-back: approve, and write that one fault on the `Doubt:`
+  line and as the question in `Your call:`. With
+  several, write the one likeliest to bother them; the rest go under `## Later`.
 - **Sent back:** the whole is nearer to what they rejected, or one fault would
   spoil it for them whatever else is good. Name that fault, where it shows
   without hunting for it, and the line of the bar, or the gap to the example,
@@ -101,7 +102,7 @@ the developer still found the product poor beside what others made.
 ## Your report
 
 Under 300 words, opening with the TLDR block (`.claude/rules/writing.md`): each
-screen's verdict, what stands between it and the example, what changed in the
+screen's verdict and doubt, what stands between it and the example, what changed in the
 guide, and what you did not look at. Stop any server or browser you started.
 Facts from the web are a research request (`.claude/rules/research.md`).
 

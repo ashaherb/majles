@@ -46,6 +46,7 @@ ART_LINE = re.compile(LINE.format("Art review"), re.I | re.M)
 VERDICT_LINE = re.compile(LINE.format("Verdict"), re.I | re.M)
 STAGE_LINE = re.compile(LINE.format("Stage"), re.I | re.M)
 BESIDE_LINE = re.compile(LINE.format("Beside"), re.I | re.M)
+DOUBT_LINE = re.compile(LINE.format("Doubt"), re.I | re.M)
 KEY_LINE = re.compile(r"^[ \t]*(?:[-*][ \t]*)?\**[A-Z][\w ']{1,30}\**:")  # another `Key: value` line
 REVIEWS = "art-direction/reviews"
 # `d-5`, `[d-5](…)`, `docs/direction.md#d-5`: the developer's words, cited first
@@ -294,11 +295,20 @@ def review_lacks(project, path):
     return None
 
 
+def doubts(project, paths):
+    """What these approved reviews leave for the developer to answer."""
+    out = []
+    for path in paths:
+        review = (project / path).read_text(encoding="utf-8", errors="replace")
+        out += [d.strip() for d in DOUBT_LINE.findall(review) if not re.match(r"(?:none|nothing|n/a)?[\s.]*$", d, re.I)]
+    return out
+
+
 def art_review(project, text):
     values = art_lines(text)
     if not values:
         return Item(ART, MISSING, "no `Art review:` line naming the art director's reviews of these screens")
-    lacks, found = [], []
+    lacks, found, approved = [], [], []
     for value in values:
         if NONE_WHY.match(value):
             entry = said(project, NONE_WHY.match(value).group(1))
@@ -311,9 +321,11 @@ def art_review(project, text):
         paths = [p.strip(" `<>") for p in value.split(",") if p.strip(" `<>")]
         lacks += [why for why in (review_lacks(project, p) for p in paths) if why]
         found += paths
+        approved += paths
     if lacks:
         return Item(ART, MISSING, "; ".join(lacks))
-    return Item(ART, PRESENT, ", ".join(found))
+    asks = doubts(project, approved)
+    return Item(ART, PRESENT, ", ".join(found) + "".join(f"; ask the developer: {d}" for d in asks))
 
 
 def complaints(text):

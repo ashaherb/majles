@@ -24,9 +24,9 @@ moves one out of "Proposed".
   (at a week's pace, only the built one). v0, and a fix that restores an
   approved look, need none.
 - The verdict is **Approved** or **Sent back**. A change the screen needs means
-  Sent back; there is no approval with changes. A fault the developer may not
-  mind is a `Doubt:` on an approved review: the main session asks them at the
-  next try, and their answer joins the bar.
+  Sent back; there is no approval with changes. One fault the developer
+  may not mind is a `Doubt:` on an approved review: `majles try-check` prints
+  it, the main session asks it with the try, and their answer joins the bar.
 - Sent back means not merged. After two send-backs of one screen, the main
   session shows the developer ours beside the example, with one question.
 - The try file names each review on its `Art review:` line, and

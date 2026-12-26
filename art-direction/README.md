@@ -42,7 +42,7 @@ Beside: <the example in bar.md, or "proposed, <which>">
 Doubt: none | <the one fault the developer may not mind, for them to answer>
 
 > **TLDR.** The verdict, and what decides it.
-> **Your call:** nothing, or the one question after two send-backs.
+> **Your call:** nothing, the doubt, or the one question after two send-backs.
 > **Next:** who does what.
 
 ## The first five seconds
@@ -64,3 +64,4 @@ What would make it better and would not change their answer, as cards.
 
 `majles try-check` reads `Verdict:` and `Stage:`: only `Approved` at `built`,
 beside an example the developer gave, lets a build be called ready to try.
+It prints each `Doubt:`, to ask the developer with the try.

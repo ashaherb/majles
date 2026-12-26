@@ -73,10 +73,10 @@ class TryCheck(unittest.TestCase):
         self.assertIn("present           screens:", out)
 
     def review(self, verdict="Approved", stage="built", where="art-direction/reviews/home-built.md",
-               beside="the week view (d-2)"):
+               beside="the week view (d-2)", doubt="none"):
         page = self.project / where
         page.parent.mkdir(parents=True, exist_ok=True)
-        page.write_text(f"# Home\n\nVerdict: {verdict}\nStage: {stage}\nBeside: {beside}\n", encoding="utf-8")
+        page.write_text(f"# Home\n\nVerdict: {verdict}\nStage: {stage}\nBeside: {beside}\nDoubt: {doubt}\n", encoding="utf-8")
         return where
 
     def lock(self, **extra):
@@ -85,6 +85,15 @@ class TryCheck(unittest.TestCase):
     def with_review(self, value):
         self.write(TRY.replace("Languages: en, ar\n", f"Languages: en, ar\nArt review: {value}\n"))
         return self.missing().get("art-review")
+
+    def test_a_doubt_on_an_approved_review_is_printed_for_the_developer(self):
+        self.lock()
+        for doubt, asked in (("none", False), ("None.", False), ("", False), ("the trees look like balloons", True)):
+            text = f"Art review: {self.review(doubt=doubt)}"
+            item = trycheck.art_review(self.project, text)
+            self.assertEqual(item.status, trycheck.PRESENT, doubt)
+            self.assertEqual("ask the developer" in item.detail, asked, doubt)
+        self.assertIn("balloons", item.detail)
 
     def test_the_screens_need_an_approved_review_of_the_build(self):
         self.lock()

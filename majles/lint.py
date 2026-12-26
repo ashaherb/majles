@@ -151,7 +151,7 @@ def lint(project, strict=False):
     found, uncited = trace(project)
     unproven, no_bars, _ = evidence.lint_bars(project)
     out += found + unproven
-    out += uncited + lint_writing(project)[0] + lint_ui(project) + no_bars if strict else []
+    out += uncited + lint_waiting(project) + lint_writing(project)[0] + lint_ui(project) + no_bars if strict else []
     # Before setup, placeholders are expected; after it (no setup block in CLAUDE.md), one left is a slip.
     if setup_done(project):
         out += [f"{f}: placeholder left after setup" for f in placeholders(project)]
@@ -276,20 +276,35 @@ def lint_writing(project):
 
 # ---------------------------------------------------------------- assumptions
 #
-# docs/assumptions.md registers every limit the team assumed (.claude/rules/assumptions.md).
-# lint traces each limit to the developer's words (d-N) or an assumption (A-N), check names
-# the ones still open, and `majles assumptions` lists them all (DECISIONS.md, entry 15).
+# docs/assumptions.md registers each limit the team put on the user without asking
+# (.claude/rules/assumptions.md). lint resolves every cited A-N, and holds the rules a project
+# writes and its ADRs to a source: the developer's words (d-N), an assumption (A-N) or the
+# team's call.
+# check names the ones still open, and `majles assumptions` lists, settles and tidies them
+# (DECISIONS.md, entries 15 and 59).
 
 REGISTER = "docs/assumptions.md"
+SETTLED = "docs/assumptions-settled.md"  # entries nobody waits on, moved here by --tidy
+SETTLED_HEAD = """# Settled assumptions
+
+Moved here by `majles assumptions --tidy`, oldest first: confirmed or lifted by the
+developer, or found to be the team's call. Their ids still resolve, and are never used
+again. The open ones are in `docs/assumptions.md`.
+"""
 ENTRY = re.compile(r"^##\s+A-(\d+)\.?\s+(.*)$")
+SECTION = re.compile(r"^##?\s")  # what ends an entry; a ### inside one belongs to it
+TRIES = "docs/status/tries"
+OURS = re.compile(r"(?:team's call, \d{4}-\d{2}-\d{2}: \S|tried in ([\w-]+), \d{4}-\d{2}-\d{2})", re.I)
 A_ID = re.compile(r"\bA-\d+\b")
 D_ID = re.compile(r"\bd-\d+\b")
 DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
-STATUSES = ("assumed", "confirmed", "lifted")
+STATUSES = ("assumed", "confirmed", "lifted", "ours")  # ours: the team's call, not the developer's to answer
+MAX_WAITING = 10  # more than the developer can answer, and the ones that matter get lost
 ENTRY_FIELDS = ("Status", "Assumed by", "Why", "Costs the user", "Enforced in", "To lift")
 # A limit forbids, requires, caps or allows one way only. Four words find most of them; the
 # heuristic is kept this simple on purpose, and a false alarm is fixed by citing a source.
 LIMIT = re.compile(r"\b(never|must|only|at most)\b", re.I)
+TEAMS_CALL = re.compile(r"\(team's call\b", re.I)
 MARKER = re.compile(r"ASSUMPTION\((A-\d+\b)?")
 NOTICE_NAMES = 5  # the session notice names this many open assumptions, then counts the rest
 
@@ -306,21 +321,22 @@ def unfenced(lines):
 
 
 def register(project):
-    """The entries of docs/assumptions.md, oldest first: dicts with the id, the limit, the
-    line the entry starts on, its status and its `Key: value` lines. [] with no register."""
-    path = project / REGISTER
-    if not path.is_file():
-        return []
-    entries, current = [], None
-    for n, line in unfenced(read_lines(path)):
-        m = ENTRY.match(line)
-        if m:
-            current = {"id": f"A-{m.group(1)}", "limit": m.group(2).strip(), "line": n, "lines": []}
-            entries.append(current)
-        elif line.startswith("#"):
-            current = None
-        elif current is not None:
-            current["lines"].append(line)
+    """The entries of docs/assumptions.md, then the settled ones, oldest first: dicts with the
+    id, the limit, the file and line the entry starts on, its status and its `Key: value`
+    lines. [] with no register."""
+    entries = []
+    for rel in (REGISTER, SETTLED):
+        path, current = project / rel, None
+        for n, line in unfenced(read_lines(path)) if path.is_file() else ():
+            m = ENTRY.match(line)
+            if m:
+                current = {"id": f"A-{m.group(1)}", "limit": m.group(2).strip(), "file": rel, "line": n,
+                           "lines": []}
+                entries.append(current)
+            elif SECTION.match(line):
+                current = None
+            elif current is not None:
+                current["lines"].append(line)
     for e in entries:
         e["status"] = (field(e["lines"], "Status") or "").lower()
     return entries
@@ -342,11 +358,17 @@ def age(entry, today):
     return f"{days} day{'s' if days != 1 else ''}"
 
 
-def lint_register(entries):
+def named_in_try(project, slice_name, number):
+    """Whether the try file of that slice names this assumption."""
+    path = project / TRIES / f"{slice_name}.md"
+    return path.is_file() and number in A_ID.findall(path.read_text(encoding="utf-8", errors="replace"))
+
+
+def lint_register(project, entries):
     """What each entry of the register is missing."""
     out, seen = [], set()
     for e in entries:
-        where = f"{REGISTER}:{e['line']}: {e['id']}"
+        where = f"{e['file']}:{e['line']}: {e['id']}"
         if e["id"] in seen:
             out.append(f"{where} is used twice; give the later entry the next free number")
         seen.add(e["id"])
@@ -357,18 +379,26 @@ def lint_register(entries):
             out.append(f"{where}: `Assumed by:` needs the date, as YYYY-MM-DD")
         if e["status"] in ("confirmed", "lifted") and not D_ID.search(field(e["lines"], "Decided") or ""):
             out.append(f"{where} is {e['status']} with no `Decided: d-N` citing the developer's words")
+        if e["status"] == "ours":
+            m = OURS.match(field(e["lines"], "Decided") or "")
+            if not m:
+                out.append(f"{where} is ours with no `Decided: team's call, YYYY-MM-DD: why` or "
+                           "`Decided: tried in slice-N, YYYY-MM-DD`")
+            elif m.group(1) and not named_in_try(project, m.group(1), e["id"]):
+                out.append(f"{where} says the developer let it stand in a try, but {TRIES}/{m.group(1)}.md "
+                           "does not name it")
     return out
 
 
 def limit_files(project):
-    """The rules the project wrote (not Majles's shared ones, which it can detach), the
-    ADRs and the specs: where a limit is set in words."""
+    """(the rules the project wrote, not Majles's shared ones, which it can detach, and the
+    ADRs; the specs): where a limit is set in words."""
     shared = set(load_lock(project).get("files", {})) if has_lock(project) else set()
     rules = [p for p in sorted((project / ".claude" / "rules").glob("*.md"))
              if p.relative_to(project).as_posix() not in shared]
     adrs = sorted((project / "docs" / "adr").glob("[0-9][0-9][0-9][0-9]-*.md"))
     specs = [p for p in sorted((project / "docs" / "specs").glob("*.md")) if p.name != "README.md"]
-    return rules + adrs + specs
+    return rules + adrs, specs
 
 
 def units(lines):
@@ -410,12 +440,14 @@ def markers(project):
 def trace(project):
     """(findings, warnings): where the project's limits came from.
 
-    A cited A-N that is not in the register, or was lifted, is a finding. A limit word in
-    a paragraph that cites no d-N or A-N, and a marker with no A-N, are warnings, and
-    findings under `lint --strict`. Limits are not traced while SETUP.md is still there,
+    A cited A-N that is not in the register, or was lifted, is a finding. In a rule the
+    project wrote, which reads as the developer's, and in an ADR, which can rule out a whole
+    kind of tool, a limit word in a paragraph that names no d-N, A-N or team's call is a
+    warning; so is a marker with no A-N. They are findings under `lint --strict`. A spec is
+    full of small rules that are the team's, so there only the ids are checked. Limits are not traced while SETUP.md is still there,
     since setup is still writing the project's own files."""
     entries = register(project)
-    found = lint_register(entries)
+    found = lint_register(project, entries)
     status = {e["id"]: e["status"] for e in entries}
     warnings = []
 
@@ -426,16 +458,17 @@ def trace(project):
             elif status[i] == "lifted":
                 found.append(f"{where}: cites {i}, which was lifted; remove the limit here")
 
-    for path in limit_files(project):
+    held, specs = limit_files(project)
+    for path in held + specs:
         rel, lines = path.relative_to(project).as_posix(), read_lines(path)
         for n, line in unfenced(lines):
             cited(f"{rel}:{n}", A_ID.findall(line))
-        if (project / SETUP_GUIDE).exists():
+        if path in specs or (project / SETUP_GUIDE).exists():
             continue
         for n, text in units(lines):
             word = LIMIT.search(text)
-            if word and not A_ID.search(text) and not D_ID.search(text):
-                warnings.append(f"{rel}:{n}: \"{word.group(0)}\" cites no d-N or A-N: {text[:70]}")
+            if word and not any(source.search(text) for source in (A_ID, D_ID, TEAMS_CALL)):
+                warnings.append(f"{rel}:{n}: \"{word.group(0)}\" names no d-N, A-N or (team's call): {text[:70]}")
     for rel, n, text in markers(project):
         for m in MARKER.finditer(text):
             if m.group(1):
@@ -443,6 +476,13 @@ def trace(project):
             else:
                 warnings.append(f"{rel}:{n}: ASSUMPTION( with no id: write ASSUMPTION(A-N: why)")
     return found, warnings
+
+
+def lint_waiting(project):
+    """A warning when more assumptions wait than the developer can answer."""
+    n = sum(e["status"] == "assumed" for e in register(project))
+    return [f"{REGISTER}: {n} wait for the developer, at most {MAX_WAITING}: close the team's own with "
+            f"`{SELF} assumptions --ours A-N ... --why ...` (.claude/rules/assumptions.md)"] if n > MAX_WAITING else []
 
 
 def assumptions_notice(project, today=None):
@@ -457,28 +497,114 @@ def assumptions_notice(project, today=None):
     lines += [f"  {e['id']}, {age(e, today)}: {e['limit']}" for e in waiting[:NOTICE_NAMES]]
     if n > NOTICE_NAMES:
         lines.append(f"  and {n - NOTICE_NAMES} more")
+    if n > MAX_WAITING:
+        lines.append(f"At most {MAX_WAITING} should wait. Before asking the developer about any, sort them by the test in "
+                     f".claude/rules/assumptions.md and close the team's own: {SELF} assumptions --ours A-N ... --why '...'")
     lines.append(f"List them: {SELF} assumptions")
     return "\n".join(lines)
 
 
-def cmd_assumptions(project, today=None):
+def register_lines(project):
+    """docs/assumptions.md as lines with their endings, ready to rewrite. Refuses a file with
+    a code fence left open, since where its entries end is then a guess."""
+    path = project / REGISTER
+    if not path.is_file():
+        raise MajlesError(f"no {REGISTER}")
+    with path.open(encoding="utf-8", newline="") as f:
+        lines = f.read().splitlines(keepends=True)
+    if sum(line.lstrip().startswith("```") for line in lines) % 2:
+        raise MajlesError(f"{REGISTER} has a code fence (```) that is never closed: close it first; nothing was changed")
+    return lines
+
+
+def write_lines(path, text):
+    with path.open("w", encoding="utf-8", newline="") as f:
+        f.write(text)
+
+
+def mark_ours(project, ids, why=None, tried=None, today=None):
+    """Closes open entries as the team's call, with the reason and the day, or as ones the
+    developer saw in a try and let stand. All of them, or none when one can't be."""
+    ids = list(dict.fromkeys(i.upper().strip(",") for i in ids))
+    lines, entries = register_lines(project), register(project)
+    if bool(why) == bool(tried):
+        raise MajlesError('say why with --why "...", or name the try that showed them with --tried slice-N')
+    status = collections.defaultdict(list)
+    for e in entries:
+        status[e["id"]].append(e["status"] if e["file"] == REGISTER else "settled")
+    twice = [i for i in ids if len(status[i]) > 1]
+    if twice:
+        raise MajlesError(f"used by more than one entry, so nothing was changed: {', '.join(twice)}")
+    wrong = [i for i in ids if status[i] != ["assumed"]]
+    if wrong:
+        raise MajlesError(f"not waiting in {REGISTER}, so nothing was changed: {', '.join(wrong)}")
+    unnamed = [i for i in ids if tried and not named_in_try(project, tried, i)]
+    if unnamed:
+        raise MajlesError(f"{TRIES}/{tried}.md does not name them, so nothing was changed: {', '.join(unnamed)}")
+    day = (today or datetime.date.today()).isoformat()
+    decided = f"tried in {tried}, {day}" if tried else f"team's call, {day}: {' '.join(why.split())}"
+    shown = [line for _, line in unfenced(lines)]
+    for e in entries:
+        if e["id"] in ids:
+            n = next(n for n in range(e["line"], len(shown)) if field([shown[n]], "Status") is not None)
+            end = lines[n][len(lines[n].rstrip("\r\n")):] or "\n"
+            lines[n] = f"Status: ours{end}Decided: {decided}{end}"
+    write_lines(project / REGISTER, "".join(lines))
+    print(f"Closed as the team's call: {', '.join(ids)}")
+
+
+def tidy(project):
+    """Moves every settled entry out of docs/assumptions.md, word for word."""
+    lines, settled = register_lines(project), project / SETTLED
+    done = {e["line"] for e in register(project) if e["file"] == REGISTER and e["status"] in STATUSES[1:]}
+    if not done:
+        print(f"Nothing settled to move out of {REGISTER}")
+        return
+    keep, moved, moving = [], [], False
+    for n, line in unfenced(lines):
+        if SECTION.match(line):
+            moving = n in done
+        (moved if moving else keep).append(lines[n - 1])
+    before = SETTLED_HEAD
+    if settled.is_file():
+        with settled.open(encoding="utf-8", newline="") as f:
+            before = f.read()
+    write_lines(settled, before.rstrip("\r\n") + "\n\n" + "".join(moved).strip("\r\n") + "\n")
+    write_lines(project / REGISTER, "".join(keep).rstrip("\r\n") + "\n")
+    print(f"Moved {len(done)} settled entr{'ies' if len(done) != 1 else 'y'} to {SETTLED}")
+
+
+def cmd_assumptions(project, today=None, ours=(), why=None, tried=None, tidied=False, everything=False):
     if not project.is_dir():
         raise MajlesError(f"{project} is not a directory")
+    if ours:
+        mark_ours(project, ours, why, tried, today)
+    if tidied:
+        tidy(project)
+    if ours or tidied:
+        return 0
     entries = register(project)
     if not entries:
         print(f"{project.name}: nothing assumed yet ({REGISTER})")
         return 0
     today = today or datetime.date.today()
     heads = {"assumed": "Assumed, waiting for the developer", "confirmed": "Confirmed by the developer",
-             "lifted": "Lifted"}
+             "lifted": "Lifted", "ours": "The team's call"}
     for status in (*STATUSES, None):
         group = [e for e in entries if (e["status"] if e["status"] in STATUSES else None) == status]
         if status is None and not group:
             continue
-        print(f"{heads.get(status, 'No valid status (see majles lint)')} ({len(group)})")
+        if status == "ours" and not group:
+            continue
+        hidden = status == "ours" and not everything  # nobody waits on these, and there can be hundreds
+        print(f"{heads.get(status, 'No valid status (see majles lint)')} ({len(group)})"
+              + (f": list them with {SELF} assumptions --all" if hidden else ""))
+        if hidden:
+            continue
         for e in group:
             when = age(e, today) if status == "assumed" else (field(e["lines"], "Decided") or "not decided")
             print(f"  {e['id']}  {when}  {e['limit']}")
+    print(f"Next free number: A-{1 + max(int(e['id'][2:]) for e in entries)}")
     return 0
 
 
@@ -549,7 +675,7 @@ def cmd_lint(project, strict=False):
     findings = lint(project, strict)
     unwritten, info = lint_writing(project)
     _, no_bars, old = evidence.lint_bars(project)
-    warnings = [] if strict else trace(project)[1] + unwritten + lint_ui(project) + no_bars
+    warnings = [] if strict else trace(project)[1] + lint_waiting(project) + unwritten + lint_ui(project) + no_bars
     for f in findings:
         print(f)
     for w in warnings:

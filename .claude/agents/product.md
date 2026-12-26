@@ -62,7 +62,8 @@ describes, and hand your changes over as a `bd` block at the end of your report.
 
 ## Assumptions
 
-Before you rely on a limit the developer did not state, register it in
-`docs/assumptions.md` as `A-N`, and cite that id wherever you write the limit
-(`.claude/rules/assumptions.md`). End your report with one line:
+A limit the developer did not state, of a kind `.claude/rules/assumptions.md`
+lists, goes in `docs/assumptions.md` as `A-N` before you rely on it, and its id
+wherever you write it. Any other choice is the team's call: give its reason
+where it lives, and no `A-N`. End your report with one line:
 `Assumptions I added: A-N, A-M`, or `Assumptions I added: none`.

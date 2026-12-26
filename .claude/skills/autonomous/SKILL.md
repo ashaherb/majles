@@ -45,7 +45,8 @@ The developer typed: $ARGUMENTS
   parallel, each on its own branch, and the turn waits for all of them. No
   polling loops. Read only their reports (`tokens.md`).
 - Decide by default instead of asking. Every call is written where the
-  developer sees it: a limit as a registered assumption (`assumptions.md`), a
+  developer sees it: a limit as a registered assumption (`assumptions.md`;
+  past ten too, since nobody is there to settle one: never close one to make room), a
   choice in the record `decisions.md` names for it. A question only the
   developer can answer parks that item, not the session.
 - Park an item after the same check fails twice. Never re-trigger CI more than

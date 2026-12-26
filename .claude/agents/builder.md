@@ -94,7 +94,7 @@ Operational behaviour, such as shutdown, retries, timeouts and health checks,
 follows the ops runbooks in `ops/runbooks/`. Where none exists for a failure you
 are handling, say so rather than inventing the behaviour.
 
-A shortcut taken while a decision is pending gets an entry in
+A shortcut taken while the developer's decision is pending gets an entry in
 `docs/assumptions.md` and a marker in the code, `ASSUMPTION(A-N: <why>)`, and
 goes in your report. Never leave one unreported.
 
@@ -119,7 +119,8 @@ than the code.
 
 ## Assumptions
 
-Before you rely on a limit the developer did not state, register it in
-`docs/assumptions.md` as `A-N`, and cite that id wherever you write the limit
-(`.claude/rules/assumptions.md`). End your report with one line:
+A limit the developer did not state, of a kind `.claude/rules/assumptions.md`
+lists, goes in `docs/assumptions.md` as `A-N` before you rely on it, and its id
+wherever you write it. Any other choice is the team's call: give its reason
+where it lives, and no `A-N`. End your report with one line:
 `Assumptions I added: A-N, A-M`, or `Assumptions I added: none`.

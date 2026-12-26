@@ -117,6 +117,8 @@ majles sync --apply        # moves the renamed rule to .claude/rules/majles.md
 ```bash
 majles lint [project] [--strict]   # read only; exit 0 when clean, 1 otherwise
 majles assumptions [project]       # the register, by status, with each open one's age
+majles assumptions --ours A-N ... --why "..."   # close the team's own; --tried slice-N for one seen in a try
+majles assumptions --all           # list those too; --tidy moves the settled ones to their own file
 majles research-find <words...>    # earlier research in every project, newest first
 ```
 
@@ -134,13 +136,16 @@ not flooded with findings about work already done.
 
 `lint` also traces each limit to its source (`.claude/rules/assumptions.md`,
 `DECISIONS.md` entry 15). A cited `A-N` must be an entry in `docs/assumptions.md`
-that is not lifted, and each entry needs `Status:` (assumed, confirmed or lifted),
+or `docs/assumptions-settled.md` that is not lifted, and each entry needs `Status:`
+(assumed, confirmed, lifted, or ours: the team's call),
 `Assumed by:` with a date, `Why:`, `Costs the user:`, `Enforced in:` and
-`To lift:`, plus `Decided: d-N` once confirmed or lifted; anything else fails.
-Two things only warn, and fail under `--strict`: a paragraph, list item or table
-row that says "never", "must", "only" or "at most" and cites no `d-N` or `A-N`,
-in a rule the project wrote, an ADR or a spec; and an `ASSUMPTION(` marker with
-no `A-N`. Code fences, headings and `**Why:**` paragraphs are skipped; so are
+`To lift:`, plus `Decided: d-N` once confirmed or lifted, or the reason and date once ours. One closed
+as tried must be named in that slice's try file. Anything else fails.
+Three things only warn, and fail under `--strict`: more than ten entries still
+`assumed`; a paragraph, list item or table row that says "never", "must", "only" or
+"at most" and names no `d-N`, `A-N` or `(team's call)`, in a rule the project wrote
+or an ADR; and an `ASSUMPTION(` marker with no `A-N`. A spec is not held to it: it is
+full of small rules that are the team's to set (entry 59). Code fences, headings and `**Why:**` paragraphs are skipped; so are
 Majles's shared rules, and limits altogether while `SETUP.md` is there. Markers
 are found with `git grep` over files git tracks or would track, leaving out
 Markdown and `.claude/`. The heuristic is four words on purpose: a false alarm
@@ -186,7 +191,8 @@ working tree. `majles board` deletes the no once `bd` is there.
 
 The notice also lists every assumption still `assumed` in `docs/assumptions.md`,
 oldest first with its age in days, at most five by name and the rest as a count.
-It reads only that file.
+Over ten, it says to sort them before asking the developer.
+It reads only that file and the settled one.
 `BD_VERSION` in `core.py` and `QUEUE_SETUP` in `cli.py` must match `template/SETUP.md`; a test
 in `test_template.py` fails when they drift.
 

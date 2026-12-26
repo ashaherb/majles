@@ -26,6 +26,16 @@ the bold first sentence of each entry since your project's version, and lists ev
   one, and `majles detach <path>` keeps yours for good, along with
   `.claude/rules/quality-bar.md` if your own rule covers it. `detach` now takes a file that
   sync reported but never recorded; before, it refused the very file sync told you to detach.
+- **Only a limit that takes something from you or your users waits for your answer.** One
+  counts when it leaves someone out, overrules what a person told the product, costs them,
+  rules out a whole kind of tool or look, or binds you. Tuning numbers and how things are
+  built are the team's call, with their reason in the spec. At most ten wait at once, you
+  are asked about the two that cost the most, and one you saw in a try and let stand stops
+  waiting. `majles assumptions --ours A-4 A-9 --why "..."` closes the team's own, `--all` and
+  the decisions page show you those, and `--tidy` moves the settled ones to
+  `docs/assumptions-settled.md`. Specs no longer need a source for every
+  "never" or "only"; rules you write and ADRs still do, and `(team's call)` is one.
+  Your step: if more than ten wait, ask the session to sort them with the new test first.
 
 ## 0.5.0: no "ready to try" until someone has used it, 26 December 2026
 

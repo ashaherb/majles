@@ -134,6 +134,19 @@ To lift: remove the check in `pay.py`.
         self.assertIn("<dt>To lift</dt><dd>remove the check in <code>pay.py</code>.</dd>", out)
         self.assertIn("<dt>Decided</dt><dd>d-3</dd>", out)
 
+    def test_settled_ones_are_read_and_the_teams_calls_come_last_and_folded(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "assumptions.md"
+            p.write_text(self.REGISTER, encoding="utf-8")
+            p.with_name(rd.SETTLED).write_text("# Settled\n\n## A-3. No friends yet\n\nStatus: confirmed\n\n"
+                                               "## A-4. Five workers a mine\n\nStatus: ours\nDecided: team's call, 2026-12-01: tuning\n", encoding="utf-8")
+            out = rd.render_assumptions(p)
+            self.assertEqual(rd.render_assumptions(p, only="assumed").count("<article"), 1)
+        self.assertIn("No friends yet", out)
+        self.assertLess(out.index("No friends yet"), out.index("<details>"))
+        self.assertIn("The team's own calls (1)", out)
+        self.assertRegex(out.split("<details>")[1], "Five workers a mine.*team's call, 2026-12-01: tuning")
+
     def test_no_register_renders_nothing(self):
         self.assertEqual(rd.render_assumptions(pathlib.Path("/nonexistent/assumptions.md")), "")
 

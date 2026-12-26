@@ -1541,6 +1541,7 @@ class Lint(Base):
 
 
 def entry(n, status="assumed", day="2026-11-01", decided=None, limit="Uploads are at most 5 MB"):
+    decided = decided or ("team's call, 2026-11-10: a tuning number" if status == "ours" else None)
     lines = [f"## A-{n}. {limit}", "", f"Status: {status}", f"Assumed by: builder, {day}",
              "Why: the host's free tier.", "Costs the user: no large photos.",
              "Enforced in: `src/upload.py`", "To lift: raise the cap in `src/upload.py`."]
@@ -1578,23 +1579,21 @@ class Assumptions(Base):
         self.register(entry(1, status="maybe"), entry(1, day="soon"), entry(3, "lifted"),
                       "## A-4. Bare\n\nStatus: assumed\n")
         found = "\n".join(lint.lint(self.project))
-        self.assertIn("A-1: `Status: maybe` must be one of assumed, confirmed, lifted", found)
+        self.assertIn("A-1: `Status: maybe` must be one of assumed, confirmed, lifted, ours", found)
         self.assertIn("A-1 is used twice", found)
         self.assertIn("A-1: `Assumed by:` needs the date", found)
         self.assertIn("A-3 is lifted with no `Decided: d-N`", found)
         self.assertIn("A-4 has no `Costs the user:` line", found)
 
     def test_a_limit_with_no_source_warns_and_fails_only_when_strict(self):
-        self.write("docs/specs/upload.md", "# Upload\n\nA photo is at most 5 MB.\n")
+        self.write("docs/adr/0001-upload.md", "# Upload\n\nA photo is at most 5 MB.\n")
         found, warnings = lint.trace(self.project)
         self.assertEqual(found, [])
         self.assertEqual(len(warnings), 1)
-        self.assertTrue(warnings[0].startswith('docs/specs/upload.md:3: "at most" cites no d-N or A-N'), warnings)
-        self.assertEqual(lint.lint(self.project), [])
-        self.assertEqual(lint.lint(self.project, strict=True), warnings)
+        self.assertTrue(warnings[0].startswith('docs/adr/0001-upload.md:3: "at most" names no d-N, A-N or'), warnings)
+        self.assertLessEqual(set(warnings), set(lint.lint(self.project, strict=True)))
         code, out = quiet(lint.cmd_lint, self.project)
-        self.assertEqual(code, 0)
-        self.assertIn("warning: docs/specs/upload.md:3", out)
+        self.assertIn("warning: docs/adr/0001-upload.md:3", out)
         self.assertEqual(quiet(lint.cmd_lint, self.project, True)[0], 1)
 
     def test_a_cited_limit_passes(self):
@@ -1609,8 +1608,14 @@ class Assumptions(Base):
         warnings = lint.trace(self.project)[1]
         self.assertEqual([w.split(":")[1] for w in warnings], ["4", "9"])
 
+    def test_the_teams_call_is_a_source_and_a_spec_needs_none(self):
+        # DECISIONS.md entry 59: a spec is full of small rules that are the team's to set.
+        self.write("docs/specs/game.md", "# Game\n\nA mine has room for at most five workers.\n")
+        self.write(".claude/rules/art.md", "# Art\n\n- Never more than two fonts (team's call: they load slowly).\n")
+        self.assertEqual(lint.trace(self.project), ([], []))
+
     def test_code_headings_and_why_paragraphs_are_not_limits(self):
-        self.write("docs/specs/a.md", "# Never mind\n\n```\nnever = 1\n```\n\n"
+        self.write(".claude/rules/a.md", "# Never mind\n\n```\nnever = 1\n```\n\n"
                    "**Why:** an earlier project never had one.\n")
         self.assertEqual(lint.trace(self.project), ([], []))
 
@@ -1659,25 +1664,134 @@ class Assumptions(Base):
         self.assertIn("A-1, ", msg)
 
     def test_the_lint_notice_counts_limits_with_no_source(self):
-        self.write("docs/specs/a.md", "# A\n\nNever cash.\n\nOnly cards.\n")
+        self.write(".claude/rules/a.md", "# A\n\nNever cash.\n\nOnly cards.\n")
         self.assertEqual(lint.lint_notice(self.project), "Lint: 2 limits with no source. Run: majles lint")
 
     def test_the_command_lists_them_by_status(self):
         self.register(entry(1), entry(2, "confirmed", decided="d-4"), entry(3, "lifted", decided="d-6"),
-                      entry(4, "maybe"))
+                      entry(4, "maybe"), entry(5, "ours"))
         code, out = quiet(lint.cmd_assumptions, self.project, self.TODAY)
         self.assertEqual(code, 0)
         self.assertEqual(out.splitlines(), [
             "Assumed, waiting for the developer (1)", "  A-1  10 days  Uploads are at most 5 MB",
             "Confirmed by the developer (1)", "  A-2  d-4  Uploads are at most 5 MB",
             "Lifted (1)", "  A-3  d-6  Uploads are at most 5 MB",
-            "No valid status (see majles lint) (1)", "  A-4  not decided  Uploads are at most 5 MB"])
+            "The team's call (1): list them with majles assumptions --all",
+            "No valid status (see majles lint) (1)", "  A-4  not decided  Uploads are at most 5 MB",
+            "Next free number: A-6"])
+
+    def test_more_than_ten_waiting_is_a_warning_and_the_notice_says_to_sort_them(self):
+        self.register(*[entry(n) for n in range(1, 11)])
+        self.assertEqual(lint.lint_waiting(self.project), [])
+        self.assertNotIn("--ours", lint.assumptions_notice(self.project, self.TODAY))
+        self.register(*[entry(n) for n in range(1, 12)])
+        self.assertIn("11 wait for the developer, at most 10", lint.lint_waiting(self.project)[0])
+        self.assertIn("majles assumptions --ours", lint.assumptions_notice(self.project, self.TODAY))
+        self.assertEqual(lint.lint(self.project), [], "a warning, until --strict")
+        self.assertIn("11 wait", "\n".join(lint.lint(self.project, strict=True)))
+        self.assertIn("warning: docs/assumptions.md: 11 wait", quiet(lint.cmd_lint, self.project)[1])
+
+    def read(self, rel):
+        return (self.project / rel).read_text(encoding="utf-8")
+
+    def ours(self, *args):
+        with mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", io.StringIO()) as err:
+            return bp.main(["assumptions", str(self.project), "--ours", *args]), err.getvalue()
+
+    def test_ours_closes_the_ones_named_with_the_reason_and_nothing_else(self):
+        self.register(entry(1), entry(2).replace("Status: assumed", "**Status:** Assumed"),
+                      entry(3, "confirmed", decided="d-4"))
+        before = self.read(lint.REGISTER)
+        self.assertEqual(self.ours("a-2", "--why", "a tuning  number")[0], 0)
+        today = datetime.date.today().isoformat()
+        self.assertEqual(self.read(lint.REGISTER), before.replace(
+            "**Status:** Assumed", f"Status: ours\nDecided: team's call, {today}: a tuning number"))
+        self.assertEqual(lint.lint(self.project), [])
+        listed = self.capture(bp.main, ["assumptions", str(self.project), "--all"])
+        self.assertIn(f"  A-2  team's call, {today}: a tuning number  Uploads", listed)
+
+    def capture(self, fn, *args):
+        with mock.patch("sys.stdout", io.StringIO()) as out:
+            fn(*args)
+        return out.getvalue()
+
+    def test_ours_refuses_what_it_cannot_close_and_changes_nothing(self):
+        good = "".join([entry(1), entry(2, "confirmed", decided="d-4"), entry(3), entry(3, limit="Another")])
+        why = ("--why", "tuning")
+        for text, args, said in ((good, ("A-1", "A-2", *why), "not waiting"), (good, ("A-1", "A-9", *why), "A-9"),
+                                 (good, ("A-3", *why), "more than one entry"), (good, ("A-1",), "say why"),
+                                 (good, ("A-1", *why, "--tried", "slice-1"), "say why"),
+                                 (good, ("A-1", "--tried", "slice-1"), "does not name them"),
+                                 (good + "```\nopen\n", ("A-1", *why), "never closed")):
+            self.write(lint.REGISTER, text)
+            code, err = self.ours(*args)
+            self.assertNotEqual(code, 0, args)
+            self.assertIn(said, err)
+            self.assertEqual(self.read(lint.REGISTER), text, args)
+
+    def test_one_let_stand_in_a_try_is_named_in_that_try_file(self):
+        self.register(entry(1))
+        self.write("docs/status/tries/slice-2.md", "## We assumed\n- No large photos (A-1)\n")
+        self.assertEqual(self.ours("A-1", "--tried", "slice-2")[0], 0)
+        self.assertEqual(lint.trace(self.project)[0], [])
+        self.write("docs/status/tries/slice-2.md", "## We assumed\n- No large photos (A-12)\n")
+        self.assertIn("tries/slice-2.md does not name it", lint.trace(self.project)[0][0])
+        self.register(entry(1, "ours", decided="d-3"))
+        self.assertIn("A-1 is ours with no `Decided: team's call", lint.trace(self.project)[0][0])
+
+    def test_a_section_inside_an_entry_moves_with_it_and_line_endings_stay(self):
+        long = entry(2, "confirmed", decided="d-4") + "### What they said\n\n```\n## not a heading\n```\n\n"
+        text = ("# R\n\n" + entry(1) + long + entry(3)).replace("\n", "\r\n")
+        (self.project / "docs").mkdir(exist_ok=True)
+        (self.project / lint.REGISTER).write_bytes(text.encode())
+        quiet(self.tidy)
+        left = (self.project / lint.REGISTER).read_bytes().decode()
+        self.assertNotIn("What they said", left)
+        self.assertEqual(left, text.replace(long.replace("\n", "\r\n"), "").rstrip() + "\n")
+        self.assertIn(long.strip().replace("\n", "\r\n"), (self.project / lint.SETTLED).read_bytes().decode())
+
+    def test_tidy_refuses_a_fence_left_open(self):
+        text = entry(1, "ours") + "```\nopen\n\n" + entry(2)
+        self.write(lint.REGISTER, text)
+        with mock.patch("sys.stderr", io.StringIO()) as err:
+            self.assertNotEqual(self.tidy(), 0)
+        self.assertIn("never closed", err.getvalue())
+        self.assertEqual(self.read(lint.REGISTER), text)
+        self.assertFalse((self.project / lint.SETTLED).exists())
+
+    def tidy(self):
+        return bp.main(["assumptions", str(self.project), "--tidy"])
+
+    def test_tidy_moves_settled_entries_word_for_word_and_their_ids_still_resolve(self):
+        kept, moved = [entry(1), entry(4)], [entry(2, "confirmed", decided="d-4"), entry(3, "ours")]
+        self.register(kept[0], *moved, kept[1])
+        self.write("docs/specs/a.md", "# A\n\nTwo doctors (A-2), three rooms (A-3).\n")
+        quiet(self.tidy)
+        left, settled = self.read(lint.REGISTER), self.read(lint.SETTLED)
+        self.assertIn("## A-1. An example", left, "the format example stays")
+        for e in kept:
+            self.assertIn(e.strip(), left)
+            self.assertNotIn(e.strip(), settled)
+        self.assertTrue(settled.endswith("".join(moved).rstrip("\n") + "\n"))
+        self.assertEqual([e["id"] for e in lint.register(self.project)], ["A-1", "A-4", "A-2", "A-3"])
+        self.assertEqual(lint.trace(self.project)[0], [])
+        self.assertIn("Next free number: A-5", quiet(lint.cmd_assumptions, self.project, self.TODAY)[1])
+
+    def test_tidy_twice_adds_to_the_settled_file(self):
+        self.register(entry(1, "ours"))
+        quiet(self.tidy)
+        self.write(lint.REGISTER, self.read(lint.REGISTER) + "\n" + entry(2, "ours"))
+        quiet(self.tidy)
+        self.assertEqual([e["id"] for e in lint.register(self.project)], ["A-1", "A-2"])
+        before = self.read(lint.SETTLED)
+        self.assertIn("Nothing settled", quiet(self.tidy)[1])
+        self.assertEqual(self.read(lint.SETTLED), before)
 
     def test_the_command_with_no_register(self):
         self.assertIn("nothing assumed yet", quiet(lint.cmd_assumptions, self.project)[1])
 
     def test_main_routes_lint_strict_and_assumptions(self):
-        self.write("docs/specs/a.md", "# A\n\nNever cash.\n")
+        self.write(".claude/rules/a.md", "# A\n\nNever cash.\n")
         with mock.patch("sys.stdout", io.StringIO()):
             self.assertEqual(bp.main(["lint", str(self.project)]), 0)
             self.assertEqual(bp.main(["lint", "--strict", str(self.project)]), 1)

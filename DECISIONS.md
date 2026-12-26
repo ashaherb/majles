@@ -1155,3 +1155,36 @@ default, and theirs to change. Work no user sees goes on beside it.
 
 **Consequence:** a team may wait on the developer's answer. `done-check slice-1` enforces it
 only where the plan has the line, so projects planned before it are not stopped.
+
+## 59. An assumption is a limit that takes something, not every "never"
+
+Problem. Entry 15 registered every limit an agent set, and only the developer could close
+one. In a real run that became 485 entries in 26 days: 470 still waiting, half a megabyte,
+from "phones are left out" to how often a cache refreshes. The developer had answered 16.
+What they would have lifted could not be found among the rest.
+
+Choice. A test decides what waits: the limit leaves someone or something out, overrules what
+the user told the product, costs them, rules out a whole kind of tool or look, or binds the
+developer. Everything else is the team's call, its reason in the spec, ADR, test or data. A
+fourth status, `ours`, closes those without an answer, always with a reason and a date, so the
+critic can read the new ones at each gate and the developer can lift one: `majles assumptions
+--all` and the decisions page list them. At most ten wait: a warning, since a synced project may
+have hundreds. One named with a try, and let stand by the developer who tried it, closes as
+`tried in slice-N`, which lint and `--tried` hold to that slice's try file. `--tidy` moves
+settled entries to `docs/assumptions-settled.md`. Lint stops asking specs for a source, and accepts
+`(team's call)` in rules and ADRs.
+
+Tried blind on entries whose answers were hidden. The first wording, "would someone using the
+product run into it", failed: it found 4 of 8 lifted limits and asked about 18 of 64 others.
+It would also have hidden the limits most often lifted in another project, on how things are built
+("no animation on load"), so ruling out a whole kind of thing became a test. The second
+wording, on four projects, found 19 of 25 lifted limits and asked about 10 of 64 fresh ones.
+Three of the 19 match the rule's own examples and prove nothing. Of the 6 missed, three were
+about how the team works, two about one behaviour, and one had gone in a redesign.
+
+Rejected: letting an assumption expire unanswered (silence is not a yes; a try is at least
+a look), and deleting the small ones (their reasons are still worth finding).
+
+**Consequence:** the team now decides alone what not to ask, so a wrong `ours` hides a limit.
+The critic's check and the open file are the guard. Entry 15 stands for what does wait. A
+project over ten sees the notice at every session until it sorts them.

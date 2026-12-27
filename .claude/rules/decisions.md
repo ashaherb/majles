@@ -83,5 +83,4 @@ Where `CLAUDE.md` records file paths instead (`docs/status/*.html`, for a
 project without Artifacts), render to those paths; that is the publishing.
 
 **Why:** if the pages are generated from the repo, they cannot drift from it.
-The decision log is too long to answer "where are we?"; the status page answers
-it in the developer's terms, with the real screens.
+The status page answers "where are we?" in the developer's terms.

@@ -42,8 +42,14 @@ The developer typed: $ARGUMENTS
   `CLAUDE.md` where there is no board. Skip issues labelled `developer` and
   anything assigned to the developer.
 - Run agents in the foreground. Several agent calls in one message run in
-  parallel, each on its own branch, and the turn waits for all of them. No
-  polling loops. Read only their reports (`tokens.md`).
+  parallel, each on its own branch, and the turn waits for all of them. Send as
+  many as `git.md` allows at once, of about the same size. No polling loops.
+  Read only their reports (`tokens.md`).
+- Merge each finished pull request the stop list lets you merge before you
+  start the next item. One that has to wait is parked: take an item that
+  doesn't need it. With none left, stack one pull request on it
+  (`git.md`), then end the run. List the parked ones in the report in the order
+  to merge them.
 - Decide by default instead of asking. Every call is written where the
   developer sees it: a limit as a registered assumption (`assumptions.md`;
   past ten too, since nobody is there to settle one: never close one to make room), a

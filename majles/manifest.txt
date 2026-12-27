@@ -51,6 +51,8 @@ shared tools/render_status.py
 shared tools/test_render_status.py
 shared tools/statusline.py
 shared tools/test_statusline.py
+shared tools/gate_step.py
+shared tools/test_gate_step.py
 once   template/CLAUDE.md -> CLAUDE.md
 once   template/README.md -> README.md
 once   template/SETUP.md -> SETUP.md

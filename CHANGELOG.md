@@ -5,12 +5,11 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it. Sync ope
 the bold first sentence of each entry since your project's version, and lists every
 `Your step:` line under "Steps only you can do".
 
-## Unreleased
+## 0.7.0: work that lands as it finishes, and checks that take turns, 28 December 2026
 
 - **Lifting a limit no longer asks you to edit an accepted ADR.** `majles lint` accepts an
   ADR that cites a lifted `A-N` once a `## Lifted` section at its end names the limit or
   the `d-N` that lifted it. Before, it reported every such line as one to remove.
-
 - **Finished work merges before anything is built on it.** Each unit starts from `main`, and
   no branch collects several. When one can't merge, the team takes work that doesn't need it.
 - **The team runs a number of agents your machine can hold:** one for every three cores, from
@@ -18,7 +17,7 @@ the bold first sentence of each entry since your project's version, and lists ev
 - **Heavy checks take turns when several agents push at once.** `tools/gate_step.py` runs a
   pre-push step under a time limit and leaves nothing running; with `--alone`, such steps wait
   for each other across the clone's worktrees.
-  Your step: ask ops to run your `.githooks/pre-push.local` steps through it.
+  Your step: ask the session to have ops run each step of `.githooks/pre-push.local` through `tools/gate_step.py`, with `--alone` on the heavy one.
 
 ## 0.6.1: a judge with your taste, one part loved first, fewer questions, 26 December 2026
 

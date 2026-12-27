@@ -1638,6 +1638,23 @@ class Assumptions(Base):
                                  "docs/specs/a.md:3: cites A-7, which is not in docs/assumptions.md"])
         self.assertEqual(warnings, [], "limits are not traced while setup runs")
 
+    def test_a_lifted_limit_in_an_adr_needs_a_note_not_an_edit(self):
+        self.register(entry(1, "lifted", decided="d-5"), entry(2, "lifted", decided="d-6"))
+        adr = "# 1. Host\n\nOne page (A-1). No email (A-2).\n"
+        self.write("docs/adr/0001-host.md", adr)
+        found = lint.trace(self.project)[0]
+        self.assertEqual([f.split(";")[0] for f in found],
+                         ["docs/adr/0001-host.md:3: cites A-1, which was lifted",
+                          "docs/adr/0001-host.md:3: cites A-2, which was lifted"])
+        self.assertIn("add a `## Lifted` note", found[0])
+        self.write("docs/adr/0001-host.md", adr + "\n## Lifted (2 March)\n\n- More pages (d-5).\n")
+        found = lint.trace(self.project)[0]
+        self.assertEqual(len(found), 1, "a note for one limit does not cover the other")
+        self.assertIn("A-2", found[0])
+        self.write("docs/adr/0001-host.md", adr + "\n## Lifted (2 March)\n\n- A-1 and A-2 (d-5, d-6).\n"
+                   "\n## Consequences\n\nNone.\n")
+        self.assertEqual(lint.trace(self.project)[0], [])
+
     def test_markers_in_code_carry_an_id(self):
         run("git", "init", "-q", cwd=self.project)
         self.register(entry(1))

@@ -450,10 +450,23 @@ def markers(project):
     return found
 
 
+def lifted_note(lines):
+    """The text of an ADR's `## Lifted` sections. An accepted ADR is never edited, so a limit
+    it holds is lifted by a note added at its end."""
+    kept, inside = [], False
+    for _, line in unfenced(lines):
+        if re.match(r"##?\s", line):
+            inside = re.match(r"##\s+Lifted\b", line) is not None
+        elif inside:
+            kept.append(line)
+    return "\n".join(kept)
+
+
 def trace(project):
     """(findings, warnings): where the project's limits came from.
 
-    A cited A-N that is not in the register, or was lifted, is a finding. In a rule the
+    A cited A-N that is not in the register, or was lifted, is a finding, except in an ADR
+    whose `## Lifted` note names it or the developer's words that lifted it. In a rule the
     project wrote, which reads as the developer's, and in an ADR, which can rule out a whole
     kind of tool, a limit word in a paragraph that names no d-N, A-N or team's call is a
     warning; so is a marker with no A-N. They are findings under `lint --strict`. A spec is
@@ -462,20 +475,27 @@ def trace(project):
     entries = register(project)
     found = lint_register(project, entries)
     status = {e["id"]: e["status"] for e in entries}
+    decided = {e["id"]: set(D_ID.findall(field(e["lines"], "Decided") or "")) for e in entries}
     warnings = []
 
-    def cited(where, ids):
+    def cited(where, ids, adr=False, note=""):
         for i in ids:
             if i not in status:
                 found.append(f"{where}: cites {i}, which is not in {REGISTER}")
+            elif status[i] == "lifted" and adr:
+                if i not in A_ID.findall(note) and not decided[i] & set(D_ID.findall(note)):
+                    found.append(f"{where}: cites {i}, which was lifted; add a `## Lifted` note at the end "
+                                 "that cites the developer's words (docs/adr/README.md)")
             elif status[i] == "lifted":
                 found.append(f"{where}: cites {i}, which was lifted; remove the limit here")
 
     held, specs = limit_files(project)
     for path in held + specs:
         rel, lines = path.relative_to(project).as_posix(), read_lines(path)
+        adr = rel.startswith("docs/adr/")
+        note = lifted_note(lines) if adr else ""
         for n, line in unfenced(lines):
-            cited(f"{rel}:{n}", A_ID.findall(line))
+            cited(f"{rel}:{n}", A_ID.findall(line), adr, note)
         if path in specs or (project / SETUP_GUIDE).exists():
             continue
         for n, text in units(lines):

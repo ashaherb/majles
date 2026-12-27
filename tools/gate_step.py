@@ -43,13 +43,15 @@ except ImportError:
 
 TIMED_OUT, NO_LOCK = 124, 125
 WAIT = 15 * 60
-GRACE = 3  # seconds between asking a step to stop and killing it
+INSIDE = "MAJLES_GATE_STEP"  # set for every step, so a nested run knows it is one
+GRACE = 1 if INSIDE in os.environ else 3  # seconds from asking a step to stop to killing it: the outer one waits longer
+SIGNALS = [getattr(signal, name) for name in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, name)]
 TAIL = 40
 HELD = "MAJLES_CHECK_LOCK"  # tells a nested --alone which lock its parent holds
 
 
 def clean_env(**more):
-    return {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, **more}
+    return {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, INSIDE: "1", **more}
 
 
 def signal_group(pid, sig):
@@ -62,7 +64,10 @@ def signal_group(pid, sig):
 
 
 def stop(process):
-    """Stop everything left in the step's process group: ask first, then kill."""
+    """Stop everything left in the step's process group: ask first, then kill. This process is
+    ending too, so from here a second signal is ignored: it would skip the kill."""
+    for sig in SIGNALS:
+        signal.signal(sig, signal.SIG_IGN)
     if not hasattr(os, "killpg"):
         if process.poll() is None:
             process.kill()
@@ -156,17 +161,13 @@ def main(argv, say=None):
     command = a.command[1:] if a.command[:1] == ["--"] else a.command
     if not command:
         p.error("name the step to run, after --")
-    for name in ("SIGTERM", "SIGHUP"):  # a cancelled push stops the step, as Ctrl-C does
-        # One the caller chose to ignore, as nohup does, stays ignored.
-        if hasattr(signal, name) and signal.getsignal(getattr(signal, name)) != signal.SIG_IGN:
-            signal.signal(getattr(signal, name), lambda n, _: sys.exit(128 + n))
+    for sig in SIGNALS:  # a cancelled push stops the step
+        if signal.getsignal(sig) != signal.SIG_IGN:  # one the caller ignores, as nohup does, stays ignored
+            signal.signal(sig, lambda n, _: sys.exit(128 + n))
     if a.alone:
         return run_alone(command, a.limit, a.wait, say)
     return run_limited(command, a.limit, say)
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except KeyboardInterrupt:
-        sys.exit(130)
+    sys.exit(main(sys.argv[1:]))

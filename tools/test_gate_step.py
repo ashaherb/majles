@@ -103,9 +103,20 @@ class GateStep(unittest.TestCase):
 
     @unittest.skipUnless(g.fcntl, "Unix only")
     def test_a_step_that_ignores_the_request_is_killed(self):
-        code, _ = self.step("1", "--", PY, "-c", "import signal,time; signal.signal(signal.SIGTERM, "
-                            "signal.SIG_IGN); time.sleep(30)")
-        self.assertEqual(code, g.TIMED_OUT)
+        # Also when cancelled twice, and when it runs inside another step.
+        stubborn = ["--", PY, "-c", "import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+                    f"f=open({str(self.log)!r},'a'); f.write('start\\n'); f.flush(); time.sleep(6); "
+                    "f.write('end\\n')"]
+        p = self.start("30", *stubborn)
+        self.wait_for_start()
+        for _ in range(2):
+            p.send_signal(signal.SIGTERM)
+            time.sleep(0.5)
+        p.communicate(timeout=30)
+        self.assertEqual(p.returncode, 128 + signal.SIGTERM)
+        self.assertEqual(self.step("2", "--", PY, TOOL, "30", *stubborn)[0], g.TIMED_OUT)
+        time.sleep(4)
+        self.assertEqual(self.log.read_text().split(), ["start", "start"])
 
     def test_gits_hook_variables_do_not_reach_the_step(self):
         env = {**os.environ, "GIT_DIR": str(self.repo / ".git")}

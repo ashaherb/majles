@@ -85,9 +85,10 @@ The pre-push checks live in `.githooks/pre-push.local`, which the shared guard
 runs. They must hold when several agents push at once. Run every step through
 `python3 tools/gate_step.py <seconds> -- <command>`, which limits its time and
 stops its whole process group. Add `--alone` to the step that uses the whole
-machine: such steps then take turns across the clone's worktrees. Each run (and test worker) gets its own database, never a shared one.
-Only the fast checks go here (format, lint, types, unit tests); the full suite
-is CI's job at merge time.
+machine: such steps then take turns across the clone's worktrees. Each run (and
+test worker) gets its own database, never a shared one. Only the fast checks go
+here (format, lint, types, unit tests); the full suite is CI's job at merge
+time.
 
 ## Failure paths
 

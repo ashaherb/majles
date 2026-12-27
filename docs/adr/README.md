@@ -14,7 +14,9 @@ changes which option an ADR chose, and then a new ADR supersedes it.
 
 - Named `NNNN-short-slug.md`, numbered from 0001.
 - **Append only.** A changed decision is a new ADR with `Supersedes: NNNN`;
-  the old one's status becomes `superseded by NNNN`, its only edit.
+  the old one's status becomes `superseded by NNNN`, its only edit. When the
+  developer lifts a limit inside an ADR, add a `## Lifted` section at its end
+  that names the limit and their words (`d-N`).
 - An ADR starts `proposed`. A Phase 0 ADR becomes `accepted` only with the
   developer's yes, recorded in `docs/direction.md` (`.claude/rules/agents.md`).
 - Commit it with the code it explains, or alone if the decision comes first.

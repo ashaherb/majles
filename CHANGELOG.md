@@ -5,6 +5,12 @@ Run `majles sync` to preview it, and `majles sync --apply` to write it. Sync ope
 the bold first sentence of each entry since your project's version, and lists every
 `Your step:` line under "Steps only you can do".
 
+## Unreleased
+
+- **Lifting a limit no longer asks you to edit an accepted ADR.** `majles lint` accepts an
+  ADR that cites a lifted `A-N` once a `## Lifted` section at its end names the limit or
+  the `d-N` that lifted it. Before, it reported every such line as one to remove.
+
 ## 0.6.1: a judge with your taste, one part loved first, fewer questions, 26 December 2026
 
 0.6.0 was tagged but never published to PyPI: its release was marked as a pre-release, and

@@ -11,6 +11,15 @@ the bold first sentence of each entry since your project's version, and lists ev
   ADR that cites a lifted `A-N` once a `## Lifted` section at its end names the limit or
   the `d-N` that lifted it. Before, it reported every such line as one to remove.
 
+- **Finished work merges before anything is built on it.** Each unit starts from `main`, and
+  no branch collects several. When one can't merge, the team takes work that doesn't need it.
+- **The team runs a number of agents your machine can hold:** one for every three cores, from
+  two to six. To set your own number, write it in `.claude/rules/constraints.md`.
+- **Heavy checks take turns when several agents push at once.** `tools/gate_step.py` runs a
+  pre-push step under a time limit and leaves nothing running; with `--alone`, such steps wait
+  for each other across the clone's worktrees.
+  Your step: ask ops to run your `.githooks/pre-push.local` steps through it.
+
 ## 0.6.1: a judge with your taste, one part loved first, fewer questions, 26 December 2026
 
 0.6.0 was tagged but never published to PyPI: its release was marked as a pre-release, and

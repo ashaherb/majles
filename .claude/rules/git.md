@@ -12,41 +12,56 @@ The rules that hold everywhere:
 `main` holds only work that passed the gate. Nobody pushes to it.
 
 1. **One branch per unit of work:** a milestone, a fix round, a docs change.
-   Name it for the work: `s3-lesson-narration`, `fix-refusal-line`.
+   Name it for the work: `fix-refusal-line`.
 2. **Commit and push to the branch freely.** Pushing a branch runs no CI, so
    work is safe as soon as it is pushed, at no cost.
 3. **Open the pull request as a draft** when the branch is first pushed.
 4. **Mark it ready when the unit of work is done** (`.claude/rules/done.md`).
    That is when CI runs. A push after that runs it again, so finish first.
 5. **Squash-merge** with `gh pr merge --squash --delete-branch` once CI is
-   green. `main` then reads as one commit per unit of work, and its subject
-   follows the commit style: imperative, lowercase, under ~70 characters.
+   green, or with CI off the local gate (`done.md`). The subject is
+   imperative, lowercase, under ~70 characters.
    Before merging with `--delete-branch`, retarget every open pull request
    based on that branch (`gh pr list --base <branch>`) to `main` with
-   `gh pr edit <n> --base main`, or merge without `--delete-branch` until they
-   are retargeted. In a real run, deleting the base branch closed the pull
-   request stacked on it, and its work needed a new one.
+   `gh pr edit <n> --base main`: deleting its base closes it. After the
+   merge, merge `main` into it; never rebase.
 
 `.githooks/pre-push` refuses any push to `main`. Turn it on once per clone with
 `git config core.hooksPath .githooks`; `majles lint` reports a clone where it is
-off. The only exception is the first push of a new repo, before a pull request
-can exist: `ALLOW_MAIN_PUSH=1 git push -u origin main`.
+off. The one exception is a new repo's first push:
+`ALLOW_MAIN_PUSH=1 git push -u origin main`.
 
 **A pull request stays under about 1,000 added lines,** not counting deletions
-and lockfiles, so a person can review it. The main session splits a unit of
-work before it starts (for example new screens, their design previews, and the
-deletion of the old ones go in separate pull requests). `.githooks/pre-push`
-warns when a branch is over; it does not refuse the push. **Why:** in an
-earlier project, one pull request at +11,973 −12,839 lines could not be
-reviewed.
+and lockfiles, so a person can review it. Split a unit of work before it
+starts. `.githooks/pre-push` warns when a branch is over.
 
-Parallel agents each work in their own git worktree, on their own branch (the
-`Agent` tool's `isolation: "worktree"`). The main session merges their branches
-into the unit's branch locally; that costs no CI.
+**Why:** 129 CI runs in one day used up an earlier project's month of free
+minutes. GitHub Free does not protect a private repo's branches, so the guard
+is here.
 
-**Why:** in an earlier project every push to `main` ran the full CI, and 129
-runs in one day used more than the free plan's month of minutes. GitHub Free
-does not protect branches on a private repo, so the guard has to be local.
+## Work lands as it finishes
+
+A finished unit merges before anything is built on it, and the next one starts
+from `main`. No branch collects several units. When one can't merge (CI is
+down, or it waits on the developer), take work that doesn't need it. With none
+left, stack one pull request on it, then stop and ask for the merge.
+
+**Why:** in an earlier project eleven days of work sat on one branch. It took
+75 pull requests, cut afterwards, to land it.
+
+## Agents at once
+
+Each works in its own git worktree, on its own branch (the `Agent` tool's
+`isolation: "worktree"`). The main session merges the branches of one unit into
+that unit's branch locally; that costs no CI.
+
+Run one agent for every three cores of this machine, rounded up, from two to
+six; the developer's own number, in `constraints.md`, wins. Keep that many
+going while cards that touch different files are ready (`best-part.md` holds the
+rest back). If checks start timing out, run one fewer.
+
+**Why:** in an earlier project the developer asked three times for more agents,
+until six checks at once timed out.
 
 ## Without pull requests
 
@@ -73,9 +88,3 @@ A deploy is made from `main`'s last commit, after the merge, never from a
 branch, following the deploy runbook (`ops/deploy.md`). The live check names
 the commit it found running (`done.md`). **Why:** a deploy from a branch puts
 work live that never passed the gate, and then nobody can say what is running.
-
-## "Verified" means the gate passed on the pull request
-
-Not a local run. A local run is progress; the pull request's CI run on its last
-commit, or the local gate where CI is off, is the evidence. Without pull
-requests, it is the local gate on the branch's last commit, named in the merge.

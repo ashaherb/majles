@@ -1115,6 +1115,23 @@ class TrialRunFixes(unittest.TestCase):
         self.assertIn("`gh pr edit <n> --base main`", git)
         self.assertLessEqual(len((ROOT / ".claude/rules/git.md").read_bytes()), lint.MAX_RULE_BYTES)
 
+    def test_work_lands_as_it_finishes(self):
+        # DECISIONS.md entry 60.
+        git = flat(".claude/rules/git.md")
+        self.assertIn("A finished unit merges before anything is built on it, and the next one starts "
+                      "from `main`. No branch collects several units.", git)
+        skill = flat(self.AUTONOMY)
+        self.assertIn("Merge each finished pull request the stop list lets you merge before you start "
+                      "the next item", skill)
+        self.assertIn("in the order to merge them", skill)
+
+    def test_the_number_of_agents_is_set_and_checks_take_turns(self):
+        git = flat(".claude/rules/git.md")
+        self.assertIn("one agent for every three cores of this machine, rounded up, from two to six; "
+                      "the developer's own number, in `constraints.md`, wins", git)
+        self.assertIn("as many as `git.md` allows at once", flat(self.AUTONOMY))
+        self.assertIn("`python3 tools/gate_step.py <seconds> -- <command>`", flat(".claude/agents/ops.md"))
+
     def ci_block(self):
         return text(self.OPS_README).split("```yaml\n", 1)[1].split("```", 1)[0]
 

@@ -1189,3 +1189,28 @@ a look), and deleting the small ones (their reasons are still worth finding).
 **Consequence:** the team now decides alone what not to ask, so a wrong `ours` hides a limit.
 The critic's check and the open file are the guard. Entry 15 stands for what does wait. A
 project over ten sees the notice at every session until it sorts them.
+
+## 60. Work lands as it finishes, and the number of agents fits the machine
+
+Problem. In a real project every agent's branch was merged into one long branch, and each new
+unit was built on top. After eleven days it took 75 pull requests, cut by a script, to land
+it. The developer also asked three times for more agents at once; then the full checks of six
+pushes at once asked 14 cores for about 80 test workers, passed their time limit and were
+retried.
+
+Choice. A finished unit merges before anything is built on it. When one can't merge, the team
+takes work that doesn't need it, and stacks at most one pull request. The number of agents is
+one for every three cores, from two to six: five on that machine, which is where the
+developer's last request, one or two more than three, had put it. What broke first was the checks, not the
+agents, so `tools/gate_step.py --alone` makes the heavy ones take turns in a clone. That
+project wrote a lock like it for itself.
+
+Rejected: remembering a tree that passed, to skip it on a second push. The first version did,
+and the critic made it report a pass for a check that failed after a package changed. Also a number the developer must choose at setup (one more question, and they can't know
+it); fewer test workers per check (each takes longer, and none waits its turn); a lock in the
+shared pre-push hook (it can't know which of a project's steps are heavy).
+
+**Consequence:** a push may wait for another agent's check, up to 15 minutes, and says so.
+Whether every git host keeps the connection open that long is not verified; if one drops it,
+push again. Existing projects get the tool on sync,
+but their own `.githooks/pre-push.local` uses it only once ops changes it.
